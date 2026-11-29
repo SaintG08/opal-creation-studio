@@ -1,0 +1,151 @@
+---
+// Builds every page of the client site in every language from clients/<slug>/site.json.
+import Site from '../layouts/Site.astro';
+import Hero from '../components/Hero.astro';
+import Blocks from '../components/Blocks.astro';
+import Img from '../components/Img.astro';
+import { site, t, fill, allPages, has, href, pageLabel, resolve, motion, diamant, extra } from '../lib/site';
+import { UI, type Lang, type PageId } from '../lib/i18n';
+
+export function getStaticPaths() {
+  return allPages().map(({ page, lang, path }) => ({ params: { path }, props: { page, lang } }));
+}
+interface Props { page: PageId; lang: Lang }
+const { page, lang } = Astro.props;
+const b = site.brand;
+
+// home: the blocks that exist, alternating backgrounds; a block whose page was not chosen is shown here in full
+const homeBlocks = [
+  ['offer', !!site.offer],
+  ['shop', diamant && has('boutique') && !!site.shop?.items.length],
+  ['about', !!site.about],
+  ['gallery', !!site.gallery?.images.length],
+  ['reviews', !!site.reviews?.items.length],
+  ['faq', !!site.faq?.length && !has('faq')],
+].filter(([, ok]) => ok).map(([k]) => k as string);
+const pageOf: Record<string, PageId> = { shop: 'boutique', offer: 'services', about: 'a-propos', gallery: 'galerie', reviews: 'avis', faq: 'faq' };
+
+const HEAD: Partial<Record<PageId, { title: string; intro?: string; block?: string }>> = {
+  services: { title: t(site.offer?.title, lang) || pageLabel('services', lang), intro: t(site.offer?.intro, lang), block: 'offer' },
+  'a-propos': { title: t(site.about?.title, lang) || pageLabel('a-propos', lang), block: 'about' },
+  galerie: { title: t(site.gallery?.title, lang) || UI.galleryTitle[lang], block: 'gallery' },
+  avis: { title: UI.reviewsTitle[lang], block: 'reviews' },
+  faq: { title: UI.faqTitle[lang], block: 'faq' },
+  tarifs: { title: UI.pricesTitle[lang], intro: t(site.prices?.intro, lang), block: 'prices' },
+  equipe: { title: UI.teamTitle[lang], block: 'team' },
+  actualites: { title: UI.newsTitle[lang], block: 'news' },
+  boutique: { title: UI.shopTitle[lang], intro: t(site.shop?.intro, lang), block: 'shop' },
+  contact: { title: t(site.contact?.title, lang) || pageLabel('contact', lang), intro: t(site.contact?.text, lang) },
+};
+const x = extra(page);
+const head = x ? { title: t(x.title, lang), intro: t(x.intro, lang) } : HEAD[page];
+const endpoint = site.form_endpoint || 'https://opalcreationstudio.com/api/site-form';
+const privacyVars = { name: b.name, email: b.email || '' };
+// Opale+: booking calendar and map, loaded only on click (no third-party request before)
+const embeds = [
+  b.booking_embed && { src: b.booking_embed, label: UI.showBooking[lang], ratio: '4 / 3' },
+  b.maps_embed && { src: b.maps_embed, label: UI.showMap[lang], ratio: '16 / 9' },
+].filter(Boolean) as { src: string; label: string; ratio: string }[];
+const titles: Partial<Record<PageId, string>> ={ merci: UI.thanksTitle[lang], confidentialite: UI.privacyTitle[lang] };
+---
+<Site page={page} lang={lang} title={page === 'accueil' ? undefined : head?.title || titles[page]} noindex={page === 'merci'}>
+  {page === 'accueil' && (
+    <>
+      <Hero lang={lang} />
+      <Blocks block="ticker" lang={lang} />
+      <Blocks block="promises" lang={lang} />
+      {homeBlocks.map((k, i) => <Blocks block={k} lang={lang} short={has(pageOf[k])} alt={i % 2 === 0} home />)}
+      {!has('a-propos') && !!site.team?.length && <Blocks block="team" lang={lang} />}
+      <Blocks block="info" lang={lang} />
+    </>
+  )}
+
+  {head && (
+    <section class="page-head">
+      <div class="wrap">
+        <h1>{head.title}</h1>
+        {head.intro && <p>{head.intro}</p>}
+      </div>
+    </section>
+  )}
+  {head?.block && <Blocks block={head.block} lang={lang} />}
+  {x && (
+    <>
+      {x.image && <section class="section x-cover"><div class="wrap"><Img name={x.image} alt={t(x.image_alt, lang)} sizes="(max-width: 1200px) 100vw, 1160px" eager class="x-cover-img" /></div></section>}
+      {x.sections.map((sec, i) => (
+        <section class:list={['section', 'x-row', { alt: i % 2 === 0 }]}>
+          <div class:list={['wrap', { row: !!sec.image, 'row-rev': i % 2 === 1 }]}>
+            {sec.image && <div class="row-media" data-r="zoom"><Img name={sec.image} alt={t(sec.image_alt, lang)} sizes="(max-width: 860px) 100vw, 50vw" /></div>}
+            <div class="row-text" data-r>
+              {sec.title && <h2>{t(sec.title, lang)}</h2>}
+              {sec.text.map((para) => <p>{t(para, lang)}</p>)}
+            </div>
+          </div>
+        </section>
+      ))}
+    </>
+  )}
+  {page === 'a-propos' && !has('equipe') && !!site.team?.length && <Blocks block="team" lang={lang} alt />}
+
+  {page === 'contact' && (
+    <section class="section">
+      <div class="wrap contact-grid">
+        <div>
+          <h2>{UI.writeUs[lang]}</h2>
+          <p class="contact-lines">
+            {b.phone && <a href={resolve('tel', lang)}>{b.phone}</a>}
+            {b.email && <a href={`mailto:${b.email}`}>{b.email}</a>}
+          </p>
+          {b.booking_url && <p><a class="btn btn-main" href={b.booking_url} rel="noopener">{UI.book[lang]}</a></p>}
+        </div>
+        <form class="form" method="post" action={endpoint}>
+          <input type="hidden" name="site" value={site.project_id || ''} />
+          <input type="hidden" name="lang" value={lang} />
+          <input type="hidden" name="back" value={href('merci', lang)} />
+          <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+          <div class="row">
+            <label>{UI.fName[lang]}<input name="name" required maxlength="120" autocomplete="name" /></label>
+            <label>{UI.fEmail[lang]}<input name="email" type="email" required maxlength="160" autocomplete="email" /></label>
+          </div>
+          <label>{UI.fPhone[lang]}<input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
+          <label>{UI.fMessage[lang]}<textarea name="message" rows="6" required maxlength="3000"></textarea></label>
+          <small>{UI.fConsent[lang]} <a href={href('confidentialite', lang)}>{UI.privacyTitle[lang]}</a></small>
+          <button type="submit" class="btn btn-main">{UI.fSend[lang]}</button>
+        </form>
+      </div>
+      {motion && embeds.length > 0 && (
+        <div class="wrap embeds">
+          {embeds.map((e) => (
+            <div class="embed" data-embed={e.src} data-title={e.label} style={`--ratio:${e.ratio}`} data-r>
+              <div>
+                <button type="button" class="btn btn-main">{e.label}</button>
+                <p>{UI.embedNote[lang]} <a href={e.src} target="_blank" rel="noopener">↗</a></p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )}
+
+  {page !== 'accueil' && page !== 'merci' && page !== 'confidentialite' && <Blocks block="info" lang={lang} />}
+
+  {page === 'merci' && (
+    <section class="section">
+      <div class="wrap simple">
+        <h1>{UI.thanksTitle[lang]}</h1>
+        <p>{UI.thanksText[lang]}</p>
+        <p class="actions"><a class="btn btn-main" href={href('accueil', lang)}>{UI.backHome[lang]}</a></p>
+      </div>
+    </section>
+  )}
+
+  {page === 'confidentialite' && (
+    <section class="section">
+      <div class="wrap simple">
+        <h1>{UI.privacyTitle[lang]}</h1>
+        {UI.privacy[lang].map((p) => <p>{fill(p, privacyVars)}</p>)}
+      </div>
+    </section>
+  )}
+</Site>

@@ -1,0 +1,73 @@
+---
+// Modification tickets of the Tranquillité subscribers: the 24 h queue. Mark as handled → the client is told.
+import Console from '../../layouts/Console.astro';
+import { getEnv } from '../../lib/env';
+import { all, parseObj } from '../../lib/db';
+import { SUBSCRIPTION } from '../../lib/pricing';
+import { ago } from '../../lib/clientData';
+import { Check, ExternalLink, Timer } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const q = `SELECT tasks.*, projects.id AS pid, projects.live_url, clients.company, clients.name FROM tasks
+  JOIN projects ON projects.id = tasks.project_id JOIN clients ON clients.id = projects.client_id WHERE tasks.kind = 'modification'`;
+const [open, done] = await Promise.all([
+  all<any>(env, `${q} AND tasks.stage IN ('agents', 'validation') ORDER BY tasks.created_at`),
+  all<any>(env, `${q} AND tasks.stage = 'done' AND tasks.status = 'valide' ORDER BY tasks.updated_at DESC LIMIT 15`),
+]);
+const H = 3600000;
+const left = (t: any) => Math.round((t.created_at + 24 * H - Date.now()) / H);
+---
+<Console area="admin" title="Demandes" heading="Demandes de modification" lead={`Les abonnés ${SUBSCRIPTION.name} : chaque demande est promise sous 24 h. La plus ancienne en premier.`}>
+  <section>
+    <h2 class="mb-3 text-[15px] font-semibold">À traiter <span class="badge badge-neutral">{open.length}</span></h2>
+    {open.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Aucune demande en attente.</div>}
+    <div class="grid gap-3">
+      {open.map((t) => {
+        const d = parseObj(t.payload);
+        const h = left(t);
+        return (
+          <article class="card p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class={`badge ${h < 0 ? 'badge-pink' : h < 6 ? 'badge-butter' : 'badge-neutral'}`}><Timer class="size-3" />{h < 0 ? `en retard de ${-h} h` : `reste ${h} h`}</span>
+                  {t.stage === 'validation' && <span class="badge badge-lavender">Préparée, à vérifier</span>}
+                  <span class="text-[12px] text-faint">{ago(t.created_at)}</span>
+                </div>
+                <h3 class="mt-2 text-[15px] font-semibold"><a class="hover:underline" href={`/admin/clients/${t.pid}`}>{t.company || t.name}</a> · <span class="font-normal text-ink-2">{d.Type || 'Modification'} — {d.Page || 'site'}</span></h3>
+                <p class="mt-2 rounded-lg border border-line bg-paper px-3 py-2 text-[14px]">{d.Changement || t.summary}</p>
+              </div>
+              <div class="flex gap-2">
+                {t.live_url && <a class="btn btn-secondary btn-sm" href={t.live_url} target="_blank"><ExternalLink class="size-3.5" />Site</a>}
+                {t.result_url && <a class="btn btn-secondary btn-sm" href={t.result_url} target="_blank"><ExternalLink class="size-3.5" />Résultat</a>}
+              </div>
+            </div>
+            <form method="POST" action="/api/admin/task" class="mt-4 flex flex-wrap gap-2 border-t border-line-2 pt-4">
+              <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="traiter" />
+              <input class="input max-w-md flex-1" name="text" placeholder="Note pour le client (facultatif)" />
+              <button class="btn btn-primary" type="submit"><Check class="size-4" />Marquer comme traitée</button>
+            </form>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="mt-10">
+    <h2 class="mb-3 text-[15px] font-semibold">Traitées récemment</h2>
+    <div class="card overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Client</th><th>Demande</th><th>Délai</th><th>Terminée</th></tr></thead>
+        <tbody>
+          {done.length === 0 && <tr><td colspan="4" class="py-6 text-center text-muted">Rien pour l'instant.</td></tr>}
+          {done.map((t) => {
+            const d = parseObj(t.payload);
+            const hrs = Math.max(0, Math.round((t.updated_at - t.created_at) / H));
+            return <tr><td class="font-medium">{t.company || t.name}</td><td class="text-ink-2">{d.Type || ''} — {d.Page || ''}</td><td><span class={`badge ${hrs <= 24 ? 'badge-mint' : 'badge-pink'}`}>{hrs} h</span></td><td class="text-[12.5px] text-muted">{ago(t.updated_at)}</td></tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Console>

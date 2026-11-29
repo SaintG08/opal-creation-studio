@@ -1,0 +1,6 @@
+/* Archivo (titles, strong grotesque) + Montserrat (text). */
+@import '@fontsource/archivo/700.css';
+@import '@fontsource/archivo/800.css';
+@import '@fontsource/montserrat/400.css';
+@import '@fontsource/montserrat/600.css';
+:root { --head-font: 'Archivo', 'Arial Narrow', sans-serif; --body-font: 'Montserrat', system-ui, sans-serif; --h-weight: 800; }

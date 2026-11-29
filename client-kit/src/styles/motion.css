@@ -1,0 +1,52 @@
+/* Opale and Diamant: gentle animations. Rules of the studio (src/lib/quality.ts):
+   only transform and opacity, nothing hidden without JavaScript, everything off with "reduce motion".
+   html.motion = Opale/Diamant site (set at build), html.anim = the reveal script is running. */
+
+/* appear on scroll: blocks marked data-r slide up softly, one after another (--i) */
+.anim [data-r] { opacity: 0; transform: translateY(22px); transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(min(var(--i, 0), 6) * 80ms); }
+.anim [data-r='zoom'] { transform: scale(0.96); }
+.anim [data-r].in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* first screen: the text settles in place (no fade on the title, so the page counts as shown at once) */
+  .motion .hero-text > * { animation: ocs-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .motion .hero-text > :nth-child(2) { animation-delay: 0.06s; }
+  .motion .hero-text > :nth-child(3) { animation-delay: 0.12s; }
+  .motion .hero-text > :nth-child(4) { animation-delay: 0.18s; }
+  @keyframes ocs-rise { from { transform: translateY(16px); } }
+
+  /* hover: cards lift, photos zoom gently inside their frame, buttons rise */
+  .motion .btn { transition: background-color 0.2s, color 0.2s, transform 0.2s; }
+  .motion .btn:hover { transform: translateY(-2px); }
+  .motion .group, .motion .review, .motion .price-card { transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .motion .group:hover, .motion .review:hover, .motion .price-card:hover { transform: translateY(-4px); }
+  .motion .g-item { overflow: hidden; border-radius: var(--radius-sm); }
+  .motion .g-item img { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .motion .g-item:hover img { transform: scale(1.05); }
+  .motion .about-photo { transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .motion .about:hover .about-photo { transform: scale(1.015); }
+}
+
+/* gallery: each photo opens full screen (plain link to the photo without JavaScript) */
+.g-item { display: block; position: relative; cursor: zoom-in; }
+.g-item:focus-visible { outline-offset: 4px; }
+.lb { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(12 10 8 / 0.94); color: #fff; }
+.lb::backdrop { background: rgb(12 10 8 / 0.94); }
+.lb[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.lb-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-size: 0.9rem; }
+.lb-stage { display: grid; place-items: center; padding: 0 56px; min-height: 0; touch-action: pan-y; }
+.lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+.lb-cap { text-align: center; padding: 12px 16px 20px; font-size: 0.92rem; color: #ddd; min-height: 1.5em; }
+.lb button { font: inherit; color: #fff; background: rgb(255 255 255 / 0.12); border: 0; border-radius: 999px; width: 44px; height: 44px; cursor: pointer; font-size: 1.2rem; }
+.lb button:hover { background: rgb(255 255 255 / 0.24); }
+.lb-prev, .lb-next { position: absolute; top: 50%; transform: translateY(-50%); }
+.lb-prev { left: 8px; } .lb-next { right: 8px; }
+@media (max-width: 600px) { .lb-stage { padding: 0 8px; } .lb-prev, .lb-next { top: auto; bottom: 12px; transform: none; } }
+
+/* map and booking calendar: nothing from Google or the booking tool loads before the click */
+.embed { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); min-height: 180px; display: grid; place-items: center; text-align: center; padding: 24px; }
+.embed.on { aspect-ratio: var(--ratio, 16 / 10); padding: 0; }
+.embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.embed p { max-width: 420px; margin: 10px auto 0; font-size: 0.85rem; color: var(--muted); }
+.embeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; margin-top: 32px; }
+.embeds:has(.on) { grid-template-columns: minmax(0, 1fr); }

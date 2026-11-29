@@ -1,0 +1,430 @@
+{
+  "meta": {
+    "title": "Opal Creation Studio — Sites web et vidéos pour entreprises à Bruxelles",
+    "description": "Sites web professionnels dans 6 langues incluses (français, néerlandais, anglais, espagnol, portugais, italien), toujours à jour, et vidéos pour vos réseaux sociaux chaque mois. Studio basé à Bruxelles, 100 % en ligne."
+  },
+  "brand": {
+    "name": "Opal Creation Studio",
+    "email": "contact@opalcreationstudio.com",
+    "city": "Bruxelles",
+    "companyNumber": "BE 0000.000.000",
+    "legalName": "À COMPLÉTER — nom de l'entrepreneur",
+    "address": "À COMPLÉTER — adresse du siège"
+  },
+  "nav": [
+    { "label": "Formules", "href": "/#offre" },
+    { "label": "Vidéos", "href": "/#videos" },
+    { "label": "Méthode", "href": "/#etapes" },
+    { "label": "Réalisations", "href": "/#realisations" },
+    { "label": "FAQ", "href": "/#faq" }
+  ],
+  "navCta": { "label": "Aperçu gratuit", "href": "/demarrer" },
+  "hero": {
+    "eyebrow": "Studio web & vidéo · Bruxelles",
+    "titleStart": "Des sites qui",
+    "titleShine": "brillent.",
+    "titleEnd": "Des vidéos qui attirent.",
+    "subtitle": "Opal Creation Studio conçoit le site de votre entreprise dans les langues de vos clients, le maintient à jour et produit chaque mois vos vidéos pour les réseaux sociaux. Tout se fait en ligne, à votre rythme.",
+    "primary": { "label": "Recevoir mon aperçu gratuit", "href": "/demarrer" },
+    "secondary": { "label": "Voir les formules", "href": "#offre" },
+    "points": ["Aperçu gratuit avant de payer", "6 langues incluses", "Modifications illimitées", "100 % en ligne, sans rendez-vous"],
+    "scrollHint": "Découvrir"
+  },
+  "marquee": ["Aperçu gratuit", "Sites vitrines", "6 langues incluses", "Français · Nederlands · English · Español · Português · Italiano", "Animations 3D", "Reels & TikTok", "Modifications illimitées", "100 % en ligne", "Bruxelles"],
+  "studio": {
+    "eyebrow": "Le studio",
+    "title": "Pourquoi un studio plutôt qu'un outil à faire soi-même ?",
+    "intro": "Les outils « faites-le vous-même » promettent un site en une heure. En réalité, ils vous coûtent des soirées entières, et le site finit par ne plus être mis à jour. Ici, un seul studio conçoit, met à jour et fait vivre votre présence en ligne.",
+    "stats": [
+      { "value": "48 h", "label": "pour une réponse" },
+      { "value": "6", "label": "langues incluses" },
+      { "value": "0", "label": "logiciel à apprendre" }
+    ],
+    "items": [
+      {
+        "title": "Fait sur mesure",
+        "text": "Pas un modèle générique : un site pensé pour votre métier, vos clients et votre quartier, dans les langues qu'ils parlent."
+      },
+      {
+        "title": "Toujours à jour",
+        "text": "Vous envoyez une demande, nous faisons la modification. Vous n'apprenez aucun logiciel et vous ne perdez pas une soirée."
+      },
+      {
+        "title": "Votre site vous appartient",
+        "text": "Le nom de domaine et l'hébergement sont à votre nom. Si vous arrêtez l'abonnement, vous gardez votre site."
+      }
+    ]
+  },
+  "offer": {
+    "title": "Trois formules, une même exigence",
+    "intro": "Chaque formule commence par un aperçu gratuit d'une page. Elle comprend ensuite la création de votre site, puis un abonnement mensuel qui le garde à jour et vous fournit des vidéos. Ce qui change, c'est l'ampleur — jamais le soin.",
+    "common": {
+      "title": "Inclus dans les trois formules",
+      "items": [
+        "Jusqu'à 6 langues, sans supplément",
+        "Adapté au téléphone et à l'ordinateur",
+        "Référencement Google local",
+        "Formulaire de contact",
+        "Hébergement gratuit à votre nom",
+        "Le site reste à vous, même si vous arrêtez"
+      ]
+    },
+    "languages": {
+      "title": "Langues",
+      "included": ["Français", "Nederlands", "English", "Español", "Português", "Italiano"],
+      "includedLabel": "incluses dans toutes les formules, sans supplément",
+      "options": [],
+      "optionsLabel": "",
+      "note": "Vous choisissez les langues de votre site. Les traductions sont faites par l'IA à partir de vos textes validés, puis contrôlées par une seconde relecture automatique. Vous pouvez les relire et demander des corrections avant la mise en ligne. À Bruxelles, nous conseillons au minimum le français et le néerlandais."
+    },
+    "plans": [
+      {
+        "id": "quartz",
+        "name": "Quartz",
+        "tagline": "Pour démarrer avec un site propre et efficace.",
+        "sitePrice": "990 €",
+        "monthly": "49 €",
+        "badge": "",
+        "items": [
+          "Jusqu'à 5 pages",
+          "Design adapté de nos modèles",
+          "Site sobre et très rapide",
+          "Modifications illimitées, 1 demande à la fois, sous 72 h",
+          "1 vidéo par mois : vos photos, texte et musique, transitions simples"
+        ],
+        "cta": "Choisir Quartz",
+        "featured": false
+      },
+      {
+        "id": "opale",
+        "name": "Opale",
+        "tagline": "Pour un commerce établi qui veut une présence soignée.",
+        "sitePrice": "1 990 €",
+        "monthly": "149 €",
+        "badge": "Le plus choisi",
+        "items": [
+          "Jusqu'à 10 pages",
+          "Design créé sur mesure",
+          "Animations douces",
+          "Réservation ou commande en ligne, fiche Google optimisée",
+          "Modifications illimitées, 2 demandes à la fois, sous 48 h",
+          "4 vidéos par mois en motion design dynamique, avec voix off, sous-titrées",
+          "Bilan trimestriel"
+        ],
+        "cta": "Choisir Opale",
+        "featured": true
+      },
+      {
+        "id": "diamant",
+        "name": "Diamant",
+        "tagline": "Pour marquer les esprits, comme ce site.",
+        "sitePrice": "dès 3 990 €",
+        "monthly": "349 €",
+        "badge": "3 places",
+        "items": [
+          "Jusqu'à 30 pages, toutes sur mesure",
+          "Animations 3D et effets spectaculaires",
+          "Boutique, menu ou galerie avancée",
+          "Modifications illimitées et prioritaires, sous 24 h",
+          "1 nouvelle page par mois incluse",
+          "8 vidéos par mois avec vos produits en 3D, transitions de luxe et voix off, tous formats",
+          "1 grande vidéo de présentation par trimestre",
+          "Bilan mensuel"
+        ],
+        "cta": "Choisir Diamant",
+        "featured": false
+      }
+    ],
+    "launch": "Tarif de lancement : −30 % sur la création du site pour nos 3 premiers clients, en échange d'un avis et du droit de montrer leur site.",
+    "notes": [
+      "« Illimitées » veut dire : autant de demandes que vous voulez, traitées dans l'ordre. Une demande est un changement sur une page existante (textes, prix, horaires, photos).",
+      "Engagement minimum de 3 mois pour Opale et Diamant, le temps de créer vos modèles vidéo. Sans engagement pour Quartz.",
+      "Les 6 langues sont incluses dans toutes les formules. Prix hors nom de domaine (environ 10 € par an, payé directement par vous)."
+    ],
+    "period": "/ mois",
+    "siteLabel": "Création du site",
+    "monthlyLabel": "Puis"
+  },
+  "videos": {
+    "eyebrow": "Vidéos incluses",
+    "title": "Vos réseaux sociaux, enfin alimentés.",
+    "text": "Nouveau plat, promotion, horaires de fêtes : nous transformons l'actualité de votre commerce en vidéos courtes prêtes à publier sur Instagram, TikTok et Facebook. Elles reprennent vos couleurs, vos photos et votre ton, sans tournage ni déplacement.",
+    "points": [
+      "Format vertical pour Reels, TikTok et Shorts",
+      "Sous-titres dans les langues de votre site",
+      "Livrées prêtes à publier, chaque mois"
+    ],
+    "stats": [
+      { "value": "15 s", "label": "la durée qui retient l'attention" },
+      { "value": "9:16", "label": "format plein écran" },
+      { "value": "6 langues", "label": "de sous-titres possibles" }
+    ],
+    "reels": [
+      { "brand": "Maison Lumen", "tag": "Nouveau ce week-end", "title": "Toast avocat & œuf poché", "price": "14,50 €", "image": "/img/demos/cafe/toast.webp" },
+      { "brand": "Atelier Nacre", "tag": "Offre de rentrée", "title": "Balayage + soin offert", "price": "dès 120 €", "image": "/img/demos/coiffure/boucles.webp" },
+      { "brand": "Chêne Clair", "tag": "Avant / après", "title": "Escalier en chêne massif", "price": "Devis gratuit", "image": "/img/demos/artisan/escalier.webp" }
+    ],
+    "bubbles": ["♥ 1,2 k", "+48 abonnés", "« On vient samedi ! »"]
+  },
+  "steps": {
+    "eyebrow": "Méthode",
+    "title": "Comment ça marche, étape par étape",
+    "intro": "Tout se fait en ligne, dans votre espace client, sans rendez-vous ni appel. Vous ne payez qu'une fois l'aperçu de votre site validé.",
+    "youLabel": "Vous",
+    "meLabel": "Nous",
+    "items": [
+      {
+        "title": "Configurez votre site",
+        "time": "5 minutes",
+        "text": "Formule, style, pages, fonctions et langues : vous voyez le prix tout de suite.",
+        "you": "Vous remplissez le configurateur et créez votre espace client avec un code reçu par e-mail.",
+        "me": "Nous étudions votre projet dès sa réception."
+      },
+      {
+        "title": "Votre aperçu gratuit",
+        "time": "sous 48 h",
+        "text": "Une première page de votre site, construite à partir de vos réponses.",
+        "you": "Vous la découvrez dans votre espace et pouvez demander jusqu'à deux ajustements.",
+        "me": "Nous la concevons sans aucun engagement de votre part."
+      },
+      {
+        "title": "Acompte de 50 %",
+        "time": "en ligne, en 1 minute",
+        "text": "L'aperçu vous plaît ? Vous lancez la finalisation.",
+        "you": "Vous validez l'aperçu et réglez l'acompte en ligne, en acceptant nos conditions de vente.",
+        "me": "Nous lançons la finalisation et vous demandons vos contenus."
+      },
+      {
+        "title": "Finalisation",
+        "time": "1 à 4 semaines selon la formule",
+        "text": "Nous construisons le site complet, adapté au téléphone et à l'ordinateur.",
+        "you": "Vous déposez logo, photos et nom de domaine dans votre espace, puis vérifiez le site complet (deux séries de corrections).",
+        "me": "Nous rédigeons les textes dans toutes vos langues, construisons et testons tout : vitesse, téléphone, fautes, formulaires."
+      },
+      {
+        "title": "Solde et mise en ligne",
+        "time": "le jour J",
+        "text": "Votre site est publié sur votre propre nom de domaine.",
+        "you": "Vous validez le site final et réglez le solde de 50 %.",
+        "me": "Nous publions le site à votre nom, le relions à Google et vérifions que tout fonctionne."
+      },
+      {
+        "title": "Chaque mois",
+        "time": "tant que vous le souhaitez",
+        "text": "Votre site reste vivant et vos réseaux sont alimentés.",
+        "you": "Vous envoyez vos changements dès qu'ils arrivent : une demande écrite suffit.",
+        "me": "Nous faisons les modifications, livrons vos vidéos et vous envoyons votre bilan."
+      }
+    ]
+  },
+  "demos": {
+    "eyebrow": "Réalisations",
+    "title": "Des sites qui ressemblent à leur métier",
+    "intro": "Trois sites de démonstration pour des entreprises fictives, chacun avec son propre style. Ils seront remplacés au fur et à mesure par les sites de vrais clients.",
+    "hoverHint": "Survolez pour parcourir le site",
+    "items": [
+      { "kind": "demo", "label": "Démo", "style": "Chaleureux", "name": "Maison Lumen", "sector": "Café & brunch", "href": "/demos/cafe", "image": "/img/realisations/cafe-full.webp", "imageAlt": "Aperçu complet du site de démonstration Maison Lumen" },
+      { "kind": "demo", "label": "Démo", "style": "Élégant", "name": "Atelier Nacre", "sector": "Salon de coiffure", "href": "/demos/coiffure", "image": "/img/realisations/coiffure-full.webp", "imageAlt": "Aperçu complet du site de démonstration Atelier Nacre" },
+      { "kind": "demo", "label": "Démo", "style": "Brut & solide", "name": "Atelier Chêne Clair", "sector": "Menuisier", "href": "/demos/artisan", "image": "/img/realisations/artisan-full.webp", "imageAlt": "Aperçu complet du site de démonstration Atelier Chêne Clair" }
+    ],
+    "cta": {
+      "title": "Votre site ici ?",
+      "text": "Les 3 premiers clients bénéficient du tarif de lancement à −30 %.",
+      "button": "Recevoir mon aperçu gratuit"
+    },
+    "open": "Voir le site →"
+  },
+  "faq": {
+    "title": "Questions fréquentes",
+    "intro": "Vous ne trouvez pas votre réponse ? Écrivez-nous, nous répondons sous 48 h.",
+    "groups": [
+      {
+        "name": "Votre site",
+        "items": [
+          {
+            "q": "Est-ce que je reste propriétaire de mon site ?",
+            "a": "Oui, à 100 %. Le nom de domaine et l'hébergement sont créés à votre nom, avec vos propres accès. Le studio n'a qu'un accès de travail pour faire les modifications, que vous pouvez retirer à tout moment."
+          },
+          {
+            "q": "Combien de temps faut-il pour avoir mon site ?",
+            "a": "L'aperçu gratuit arrive sous 48 h. Ensuite, comptez une à deux semaines pour Quartz, deux à quatre semaines pour Opale et Diamant. Le délai de finalisation démarre à la réception de vos contenus (logo, photos, informations). C'est souvent ce qui prend le plus de temps : la liste du formulaire ci-dessous vous aide à tout préparer."
+          },
+          {
+            "q": "Qui écrit les textes ?",
+            "a": "Le studio. Vous transmettez les informations (ce que vous faites, vos prix, votre histoire) et nous rédigeons des textes clairs, pensés pour vos clients et pour Google, dans toutes les langues de votre site. Vous relisez et corrigez avant la mise en ligne."
+          },
+          {
+            "q": "Je n'ai pas de belles photos, est-ce un problème ?",
+            "a": "Non. Des photos prises avec un téléphone récent, à la lumière du jour, suffisent souvent : nous vous expliquons quoi photographier. Nous complétons aussi avec des photos libres de droits adaptées à votre métier."
+          },
+          {
+            "q": "Quelles langues sont incluses ?",
+            "a": "Les six : français, néerlandais, anglais, espagnol, portugais et italien, dans toutes les formules et sans supplément. Vous choisissez celles qui parlent à vos clients. À Bruxelles, nous conseillons au minimum le français et le néerlandais. Les traductions sont faites par l'IA à partir de vos textes validés, puis contrôlées par une seconde relecture automatique. Vous pouvez les relire et demander des corrections avant la mise en ligne."
+          },
+          {
+            "q": "Je n'ai pas de nom de domaine, que faire ?",
+            "a": "Aucun souci. Pendant la préparation de vos contenus, un guide pas à pas vous aide à réserver l'adresse de votre site à votre nom (environ 10 € par an, payés directement au registraire). Vous en restez propriétaire. Nous vérifions ensuite que tout est bien relié avant la mise en ligne."
+          },
+          {
+            "q": "Et s'il me faut plus de deux séries de corrections ?",
+            "a": "Deux séries de corrections sont incluses avant la mise en ligne, ce qui suffit dans la grande majorité des cas. Chaque série supplémentaire est facturée 60 €. Après la mise en ligne, vos changements passent simplement par votre abonnement."
+          },
+          {
+            "q": "Mon site sera-t-il bien placé sur Google ?",
+            "a": "Chaque site est construit pour Google : rapide, adapté au téléphone, avec des textes qui reprennent ce que vos clients cherchent (par exemple « coiffeur Saint-Gilles »). Personne ne peut honnêtement garantir la première place, mais un site bien fait et une fiche Google à jour font une vraie différence."
+          }
+        ]
+      },
+      {
+        "name": "L'abonnement",
+        "items": [
+          {
+            "q": "Que veut dire « modifications illimitées » ?",
+            "a": "Vous pouvez envoyer autant de demandes que vous le souhaitez. Elles sont traitées dans l'ordre : une à la fois en Quartz, deux à la fois en Opale, en priorité en Diamant. Une demande est un changement sur une page existante : texte, prix, horaire, photo. Une nouvelle page ou une nouvelle fonction fait l'objet d'un petit devis (une nouvelle page par mois est incluse en Diamant)."
+          },
+          {
+            "q": "Que se passe-t-il si j'arrête l'abonnement ?",
+            "a": "Votre site reste en ligne et vous appartient. Le studio retire simplement son accès. Les modifications futures sont alors facturées à la demande. Pour Opale et Diamant, l'arrêt est possible après les 3 premiers mois."
+          },
+          {
+            "q": "Puis-je changer de formule ?",
+            "a": "Oui. Vous pouvez passer à la formule supérieure à tout moment : seule la différence pour les éléments à ajouter (animations, pages, fonctions) est facturée. Le passage à une formule inférieure est possible à la fin de l'engagement."
+          },
+          {
+            "q": "Qui s'occupe de la sécurité et des mises à jour ?",
+            "a": "Le studio, pendant toute la durée de l'abonnement. Nos sites sont statiques et hébergés sur une infrastructure mondiale rapide : pas de logiciel à mettre à jour ni de base de données à pirater, ce qui les rend très sûrs."
+          },
+          {
+            "q": "Puis-je vous appeler ?",
+            "a": "Tout se fait par écrit, sans appel ni rendez-vous. C'est plus rapide pour vous (vous écrivez quand vous voulez) et chaque demande laisse une trace claire. Vous recevez une réponse sous 48 h, plus vite selon votre formule."
+          }
+        ]
+      },
+      {
+        "name": "Les vidéos",
+        "items": [
+          {
+            "q": "Quel genre de vidéos allez-vous faire ?",
+            "a": "Des vidéos courtes au format vertical (Reels, TikTok, Shorts) : nouveau produit, promotion, coulisses, avant/après, horaires spéciaux. Elles reprennent vos couleurs, vos photos et vos courtes séquences filmées au téléphone, avec du texte animé et une musique composée pour chaque vidéo. À partir d'Opale, une voix off (voix de synthèse, signalée comme telle) lit le message ; en Diamant, vos produits sont mis en scène en 3D."
+          },
+          {
+            "q": "Est-ce que je dois filmer moi-même ?",
+            "a": "Pas obligatoirement. Vos photos suffisent pour la plupart des vidéos. Quelques secondes filmées au téléphone (un geste, un plat, l'ambiance) les rendent encore plus vivantes : nous vous expliquons exactement quoi filmer. Le studio ne se déplace pas pour tourner : tout est créé à partir de vos images et de nos animations."
+          },
+          {
+            "q": "Qui publie les vidéos ?",
+            "a": "Elles vous sont livrées prêtes à publier, avec une proposition de légende. Vous les publiez en un clic, ou nous les programmons pour vous si vous nous donnez un accès à vos comptes."
+          }
+        ]
+      },
+      {
+        "name": "Paiement",
+        "items": [
+          {
+            "q": "Comment se passe le paiement ?",
+            "a": "L'aperçu d'une page est gratuit et sans engagement. S'il vous plaît, vous réglez 50 % d'acompte en ligne pour lancer la finalisation, puis les 50 % restants quand le site finalisé vous convient, avant sa mise en ligne. L'abonnement est ensuite payé chaque mois par domiciliation ou carte. Vous recevez une facture à chaque paiement."
+          },
+          {
+            "q": "Que se passe-t-il si un paiement échoue ?",
+            "a": "Le paiement est retenté automatiquement et vous recevez un rappel courtois 3 jours puis 10 jours après. Sans régularisation après 15 jours, les modifications et vidéos sont mises en pause. Votre site, lui, reste en ligne : il vous appartient."
+          },
+          {
+            "q": "Où trouver les conditions de vente ?",
+            "a": "Toutes les règles (acompte, corrections, engagement, résiliation, propriété du site) sont dans nos conditions générales de vente, que vous acceptez au moment de régler l'acompte."
+          },
+          {
+            "q": "Y a-t-il des frais cachés ?",
+            "a": "Non. Le seul frais en plus est le nom de domaine (environ 10 € par an), payé directement par vous, à votre nom. L'hébergement d'un site vitrine est gratuit. Les 6 langues sont incluses. Les options (pages ou fonctions en plus, vidéos supplémentaires) sont toujours chiffrées avant."
+          }
+        ]
+      }
+    ]
+  },
+  "contact": {
+    "title": "Prêt à voir votre site ?",
+    "text": "Configurez votre site en 5 minutes et recevez un aperçu gratuit d'une page sous 48 h, dans votre espace client. Vous ne payez que s'il vous plaît.",
+    "cta": { "label": "Configurer mon site et recevoir l'aperçu", "href": "/demarrer" },
+    "formTitle": "Une question avant de commencer ?",
+    "submit": "Envoyer ma demande",
+    "privacy": "Vos informations servent uniquement à vous répondre. Voir la politique de confidentialité.",
+    "checklistTitle": "Ce qu'il nous faudra pour créer votre site",
+    "checklistIntro": "Pas besoin de tout avoir maintenant : c'est juste pour vous aider à préparer.",
+    "checklist": [
+      { "title": "Votre logo", "text": "En bonne qualité. Pas de logo ? Dites-le, nous pouvons vous aider." },
+      { "title": "5 à 15 photos", "text": "Votre commerce, vos produits, votre équipe, prises à la lumière du jour." },
+      { "title": "Vos infos pratiques", "text": "Adresse, horaires, téléphone, réseaux sociaux, zone d'intervention." },
+      { "title": "Vos services et prix", "text": "Votre carte, vos prestations ou vos tarifs, même dans un simple document." },
+      { "title": "Votre histoire", "text": "Quelques phrases : depuis quand, pourquoi, ce qui vous rend différent." },
+      { "title": "2 ou 3 sites que vous aimez", "text": "Même d'un autre métier : cela nous aide à comprendre vos goûts." },
+      { "title": "Votre nom de domaine", "text": "L'adresse de votre site (ex. : votre-commerce.be). Vous l'avez déjà ? Indiquez-la. Sinon, un guide vous aide à la réserver à votre nom (environ 10 € par an)." }
+    ],
+    "exampleTitle": "Exemple d'une demande idéale",
+    "example": "« Je tiens une boulangerie artisanale à Ixelles depuis 2018. Je veux que les clients trouvent nos horaires et notre carte, et puissent commander leurs gâteaux d'anniversaire à l'avance. J'aime le site de … pour son côté chaleureux. Nous n'avons pas de site, seulement une page Instagram. Idéalement en ligne avant les fêtes. »",
+    "fields": {
+      "name": "Votre nom",
+      "company": "Nom de l'entreprise",
+      "email": "E-mail",
+      "phone": "Téléphone (facultatif)",
+      "sector": "Votre métier et votre commune",
+      "currentSite": "Votre site actuel",
+      "plan": "Formule qui vous intéresse",
+      "languages": "Langues de votre site",
+      "goal": "Ce que votre site doit vous apporter",
+      "inspiration": "Des sites que vous aimez (facultatif)",
+      "deadline": "Pour quand ?",
+      "message": "Tout le reste : votre activité, vos idées, vos questions"
+    },
+    "placeholders": {
+      "name": "Ex : Sarah Dupont",
+      "company": "Ex : Boulangerie Les Délices",
+      "email": "vous@exemple.be",
+      "phone": "Ex : 0470 12 34 56",
+      "sector": "Ex : boulangerie artisanale à Ixelles",
+      "currentSite": "Ex : www.monsite.be, ou « pas de site »",
+      "goal": "Ex : recevoir plus de commandes, être trouvé sur Google, montrer mes réalisations…",
+      "inspiration": "Collez 1 à 3 liens",
+      "message": "Ex : nous sommes 3 dans l'équipe, nous livrons à domicile, nous voulons mettre en avant nos gâteaux personnalisés…"
+    },
+    "hints": {
+      "sector": "Le quartier compte : il sert pour Google.",
+      "languages": "Les 6 langues sont incluses dans toutes les formules. À Bruxelles, nous conseillons au minimum le français et le néerlandais.",
+      "goal": "Le plus important : c'est ce qui guide tout le site.",
+      "message": "Pensez aux points de la liste à gauche."
+    },
+    "planOptions": ["Je ne sais pas encore", "Quartz", "Opale", "Diamant"],
+    "deadlineOptions": ["Pas pressé", "Dans le mois", "Dans 2 à 3 mois", "Date précise (à préciser dans le message)"],
+    "languageOptions": ["Français", "Nederlands", "English", "Español", "Português", "Italiano"],
+    "languageDefaults": ["Français", "Nederlands"]
+  },
+  "modification": {
+    "title": "Demande de modification",
+    "text": "Vous êtes abonné ? Décrivez le changement à faire sur votre site. Le studio s'en occupe dans le délai de votre formule.",
+    "submit": "Envoyer la demande",
+    "fields": {
+      "name": "Votre nom",
+      "website": "Adresse de votre site",
+      "email": "E-mail",
+      "page": "Page concernée (facultatif)",
+      "message": "Que faut-il changer ?",
+      "files": "Si vous avez des photos ou documents, envoyez-les en réponse à l'e-mail de confirmation."
+    }
+  },
+  "thanks": {
+    "title": "Merci, c'est bien reçu !",
+    "text": "Vous recevrez une réponse écrite sous 48 h ouvrées.",
+    "back": "Retour à l'accueil"
+  },
+  "forms": {
+    "endpoint": "https://api.web3forms.com/submit",
+    "accessKey": ""
+  },
+  "footer": {
+    "tagline": "Sites web et vidéos pour indépendants et petites entreprises, dans 6 langues. 100 % en ligne.",
+    "links": [
+      { "label": "Demande de modification", "href": "/modification" },
+      { "label": "Conditions générales de vente", "href": "/conditions" },
+      { "label": "Mentions légales", "href": "/mentions-legales" },
+      { "label": "Confidentialité", "href": "/confidentialite" }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+/* Nacre — elegant (hair, beauty, well-being). Default fonts: Cormorant Garamond + Montserrat (src/fonts/cormorant.css). */
+:root {
+  --bg: #fdfaf7; --bg-2: #f6ece7; --ink: #1f2a25; --ink-2: #4d4a45; --muted: #6d6a64;
+  --accent: #24382f; --accent-ink: #ffffff; --accent-hover: #31493e; --accent-2: #7a5a36; --accent-text: var(--accent);
+  --line: #e8dcd4; --line-strong: #cdbfb6; --tag-bg: #efdcd3; --tag-ink: #5b3f2f;
+  --dark: #24382f; --dark-ink: #f6ece7; --dark-muted: #c3cfc8; --dark-title: #fff;
+  --h-line: 1.05; --h-track: 0;
+  --h1: clamp(2.8rem, 6.5vw, 5rem); --h2: clamp(2.2rem, 4.2vw, 3.2rem); --h3: 1.7rem;
+  --radius: 4px; --radius-sm: 4px; --radius-img: 4px; --radius-field: 2px; --btn-radius: 2px;
+  --btn-case: uppercase; --btn-track: 0.08em;
+  --logo-size: 1.75rem; --logo-weight: 500; --logo-style: italic;
+  --nav-size: 0.8rem; --nav-track: 0.08em; --nav-case: uppercase;
+  --hd-bg: var(--bg); --hd-ink: var(--ink); --hd-muted: color-mix(in srgb, var(--ink) 75%, var(--bg)); --hd-line: var(--line);
+  --hero-bg: var(--bg-2); --hero-ink: var(--ink); --hero-muted: var(--ink-2);
+  --band-bg: var(--dark); --band-ink: var(--dark-ink); --band-title: #fff; --band-muted: var(--dark-muted);
+  --card-bg: transparent; --card-border: 0; --card-pad: 0;
+  --group-title: var(--ink); --price-font: var(--head-font); --price-size: 1.35rem;
+  --panel-bg: transparent; --panel-border: 0; --panel-pad: 0;
+  --rule: rgb(255 255 255 / 0.16); --closed: var(--dark-muted); --note: var(--dark-muted);
+  --field-bg: #fff; --focus-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+  --foot-bg: color-mix(in srgb, var(--dark) 78%, black); --foot-ink: var(--dark-muted); --foot-title: var(--dark-ink); --foot-muted: color-mix(in srgb, var(--dark-muted) 70%, var(--dark)); --foot-rule: rgb(255 255 255 / 0.14);
+}
+h1, .group h3 { font-style: italic; }
+.group h3 { border-bottom-color: var(--ink); }
+.group li { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.dots { visibility: hidden; }
+.promise .num { font-style: italic; }
+.review { background: #fff; border: 1px solid var(--line); padding: 26px; }

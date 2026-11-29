@@ -1,0 +1,118 @@
+{
+  "$comment": "Exemple de référence du kit (formule Quartz, thème Lumen, français + néerlandais). Entreprise fictive, photos Unsplash.",
+  "project_id": "",
+  "plan": "quartz",
+  "theme": "lumen",
+  "status": "draft",
+  "site_url": "",
+  "languages": ["fr", "nl"],
+  "pages": ["accueil", "services", "contact"],
+  "colors": { "accent": "#b35730" },
+  "brand": {
+    "name": "Maison Lumen",
+    "tagline": { "fr": "Café & brunch", "nl": "Koffie & brunch" },
+    "phone": "+32 2 000 00 00",
+    "email": "bonjour@maison-lumen.example",
+    "address": "Rue de l'Exemple 12, 1050 Ixelles",
+    "company_number": "BE 0000.000.000",
+    "booking_url": "",
+    "instagram": "@maisonlumen",
+    "facebook": ""
+  },
+  "seo": {
+    "title": { "fr": "Maison Lumen — Café & brunch à Ixelles", "nl": "Maison Lumen — Koffie & brunch in Elsene" },
+    "description": {
+      "fr": "Café de quartier et brunch toute la journée à Ixelles : café de spécialité, pâtisseries maison et produits locaux.",
+      "nl": "Buurtcafé met de hele dag brunch in Elsene: specialty coffee, huisgemaakt gebak en lokale producten."
+    }
+  },
+  "hero": {
+    "kicker": { "fr": "Ixelles · depuis 2019", "nl": "Elsene · sinds 2019" },
+    "title": { "fr": "Le brunch qui donne envie de se lever le dimanche.", "nl": "De brunch waarvoor je op zondag graag opstaat." },
+    "text": {
+      "fr": "Café de spécialité, pâtisseries faites chaque matin et produits de petits producteurs belges. Servi toute la journée.",
+      "nl": "Specialty coffee, elke ochtend vers gebak en producten van kleine Belgische producenten. De hele dag geserveerd."
+    },
+    "image": "hero",
+    "image_alt": { "fr": "Table de brunch avec croissants, œufs et cafés vue du dessus", "nl": "Brunchtafel met croissants, eieren en koffie, van bovenaf gezien" },
+    "cta": { "label": { "fr": "Réserver une table", "nl": "Een tafel reserveren" }, "href": "tel" },
+    "cta2": { "label": { "fr": "Voir la carte", "nl": "Bekijk de menukaart" }, "href": "page:services" }
+  },
+  "promises": [
+    { "title": { "fr": "Tout est fait maison", "nl": "Alles huisgemaakt" }, "text": { "fr": "Pâtisseries, granola et sirops préparés sur place chaque matin.", "nl": "Gebak, granola en siropen worden elke ochtend ter plaatse gemaakt." } },
+    { "title": { "fr": "Des producteurs d'ici", "nl": "Producenten van hier" }, "text": { "fr": "Pain au levain du quartier, œufs du Brabant wallon, café torréfié à Bruxelles.", "nl": "Zuurdesembrood uit de buurt, eieren uit Waals-Brabant, koffie gebrand in Brussel." } },
+    { "title": { "fr": "Prenez votre temps", "nl": "Neem uw tijd" }, "text": { "fr": "Une grande salle lumineuse et une terrasse : personne ne vous pressera de partir.", "nl": "Een grote lichte zaal en een terras: niemand zal u haasten." } }
+  ],
+  "offer": {
+    "kind": "menu",
+    "title": { "fr": "La carte", "nl": "De menukaart" },
+    "intro": { "fr": "Notre carte change avec les saisons. Options végétariennes et sans gluten sur demande.", "nl": "Onze kaart volgt de seizoenen. Vegetarische en glutenvrije opties op aanvraag." },
+    "groups": [
+      {
+        "name": { "fr": "Brunch", "nl": "Brunch" },
+        "items": [
+          { "name": { "fr": "Toast avocat & œuf poché", "nl": "Toast avocado & gepocheerd ei" }, "desc": { "fr": "Pain au levain, avocat, œuf poché, graines, piment doux", "nl": "Zuurdesembrood, avocado, gepocheerd ei, zaden, zachte peper" }, "price": "14,50 €", "tag": { "fr": "Végé", "nl": "Veggie" } },
+          { "name": { "fr": "Œufs Bénédicte", "nl": "Eggs Benedict" }, "desc": { "fr": "Muffin maison, jambon d'Ardenne, sauce hollandaise", "nl": "Huisgemaakte muffin, Ardense ham, hollandaisesaus" }, "price": "15,00 €" },
+          { "name": { "fr": "Pancakes du dimanche", "nl": "Zondagse pancakes" }, "desc": { "fr": "Fruits rouges, sirop d'érable, crème fouettée", "nl": "Rood fruit, ahornsiroop, slagroom" }, "price": "12,50 €", "tag": { "fr": "Végé", "nl": "Veggie" } },
+          { "name": { "fr": "Formule Lumen", "nl": "Lumen-formule" }, "desc": { "fr": "Boisson chaude, jus pressé, viennoiserie et plat au choix", "nl": "Warme drank, vers sap, koffiekoek en gerecht naar keuze" }, "price": "24,00 €" }
+        ]
+      },
+      {
+        "name": { "fr": "Cafés", "nl": "Koffie" },
+        "items": [
+          { "name": "Espresso", "desc": { "fr": "Torréfaction bruxelloise", "nl": "Gebrand in Brussel" }, "price": "2,80 €" },
+          { "name": "Cappuccino", "desc": { "fr": "Lait entier ou boisson d'avoine", "nl": "Volle melk of haverdrank" }, "price": "3,90 €" },
+          { "name": "Flat white", "desc": { "fr": "Double ristretto, lait velouté", "nl": "Dubbele ristretto, fluweelzachte melk" }, "price": "4,20 €" },
+          { "name": { "fr": "Latte vanille maison", "nl": "Latte met huisgemaakte vanille" }, "desc": { "fr": "Sirop de vanille fait sur place", "nl": "Vanillesiroop, ter plaatse gemaakt" }, "price": "4,80 €" }
+        ]
+      },
+      {
+        "name": { "fr": "Douceurs", "nl": "Zoetigheden" },
+        "items": [
+          { "name": { "fr": "Croissant au beurre", "nl": "Botercroissant" }, "desc": { "fr": "Cuit chaque matin", "nl": "Elke ochtend vers gebakken" }, "price": "2,50 €" },
+          { "name": "Banana bread", "desc": { "fr": "Noix de pécan, beurre salé", "nl": "Pecannoten, gezouten boter" }, "price": "4,50 €", "tag": { "fr": "Maison", "nl": "Huisgemaakt" } },
+          { "name": { "fr": "Gâteau du jour", "nl": "Taart van de dag" }, "desc": { "fr": "Demandez au comptoir", "nl": "Vraag het aan de toog" }, "price": "5,00 €" }
+        ]
+      }
+    ]
+  },
+  "about": {
+    "title": { "fr": "Un café de quartier, tout simplement", "nl": "Gewoon een buurtcafé" },
+    "text": [
+      { "fr": "Chez Maison Lumen, tout est préparé sur place : le pain au levain vient de la boulangerie d'à côté, les œufs d'une ferme du Brabant wallon et le café est torréfié à Bruxelles.", "nl": "Bij Maison Lumen wordt alles ter plaatse bereid: het zuurdesembrood komt van de bakker naast de deur, de eieren van een boerderij in Waals-Brabant en de koffie wordt in Brussel gebrand." },
+      { "fr": "Une grande salle lumineuse, une terrasse aux beaux jours, et du temps pour vous : ici, personne ne vous pressera de partir.", "nl": "Een grote lichte zaal, een terras bij mooi weer en tijd voor uzelf: hier zal niemand u haasten." }
+    ],
+    "image": "about",
+    "image_alt": { "fr": "Salle lumineuse avec tables en bois", "nl": "Lichte zaal met houten tafels" },
+    "facts": [
+      { "value": "100 %", "label": { "fr": "fait maison", "nl": "huisgemaakt" } },
+      { "value": "40", "label": { "fr": "places + terrasse", "nl": "plaatsen + terras" } },
+      { "value": { "fr": "7j/7", "nl": "7/7" }, "label": { "fr": "brunch toute la journée", "nl": "de hele dag brunch" } }
+    ]
+  },
+  "gallery": {
+    "title": { "fr": "Dans nos assiettes", "nl": "Op ons bord" },
+    "images": [
+      { "src": "toast", "alt": { "fr": "Toast avocat avec œuf poché", "nl": "Avocadotoast met gepocheerd ei" } },
+      { "src": "latte", "alt": { "fr": "Lait versé dans un cappuccino", "nl": "Melk die in een cappuccino wordt geschonken" } },
+      { "src": "oeufs", "alt": { "fr": "Œufs brouillés et sandwich", "nl": "Roerei en sandwich" } },
+      { "src": "comptoir", "alt": { "fr": "Comptoir et salle du café", "nl": "Toog en zaal van het café" } },
+      { "src": "benedict", "alt": { "fr": "Œufs Bénédicte", "nl": "Eggs Benedict" } },
+      { "src": "cafes", "alt": { "fr": "Quatre cafés avec latte art vus du dessus", "nl": "Vier koffies met latte art, van bovenaf gezien" } }
+    ]
+  },
+  "hours": {
+    "mon": "",
+    "tue": "08:00-17:00",
+    "wed": "08:00-17:00",
+    "thu": "08:00-17:00",
+    "fri": "08:00-18:00",
+    "sat": "09:00-18:00",
+    "sun": "09:00-16:00",
+    "note": { "fr": "Pas de réservation le week-end : premier arrivé, premier servi.", "nl": "Geen reservaties in het weekend: wie eerst komt, eerst maalt." }
+  },
+  "contact": {
+    "form": true,
+    "text": { "fr": "Une question, un groupe, un anniversaire ? Écrivez-nous, nous répondons dans la journée.", "nl": "Een vraag, een groep, een verjaardag? Schrijf ons, we antwoorden dezelfde dag." }
+  }
+}

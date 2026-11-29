@@ -1,0 +1,11 @@
+---
+// Photo with its real size (no layout jump), a phone-sized version, and lazy loading below the first screen.
+import { img } from '../lib/site';
+interface Props { name?: string; alt: string; sizes: string; eager?: boolean; class?: string }
+const { name, alt, sizes, eager = false, class: cls } = Astro.props;
+const i = img(name);
+---
+{i && (
+  <img src={i.src} srcset={i.srcset} sizes={i.srcset ? sizes : undefined} alt={alt} width={i.width} height={i.height}
+    loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" class={cls} />
+)}

@@ -1,0 +1,312 @@
+---
+import FontPreload from '../../components/FontPreload.astro';
+import { srcset } from '../../lib/img';
+// Demo site for a carpenter. All text lives in src/data/demos/artisan.json.
+import '@fontsource/archivo/500.css';
+import '@fontsource/archivo/700.css';
+import '@fontsource/archivo/800.css';
+import '@fontsource/montserrat/400.css';
+import '@fontsource/montserrat/500.css';
+import '@fontsource/montserrat/600.css';
+import c from '../../data/demos/artisan.json';
+
+const { brand, hero, services, projects, method, zone, quote } = c;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <FontPreload fonts={['archivo-800', 'montserrat-400']} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{c.meta.title}</title>
+    <meta name="description" content={c.meta.description} />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231c1d1b'/><text x='16' y='22' font-size='16' font-weight='700' text-anchor='middle' fill='%23d79a5b' font-family='Arial'>CC</text></svg>" />
+    <meta name="theme-color" content="#1c1d1b" />
+  </head>
+  <body>
+    <div class="notice"><p>{c.demoNotice} <a href="/">Voir le studio →</a></p></div>
+
+    <header class="header">
+      <div class="wrap bar">
+        <a href="#" class="logo"><span class="mark" aria-hidden="true"></span><span><small>{brand.prefix}</small>{brand.name}</span></a>
+        <nav class="nav" aria-label="Navigation">
+          {c.nav.map((n) => <a href={n.href}>{n.label}</a>)}
+        </nav>
+        <a href={brand.phoneHref} class="phone">{brand.phone}</a>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="hero-grid">
+          <div class="hero-text">
+            <p class="kicker">{hero.kicker}</p>
+            <h1>{hero.title}</h1>
+            <p class="lead">{hero.text}</p>
+            <div class="actions">
+              <a href={hero.primary.href} class="btn btn-oak">{hero.primary.label}</a>
+              <a href={hero.secondary.href} class="btn btn-ghost">{hero.secondary.label}</a>
+            </div>
+          </div>
+          <img src={hero.image} srcset={srcset(hero.image)} sizes="100vw" alt={hero.imageAlt} class="hero-img" width="1600" height="1067" fetchpriority="high" decoding="async" />
+        </div>
+        <div class="badges">
+          <div class="wrap badge-row">
+            {hero.badges.map((b) => (
+              <div class="badge"><strong>{b.value}</strong><span>{b.label}</span></div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- SERVICES -->
+      <section class="section" id="services">
+        <div class="wrap">
+          <h2>{services.title}</h2>
+          <div class="svc-grid">
+            {services.items.map((s, i) => (
+              <article class="svc">
+                <span class="num">{pad(i + 1)}</span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- PROJECTS -->
+      <section class="section stone" id="realisations">
+        <div class="wrap">
+          <div class="head-row">
+            <h2>{projects.title}</h2>
+            <p>{projects.intro}</p>
+          </div>
+          <div class="proj-grid">
+            {projects.items.map((p, i) => (
+              <figure class={`proj p${i}`}>
+                <img src={p.src} srcset={srcset(p.src)} sizes="(max-width: 760px) 100vw, 33vw" alt={p.alt} width="900" height="700" loading="lazy" decoding="async" />
+                <figcaption><strong>{p.title}</strong><span>{p.place}</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- METHOD -->
+      <section class="section" id="methode">
+        <div class="wrap method">
+          <img src={method.image} srcset={srcset(method.image)} sizes="(max-width: 760px) 100vw, 50vw" alt={method.imageAlt} width="1200" height="800" loading="lazy" decoding="async" />
+          <div>
+            <h2>{method.title}</h2>
+            <ol class="steps">
+              {method.steps.map((s, i) => (
+                <li>
+                  <span class="num">{pad(i + 1)}</span>
+                  <div><h3>{s.title}</h3><p>{s.text}</p></div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ZONE -->
+      <section class="section zone" id="zone">
+        <div class="wrap zone-grid">
+          <div>
+            <h2>{zone.title}</h2>
+            <p>{zone.text}</p>
+          </div>
+          <ul class="chips">
+            {zone.communes.map((z) => <li>{z}</li>)}
+          </ul>
+        </div>
+      </section>
+
+      <!-- QUOTE -->
+      <section class="section dark" id="devis">
+        <div class="wrap quote">
+          <div>
+            <h2>{quote.title}</h2>
+            <p class="q-text">{quote.text}</p>
+            <p class="q-phone">Ou appelez-nous : <a href={brand.phoneHref}>{brand.phone}</a></p>
+          </div>
+          <form class="form" id="demo-form">
+            <div class="row">
+              <label>{quote.fields.name}<input name="name" required autocomplete="name" /></label>
+              <label>{quote.fields.phone}<input name="phone" type="tel" required autocomplete="tel" /></label>
+            </div>
+            <div class="row">
+              <label>{quote.fields.email}<input name="email" type="email" autocomplete="email" /></label>
+              <label>{quote.fields.commune}<input name="commune" autocomplete="address-level2" /></label>
+            </div>
+            <label>{quote.fields.type}
+              <select name="type">
+                {quote.types.map((t) => <option>{t}</option>)}
+              </select>
+            </label>
+            <label>{quote.fields.message}<textarea name="message" rows="5" required></textarea></label>
+            <button type="submit" class="btn btn-oak">{quote.submit}</button>
+            <p class="demo-msg" id="demo-msg" role="status" hidden>{quote.demoMessage}</p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap foot">
+        <p class="logo light"><span class="mark" aria-hidden="true"></span><span><small>{brand.prefix}</small>{brand.name}</span></p>
+        <p>{brand.address} · {brand.phone} · {brand.companyNumber}</p>
+        <p class="credits">{c.footer.credits} · {c.demoNotice}</p>
+      </div>
+    </footer>
+
+    <script is:inline>
+      document.getElementById('demo-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        document.getElementById('demo-msg').hidden = false;
+      });
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --bone: #f3f0e8;
+    --stone: #e8e3d8;
+    --char: #1c1d1b;
+    --char-2: #2a2b28;
+    --oak: #a2602a; /* dark enough for white text (contrast ≈ 4.9:1) */
+    --oak-light: #d79a5b;
+    --muted: #63615b;
+    --line: #d6cfc1;
+    --head: 'Archivo', 'Arial Narrow', sans-serif;
+    --sans: 'Montserrat', system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bone); color: var(--char); font-family: var(--sans); font-size: 1rem; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: var(--head); font-weight: 800; line-height: 1.02; letter-spacing: -0.02em; margin: 0 0 0.5em; text-wrap: balance; }
+  h1 { font-size: clamp(2.4rem, 5.4vw, 4.4rem); text-transform: uppercase; }
+  h2 { font-size: clamp(2rem, 4vw, 3rem); text-transform: uppercase; }
+  h3 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+  p { margin: 0 0 1em; }
+  .wrap { width: min(100% - 32px, 1200px); margin-inline: auto; }
+  .section { padding: clamp(64px, 9vw, 112px) 0; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 26px; border: 0; border-radius: 0; font: 700 0.95rem var(--head); letter-spacing: 0.02em; text-transform: uppercase; text-decoration: none; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+  .btn-oak { background: var(--oak); color: #fff; }
+  .btn-oak:hover { background: #8b5022; }
+  .btn-ghost { box-shadow: inset 0 0 0 2px currentColor; }
+  .btn-ghost:hover { background: #fff; color: var(--char); box-shadow: none; }
+
+  .notice { background: #221f33; color: #d9d4ea; font-size: 0.8rem; text-align: center; padding: 8px 16px; }
+  .notice p { margin: 0; }
+  .notice a { color: #fff; font-weight: 600; white-space: nowrap; }
+
+  .header { position: sticky; top: 0; z-index: 20; background: var(--char); color: var(--bone); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; }
+  .logo { display: flex; align-items: center; gap: 12px; font-family: var(--head); font-weight: 800; font-size: 1.35rem; text-transform: uppercase; text-decoration: none; line-height: 1; letter-spacing: -0.01em; }
+  .logo small { display: block; font-size: 0.62rem; font-weight: 500; letter-spacing: 0.3em; color: var(--oak-light); margin-bottom: 3px; }
+  .mark { width: 34px; height: 34px; background: repeating-linear-gradient(90deg, var(--oak) 0 5px, var(--oak-light) 5px 7px); border-radius: 3px; flex: none; }
+  .nav { display: flex; gap: 28px; font-family: var(--head); font-weight: 500; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .nav a { text-decoration: none; color: #c9c4b8; }
+  .nav a:hover { color: #fff; }
+  .phone { font-family: var(--head); font-weight: 700; color: var(--oak-light); text-decoration: none; white-space: nowrap; }
+  @media (max-width: 880px) { .nav { display: none; } }
+  @media (max-width: 420px) { .phone { font-size: 0.85rem; } .logo { font-size: 1.1rem; } }
+
+  .hero { background: var(--char); color: var(--bone); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 560px; }
+  .hero-text { padding: clamp(48px, 7vw, 96px) clamp(16px, 5vw, 64px) clamp(48px, 6vw, 80px) max(16px, calc((100vw - 1200px) / 2)); align-self: center; }
+  .kicker { font-family: var(--head); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.24em; text-transform: uppercase; color: var(--oak-light); }
+  .lead { color: #c9c4b8; font-size: 1.08rem; max-width: 520px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .hero-img { width: 100%; height: 100%; object-fit: cover; }
+  @media (max-width: 880px) {
+    .hero-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .hero-img { order: -1; height: 280px; }
+    .hero-text { padding: 36px 16px 44px; }
+  }
+  .badges { background: var(--oak); color: #fff; }
+  .badge-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .badge { padding: 22px 20px 22px 0; display: flex; align-items: baseline; gap: 12px; border-right: 1px solid rgb(255 255 255 / 0.25); }
+  .badge + .badge { padding-left: 24px; }
+  .badge:last-child { border-right: 0; }
+  .badge strong { font-family: var(--head); font-size: 1.6rem; font-weight: 800; text-transform: uppercase; }
+  .badge span { font-size: 0.88rem; }
+  @media (max-width: 760px) {
+    .badge-row { grid-template-columns: minmax(0, 1fr); }
+    .badge, .badge + .badge { padding: 14px 0; border-right: 0; border-bottom: 1px solid rgb(255 255 255 / 0.25); }
+    .badge:last-child { border-bottom: 0; }
+  }
+
+  .svc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--char); margin-top: 32px; }
+  .svc { padding: 28px 28px 32px 0; border-bottom: 1px solid var(--line); }
+  .svc:not(:nth-child(3n + 1)) { padding-left: 28px; border-left: 1px solid var(--line); }
+  .svc p { color: var(--muted); margin: 0; }
+  .num { display: block; font-family: var(--head); font-weight: 800; color: var(--oak); font-size: 0.95rem; margin-bottom: 14px; }
+  @media (max-width: 900px) {
+    .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .svc, .svc:not(:nth-child(3n + 1)) { padding: 24px 20px 28px 0; border-left: 0; }
+    .svc:nth-child(2n) { padding-left: 20px; border-left: 1px solid var(--line); }
+  }
+  @media (max-width: 560px) {
+    .svc-grid { grid-template-columns: minmax(0, 1fr); }
+    .svc:nth-child(2n) { padding-left: 0; border-left: 0; }
+  }
+
+  .stone { background: var(--stone); }
+  .head-row { display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; margin-bottom: 32px; }
+  .head-row h2 { margin: 0; }
+  .head-row p { color: var(--muted); margin: 0; max-width: 380px; }
+  .proj-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .proj { margin: 0; position: relative; overflow: hidden; background: var(--char); }
+  .proj img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform 0.4s ease, opacity 0.4s; }
+  .proj:hover img { transform: scale(1.04); opacity: 0.85; }
+  .proj figcaption { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column; padding: 10px 14px; background: var(--char); color: var(--bone); }
+  .proj figcaption strong { font-family: var(--head); font-weight: 700; text-transform: uppercase; font-size: 0.95rem; }
+  .proj figcaption span { font-size: 0.78rem; color: var(--oak-light); }
+  @media (max-width: 900px) { .proj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .proj-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .method { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
+  .method img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; position: sticky; top: 100px; }
+  .steps { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 0; }
+  .steps li { display: grid; grid-template-columns: 56px minmax(0, 1fr); padding: 22px 0; border-top: 1px solid var(--line); }
+  .steps .num { font-size: 1.6rem; margin: 0; }
+  .steps p { color: var(--muted); margin: 0; }
+  @media (max-width: 880px) { .method { grid-template-columns: minmax(0, 1fr); } .method img { position: static; aspect-ratio: 16 / 10; } }
+
+  .zone { background: var(--oak); color: #fff; }
+  .zone-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+  .zone p { color: #fbeee0; font-size: 1.05rem; margin: 0; }
+  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips li { padding: 8px 14px; border: 1.5px solid rgb(255 255 255 / 0.6); font-family: var(--head); font-weight: 500; font-size: 0.9rem; }
+  @media (max-width: 880px) { .zone-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .dark { background: var(--char); color: var(--bone); }
+  .quote { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
+  @media (max-width: 880px) { .quote { grid-template-columns: minmax(0, 1fr); } }
+  .q-text { color: #c9c4b8; }
+  .q-phone a { color: var(--oak-light); font-weight: 600; }
+  .form { display: grid; gap: 16px; background: var(--char-2); padding: clamp(20px, 4vw, 36px); }
+  .form .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 560px) { .form .row { grid-template-columns: minmax(0, 1fr); } }
+  .form label { display: grid; gap: 6px; font-family: var(--head); font-weight: 500; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: #c9c4b8; }
+  .form input, .form select, .form textarea { width: 100%; font: 1rem var(--sans); color: var(--char); background: var(--bone); border: 2px solid transparent; border-radius: 0; padding: 12px 14px; text-transform: none; letter-spacing: 0; }
+  .form input:focus, .form select:focus, .form textarea:focus { outline: none; border-color: var(--oak-light); }
+  .form .btn { justify-self: start; }
+  .demo-msg { margin: 0; padding: 14px 16px; background: rgb(215 154 91 / 0.15); border-left: 3px solid var(--oak-light); color: #f1e4d4; font-size: 0.92rem; }
+
+  .footer { background: #121311; color: #a8a398; padding: 40px 0; font-size: 0.86rem; }
+  .foot p { margin: 0 0 8px; }
+  .logo.light { color: var(--bone); margin-bottom: 16px; }
+  .credits { color: #75716a; }
+</style>

@@ -1,0 +1,15 @@
+---
+// Preloads the fonts visible on the first screen: the text appears in its final font straight away,
+// without the layout jump of a late font swap (layout shift / CLS).
+import m400 from '@fontsource/montserrat/files/montserrat-latin-400-normal.woff2?url';
+import m700 from '@fontsource/montserrat/files/montserrat-latin-700-normal.woff2?url';
+import f600 from '@fontsource/fraunces/files/fraunces-latin-600-normal.woff2?url';
+import c500 from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2?url';
+import c500i from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2?url';
+import a800 from '@fontsource/archivo/files/archivo-latin-800-normal.woff2?url';
+
+const MAP = { 'montserrat-400': m400, 'montserrat-700': m700, 'fraunces-600': f600, 'cormorant-500': c500, 'cormorant-500-italic': c500i, 'archivo-800': a800 };
+interface Props { fonts: (keyof typeof MAP)[] }
+const { fonts } = Astro.props;
+---
+{fonts.map((f) => <link rel="preload" href={MAP[f]} as="font" type="font/woff2" crossorigin />)}

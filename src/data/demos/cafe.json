@@ -1,0 +1,113 @@
+{
+  "demoNotice": "Site de démonstration réalisé par Opal Creation Studio — « Maison Lumen » est une entreprise fictive.",
+  "meta": {
+    "title": "Maison Lumen — Café & brunch à Ixelles",
+    "description": "Café de quartier et brunch toute la journée à Ixelles. Café de spécialité, pâtisseries maison et produits locaux."
+  },
+  "brand": {
+    "name": "Maison Lumen",
+    "tagline": "Café & brunch",
+    "phone": "+32 2 000 00 00",
+    "phoneHref": "tel:+3220000000",
+    "email": "bonjour@maison-lumen.example",
+    "address": "Rue de l'Exemple 12, 1050 Ixelles",
+    "instagram": "@maisonlumen"
+  },
+  "nav": [
+    { "label": "La carte", "href": "#carte" },
+    { "label": "Horaires", "href": "#horaires" },
+    { "label": "Galerie", "href": "#galerie" },
+    { "label": "Nous trouver", "href": "#infos" }
+  ],
+  "hero": {
+    "kicker": "Ixelles · depuis 2019",
+    "title": "Le brunch qui donne envie de se lever le dimanche.",
+    "text": "Café de spécialité, pâtisseries faites chaque matin et produits de petits producteurs belges. Servi toute la journée.",
+    "primary": { "label": "Réserver une table", "href": "tel:+3220000000" },
+    "secondary": { "label": "Voir la carte", "href": "#carte" },
+    "image": "/img/demos/cafe/hero.webp",
+    "imageAlt": "Table de brunch avec croissants, œufs et cafés vue du dessus"
+  },
+  "about": {
+    "title": "Un café de quartier, tout simplement",
+    "text": [
+      "Chez Maison Lumen, tout est préparé sur place : le pain au levain vient de la boulangerie d'à côté, les œufs d'une ferme du Brabant wallon et le café est torréfié à Bruxelles.",
+      "Une grande salle lumineuse, une terrasse aux beaux jours, et du temps pour vous : ici, personne ne vous pressera de partir."
+    ],
+    "image": "/img/demos/cafe/salle.webp",
+    "imageAlt": "Salle lumineuse avec tables en bois",
+    "facts": [
+      { "value": "100 %", "label": "fait maison" },
+      { "value": "40", "label": "places + terrasse" },
+      { "value": "7j/7", "label": "brunch servi toute la journée" }
+    ]
+  },
+  "menu": {
+    "title": "La carte",
+    "intro": "Notre carte change avec les saisons. Options végétariennes et sans gluten sur demande.",
+    "categories": [
+      {
+        "name": "Brunch",
+        "items": [
+          { "name": "Toast avocat & œuf poché", "desc": "Pain au levain, avocat, œuf poché, graines, piment doux", "price": "14,50 €", "tag": "Végé" },
+          { "name": "Œufs Bénédicte", "desc": "Muffin maison, jambon d'Ardenne, sauce hollandaise", "price": "15,00 €" },
+          { "name": "Pancakes du dimanche", "desc": "Fruits rouges, sirop d'érable, crème fouettée", "price": "12,50 €", "tag": "Végé" },
+          { "name": "Formule Lumen", "desc": "Boisson chaude, jus pressé, viennoiserie et plat au choix", "price": "24,00 €" }
+        ]
+      },
+      {
+        "name": "Cafés",
+        "items": [
+          { "name": "Espresso", "desc": "Torréfaction bruxelloise", "price": "2,80 €" },
+          { "name": "Cappuccino", "desc": "Lait entier ou boisson d'avoine", "price": "3,90 €" },
+          { "name": "Flat white", "desc": "Double ristretto, lait velouté", "price": "4,20 €" },
+          { "name": "Latte vanille maison", "desc": "Sirop de vanille fait sur place", "price": "4,80 €" }
+        ]
+      },
+      {
+        "name": "Douceurs",
+        "items": [
+          { "name": "Croissant au beurre", "desc": "Cuit chaque matin", "price": "2,50 €" },
+          { "name": "Banana bread", "desc": "Noix de pécan, beurre salé", "price": "4,50 €", "tag": "Maison" },
+          { "name": "Gâteau du jour", "desc": "Demandez au comptoir", "price": "5,00 €" }
+        ]
+      }
+    ]
+  },
+  "hours": {
+    "title": "Horaires",
+    "note": "Pas de réservation le week-end : premier arrivé, premier servi.",
+    "days": [
+      { "day": "Lundi", "time": "Fermé" },
+      { "day": "Mardi", "time": "8 h – 17 h" },
+      { "day": "Mercredi", "time": "8 h – 17 h" },
+      { "day": "Jeudi", "time": "8 h – 17 h" },
+      { "day": "Vendredi", "time": "8 h – 18 h" },
+      { "day": "Samedi", "time": "9 h – 18 h" },
+      { "day": "Dimanche", "time": "9 h – 16 h" }
+    ]
+  },
+  "gallery": {
+    "title": "Dans nos assiettes",
+    "images": [
+      { "src": "/img/demos/cafe/toast.webp", "alt": "Toast avocat avec œuf poché" },
+      { "src": "/img/demos/cafe/latte.webp", "alt": "Lait versé dans un cappuccino" },
+      { "src": "/img/demos/cafe/oeufs.webp", "alt": "Œufs brouillés et sandwich" },
+      { "src": "/img/demos/cafe/comptoir.webp", "alt": "Comptoir et salle du café" },
+      { "src": "/img/demos/cafe/benedict.webp", "alt": "Œufs Bénédicte" },
+      { "src": "/img/demos/cafe/cafes.webp", "alt": "Quatre cafés avec latte art vus du dessus" }
+    ]
+  },
+  "info": {
+    "title": "Nous trouver",
+    "access": [
+      "Tram 81 et bus 71 : arrêt à 3 minutes à pied",
+      "Parking vélo devant la porte",
+      "Accessible aux poussettes et fauteuils roulants"
+    ],
+    "cta": "Appeler pour réserver"
+  },
+  "footer": {
+    "credits": "Photos : Unsplash"
+  }
+}

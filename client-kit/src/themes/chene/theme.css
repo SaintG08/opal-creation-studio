@@ -1,0 +1,31 @@
+/* Chêne — raw and solid (craftsmen, building). Default fonts: Archivo + Montserrat (src/fonts/archivo.css). */
+:root {
+  --bg: #f3f0e8; --bg-2: #e8e3d8; --ink: #1c1d1b; --ink-2: #44423d; --muted: #63615b;
+  --accent: #a2602a; --accent-ink: #ffffff; --accent-hover: #8b5022; --accent-2: #d79a5b; --accent-text: #8b5022;
+  --line: #d6cfc1; --line-strong: #b9b1a2; --tag-bg: var(--bg-2); --tag-ink: var(--ink);
+  --dark: #1c1d1b; --dark-ink: #f3f0e8; --dark-muted: #c9c4b8; --dark-title: #fff;
+  --h-case: uppercase; --h-track: -0.02em; --h-line: 1.02;
+  --h1: clamp(2.3rem, 5.2vw, 4.2rem); --h2: clamp(1.9rem, 3.8vw, 2.9rem); --h3: 1.2rem;
+  --radius: 0; --radius-sm: 0; --radius-img: 0; --radius-field: 0; --btn-radius: 0;
+  --btn-font: var(--head-font); --btn-case: uppercase; --btn-track: 0.02em;
+  --logo-size: 1.3rem; --logo-weight: 800; --logo-case: uppercase;
+  --nav-size: 0.85rem; --nav-track: 0.06em; --nav-case: uppercase;
+  --hd-bg: var(--dark); --hd-ink: #ffffff; --hd-muted: var(--dark-muted); --hd-line: color-mix(in srgb, var(--dark) 85%, white);
+  --hero-bg: var(--dark); --hero-ink: var(--dark-ink); --hero-muted: var(--dark-muted); --hero-title: #fff;
+  --ticker-bg: var(--accent-2); --ticker-ink: var(--ink);
+  --band-bg: var(--accent); --band-ink: var(--accent-ink); --band-title: var(--accent-ink); --band-muted: var(--accent-ink);
+  --card-bg: var(--bg); --card-border: 1px solid var(--line);
+  --panel-bg: color-mix(in srgb, var(--dark) 88%, white); --panel-border: 0;
+  --rule: rgb(255 255 255 / 0.14); --closed: color-mix(in srgb, var(--dark-muted) 70%, var(--dark)); --note: var(--dark-muted);
+  --field-bg: #fff; --focus-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+  --foot-bg: color-mix(in srgb, var(--dark) 70%, black); --foot-ink: var(--dark-muted); --foot-title: var(--dark-ink); --foot-muted: color-mix(in srgb, var(--dark-muted) 60%, var(--dark)); --foot-rule: rgb(255 255 255 / 0.14);
+}
+h3 { letter-spacing: -0.01em; }
+.logo small { letter-spacing: 0.3em; }
+.kicker { letter-spacing: 0.24em; font-family: var(--head-font); font-weight: 700; }
+.section:not(.dark) .kicker, .page-head .kicker { color: var(--accent-text); }
+.promise .num { color: var(--accent-ink); font-weight: 800; }
+.group { border-top: 3px solid var(--ink); }
+.chips li { border-width: 1.5px; font-family: var(--head-font); font-weight: 700; }
+.hero .btn-line { color: #fff; }
+@media (max-width: 880px) { .v-split .hero-media { margin-inline: -16px; } .v-split .hero-media img { aspect-ratio: 16 / 10; } }

@@ -1,0 +1,132 @@
+---
+// Every page of a client site: head (SEO, languages, fonts), header with menu and language choice, footer.
+import '../styles/base.css';
+import '@theme/theme.css';
+import '@font/font.css';
+import '../styles/motion.css';
+import '../styles/diamant.css';
+import fonts from '@font/preload';
+import Motion from '../components/Motion.astro';
+import { site, t, href, has, langs, DEFAULT, pageLabel, resolve, colorVars, year, motion, diamant, navPages } from '../lib/site';
+import { UI, LANG_NAME, LOCALE, DAYS, type Lang, type PageId } from '../lib/i18n';
+
+interface Props { page: PageId; lang: Lang; title?: string; description?: string; noindex?: boolean }
+const { page, lang, title, description, noindex = false } = Astro.props;
+const b = site.brand;
+const name = b.name;
+const fullTitle = title ? `${title} — ${name}` : t(site.seo.title, lang);
+const desc = description || t(site.seo.description, lang);
+const canonicalBase = site.site_url?.replace(/\/$/, '');
+const indexable = site.status === 'live' && !noindex;
+const nav = navPages();
+const cta = b.booking_url ? { label: UI.book[lang], href: b.booking_url } : b.phone ? { label: UI.call[lang], href: resolve('tel', lang) } : { label: UI.contactUs[lang], href: resolve(undefined, lang) };
+const other = langs.length > 1 ? langs : [];
+
+// structured data for Google (local business: address, phone, opening hours)
+const DAY_SCHEMA = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const hours = site.hours ? DAYS.flatMap((d, i) => String(site.hours?.[d] || '').split(',').filter((r) => r.includes('-')).map((r) => {
+  const [opens, closes] = r.trim().split('-').map((x) => x.trim());
+  return { '@type': 'OpeningHoursSpecification', dayOfWeek: DAY_SCHEMA[i], opens, closes };
+})) : [];
+const ld = page === 'accueil' ? {
+  '@context': 'https://schema.org', '@type': 'LocalBusiness', name, description: desc,
+  url: canonicalBase, telephone: b.phone, email: b.email, address: b.address,
+  image: site.hero.image && canonicalBase ? `${canonicalBase}/img/${site.hero.image}.webp` : undefined,
+  openingHoursSpecification: hours.length ? hours : undefined,
+  sameAs: [b.instagram, b.facebook].filter((x) => x && x.startsWith('http')),
+} : null;
+---
+<!doctype html>
+<html lang={lang} style={colorVars()} class={diamant ? 'motion diamant' : motion ? 'motion' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* reveal on scroll only if the browser can and the visitor did not ask for less motion;
+        safety: if the page script does not start within 3 s, everything is shown.
+        Diamant: light mode (no 3D, no loops) on reduced motion, data saver, slow network, small device,
+        or once the 3D has struggled on this device (remembered for the visit) */}
+    {motion && (
+      <script is:inline>
+        (function(d){var n=navigator,c=n.connection||{},rm=matchMedia('(prefers-reduced-motion: reduce)').matches,s=false;try{s=sessionStorage.getItem('ocs-lite')==='1'}catch(e){}if(d.classList.contains('diamant')&&(rm||c.saveData||/2g/.test(c.effectiveType||'')||(n.deviceMemory&&n.deviceMemory<=2)||(n.hardwareConcurrency&&n.hardwareConcurrency<=2)||s))d.classList.add('lite');if('IntersectionObserver'in window&&!rm){d.classList.add('anim');setTimeout(function(){if(!window.__ocsMotion)d.classList.remove('anim')},3000)}})(document.documentElement)
+      </script>
+    )}
+    <title>{fullTitle}</title>
+    <meta name="description" content={desc} />
+    {!indexable && <meta name="robots" content="noindex" />}
+    {fonts.map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin />)}
+    {canonicalBase && <link rel="canonical" href={`${canonicalBase}${href(page, lang)}`} />}
+    {canonicalBase && other.map((l) => <link rel="alternate" hreflang={l} href={`${canonicalBase}${href(page, l)}`} />)}
+    {canonicalBase && other.length > 0 && <link rel="alternate" hreflang="x-default" href={`${canonicalBase}${href(page, DEFAULT)}`} />}
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={LOCALE[lang].replace('-', '_')} />
+    {site.hero.image && canonicalBase && <meta property="og:image" content={`${canonicalBase}/img/${site.hero.image}.webp`} />}
+    <meta name="theme-color" content={site.theme === 'chene' ? '#1c1d1b' : site.theme === 'nacre' ? '#24382f' : '#2e2019'} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">{UI.skip[lang]}</a>
+    <header class:list={['hd', { many: nav.length > 6 }]}>
+      <div class="wrap bar">
+        <a href={href('accueil', lang)} class="logo" aria-label={`${name}, ${pageLabel('accueil', lang)}`}>
+          {b.logo ? <img src={`/img/${b.logo}.webp`} alt={name} height="44" /> : <>{name}{b.tagline && <small>{t(b.tagline, lang)}</small>}</>}
+        </a>
+        <nav class="nav" aria-label={UI.menu[lang]}>
+          {nav.map((p) => <a href={href(p, lang)} aria-current={p === page ? 'page' : undefined}>{pageLabel(p, lang)}</a>)}
+        </nav>
+        {other.length > 0 && (
+          <nav class="langs" aria-label={UI.languages[lang]}>
+            {other.map((l) => <a href={href(page, l)} hreflang={l} lang={l} aria-current={l === lang ? 'true' : undefined} aria-label={LANG_NAME[l]}>{l}</a>)}
+          </nav>
+        )}
+        <a href={cta.href} class="btn btn-main small hd-cta">{cta.label}</a>
+        <details class="burger">
+          <summary aria-label={UI.menu[lang]}><i></i><i></i><i></i></summary>
+          <div class="burger-panel">
+            <a href={href('accueil', lang)}>{pageLabel('accueil', lang)}</a>
+            {nav.map((p) => <a href={href(p, lang)} aria-current={p === page ? 'page' : undefined}>{pageLabel(p, lang)}</a>)}
+            <a href={cta.href} class="btn btn-main">{cta.label}</a>
+            {other.length > 0 && (
+              <div class="langs">
+                {other.map((l) => <a href={href(page, l)} hreflang={l} lang={l} aria-current={l === lang ? 'true' : undefined}>{LANG_NAME[l]}</a>)}
+              </div>
+            )}
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="ft">
+      <div class="wrap">
+        <div class="ft-grid">
+          <div>
+            <p class="logo">{name}{b.tagline && <small>{t(b.tagline, lang)}</small>}</p>
+            {b.address && <p>{b.address}</p>}
+            <p>
+              {b.phone && <a href={resolve('tel', lang)}>{b.phone}</a>}
+              {b.phone && b.email && ' · '}
+              {b.email && <a href={`mailto:${b.email}`}>{b.email}</a>}
+            </p>
+          </div>
+          <nav aria-label={name}>
+            <a href={href('accueil', lang)}>{pageLabel('accueil', lang)}</a>
+            {nav.map((p) => <a href={href(p, lang)}>{pageLabel(p, lang)}</a>)}
+            {b.instagram && <a href={b.instagram.startsWith('http') ? b.instagram : `https://www.instagram.com/${b.instagram.replace('@', '')}/`} rel="noopener">Instagram</a>}
+            {b.facebook && <a href={b.facebook} rel="noopener">Facebook</a>}
+          </nav>
+        </div>
+        <div class="ft-bottom">
+          <span>© {year} {name}{b.company_number && ` · ${UI.companyNo[lang]} ${b.company_number}`} · <a href={href('confidentialite', lang)}>{UI.privacyTitle[lang]}</a></span>
+          <span>{UI.madeBy[lang]} <a href="https://opalcreationstudio.com" rel="noopener">Opal Creation Studio</a></span>
+        </div>
+      </div>
+    </footer>
+    {motion && <Motion lang={lang} />}
+  </body>
+</html>

@@ -1,0 +1,8 @@
+---
+// The studio's logo (opal geode + wordmark), from public/brand/.
+interface Props { class?: string; height?: number; mark?: boolean }
+const { class: cls = '', height = 32, mark = false } = Astro.props;
+---
+{mark
+  ? <img src="/brand/icone.svg" alt="Opal Creation Studio" height={height} width={height} class={cls} />
+  : <img src="/brand/logo-nom.svg" alt="Opal Creation Studio" height={height} style={`height:${height}px;width:auto`} class={cls} />}

@@ -1,0 +1,108 @@
+---
+// Production: everything that waits for the founder's click (validate / correct / later), and the work in progress.
+import Console from '../../layouts/Console.astro';
+import { getEnv } from '../../lib/env';
+import { all, parseObj } from '../../lib/db';
+import { PLANS, isPlan } from '../../lib/pricing';
+import { ON_VALIDATE } from '../../lib/insights';
+import { ago } from '../../lib/clientData';
+import { ExternalLink, Check, Clock, Wand, Hammer, CircleCheck } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const q = `SELECT tasks.*, projects.plan, projects.id AS pid, clients.company, clients.name FROM tasks
+  LEFT JOIN projects ON projects.id = tasks.project_id LEFT JOIN clients ON clients.id = projects.client_id`;
+const [toValidate, atWork] = await Promise.all([
+  all<any>(env, `${q} WHERE tasks.stage = 'validation' AND tasks.status IN ('en_attente', 'plus_tard') AND tasks.kind != 'modification'
+    ORDER BY CASE tasks.lane WHEN 'urgent' THEN 0 ELSE 1 END, CASE tasks.status WHEN 'plus_tard' THEN 1 ELSE 0 END, tasks.created_at`),
+  all<any>(env, `${q} WHERE tasks.stage = 'agents' AND tasks.kind != 'modification' ORDER BY tasks.created_at`),
+]);
+const KIND: Record<string, [string, string]> = {
+  urgent: ['Problème signalé', 'badge-pink'], demande: ['Nouvelle demande', 'badge-butter'], apercu: ['Aperçu', 'badge-lavender'],
+  final: ['Site complet', 'badge-sky'], livraison: ['Mise en ligne', 'badge-mint'],
+};
+const VALIDATE: Record<string, string> = { demande: 'Accepter, lancer l\'aperçu', apercu: 'Valider, envoyer au client', final: 'Valider, montrer au client', livraison: 'Confirmer la mise en ligne' };
+const who = (t: any) => t.company || t.name || 'Client';
+---
+<Console area="admin" title="Production" heading="Production" lead="Ce qui attend ta validation, puis le travail en cours. Les demandes de modification ont leur propre file.">
+  <section>
+    <h2 class="mb-3 flex items-center gap-2 text-[15px] font-semibold"><CircleCheck class="size-4" />À valider <span class="badge badge-neutral">{toValidate.length}</span></h2>
+    {toValidate.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Rien à valider. Tout avance.</div>}
+    <div class="grid gap-3">
+      {toValidate.map((t) => {
+        const plan = isPlan(t.plan) ? PLANS[t.plan].name : '';
+        const payload = parseObj(t.payload);
+        return (
+          <article class="card p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class={`badge ${KIND[t.kind]?.[1] || 'badge-neutral'}`}>{KIND[t.kind]?.[0] || t.kind}</span>
+                  {plan && <span class="badge badge-neutral">{plan}</span>}
+                  {t.status === 'plus_tard' && <span class="badge badge-neutral"><Clock class="size-3" />Plus tard</span>}
+                  <span class="text-[12px] text-faint">{ago(t.created_at)}</span>
+                </div>
+                <h3 class="mt-2 text-[15px] font-semibold">{t.pid ? <a class="hover:underline" href={`/admin/clients/${t.pid}`}>{who(t)}</a> : who(t)} · <span class="font-normal text-ink-2">{t.title}</span></h3>
+                {t.summary && <p class="mt-1 text-[13.5px] text-muted">{t.summary}</p>}
+                {payload.instruction && <p class="mt-2 rounded-lg border border-line bg-paper px-3 py-2 text-[13px]">Demandé : {payload.instruction}</p>}
+              </div>
+              {t.result_url && <a href={t.result_url} target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><ExternalLink class="size-3.5" />Ouvrir le résultat</a>}
+            </div>
+            {t.kind === 'urgent' ? (
+              <form method="POST" action="/api/admin/task" class="mt-4 grid gap-2">
+                <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="repondre" />
+                <textarea class="textarea" name="text" required placeholder="Ta réponse au client (envoyée par e-mail)"></textarea>
+                <button class="btn btn-primary btn-sm w-fit" type="submit">Envoyer la réponse</button>
+              </form>
+            ) : (
+              <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line-2 pt-4">
+                <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="valider" /><button class="btn btn-primary btn-sm" type="submit"><Check class="size-3.5" />{VALIDATE[t.kind] || 'Valider'}</button></form>
+                {t.status !== 'plus_tard' && <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="plus_tard" /><button class="btn btn-ghost btn-sm" type="submit">Plus tard</button></form>}
+                <details class="w-full">
+                  <summary class="cursor-pointer text-[13px] text-ink-2">{t.kind === 'demande' ? 'Accepter avec une consigne' : 'Corriger : renvoyer au travail'}</summary>
+                  <form method="POST" action="/api/admin/task" class="mt-2 flex gap-2">
+                    <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="corriger" />
+                    <input class="input" name="text" required placeholder={t.kind === 'demande' ? 'Ex : mettre la vitrine en avant' : 'Ta correction en une phrase'} />
+                    <button class="btn btn-secondary" type="submit">Envoyer</button>
+                  </form>
+                </details>
+                <p class="w-full text-[12px] text-faint">Si tu valides : {ON_VALIDATE[t.kind] || 'la fiche est classée.'}</p>
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="mt-10">
+    <h2 class="mb-3 flex items-center gap-2 text-[15px] font-semibold"><Hammer class="size-4" />En fabrication <span class="badge badge-neutral">{atWork.length}</span></h2>
+    {atWork.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Aucun travail en cours.</div>}
+    <div class="grid gap-3">
+      {atWork.map((t) => (
+        <article class="card-flat p-5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class={`badge ${KIND[t.kind]?.[1] || 'badge-neutral'}`}>{KIND[t.kind]?.[0] || t.kind}</span>
+            <span class="badge badge-neutral">{t.status === 'en_cours' ? 'En cours' : 'À faire'}</span>
+            <span class="text-[12px] text-faint">{ago(t.created_at)}</span>
+          </div>
+          <h3 class="mt-2 text-[15px] font-semibold">{t.pid ? <a class="hover:underline" href={`/admin/clients/${t.pid}`}>{who(t)}</a> : who(t)} · <span class="font-normal text-ink-2">{t.title}</span></h3>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            {t.kind === 'apercu' && <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="auto_apercu" /><button class="btn btn-secondary btn-sm" type="submit"><Wand class="size-3.5" />Générer la planche d'aperçu</button></form>}
+            {t.kind === 'final' && t.pid && <a class="btn btn-secondary btn-sm" href={`/admin/clients/${t.pid}#brief`}>Brief de production</a>}
+            {t.kind === 'final' && <code class="kbd">npm run site -- init {t.id}</code>}
+          </div>
+          <details class="mt-3">
+            <summary class="cursor-pointer text-[13px] text-ink-2">Rendre le résultat à la main</summary>
+            <form method="POST" action="/api/admin/result" class="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <input type="hidden" name="id" value={t.id} />
+              <input class="input" type="url" name="url" required placeholder="https://… (aperçu, site)" />
+              <input class="input" name="summary" placeholder="Résumé en une phrase" />
+              <button class="btn btn-secondary" type="submit">Envoyer en validation</button>
+            </form>
+          </details>
+        </article>
+      ))}
+    </div>
+  </section>
+</Console>

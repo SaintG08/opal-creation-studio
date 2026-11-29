@@ -1,0 +1,94 @@
+---
+// The client's project: what was ordered, the files they send, the domain, and a priority line for problems.
+import Console from '../../layouts/Console.astro';
+import { getEnv } from '../../lib/env';
+import { parseList } from '../../lib/db';
+import { loadClient, dateFr } from '../../lib/clientData';
+import { PLANS, THEMES, isPlan } from '../../lib/pricing';
+import { Upload, FileText, Image, Globe, TriangleAlert } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const session = (Astro.locals as any).session;
+const { p, files } = await loadClient(env, session.client_id);
+if (!p) return Astro.redirect('/dashboard');
+const plan = isPlan(p.plan) ? PLANS[p.plan] : null;
+const theme = THEMES.find((t) => t.id === p.theme);
+const rows: [string, string][] = [
+  ['Pack', plan ? `${plan.name} (${plan.label})` : p.plan],
+  ['Style', theme ? `${theme.name} · ${theme.mood}` : p.theme],
+  ['Métier et commune', p.sector || '—'],
+  ['Pages', parseList(p.pages).join(', ') || '—'],
+  ['Fonctions', parseList(p.features).join(', ') || 'Aucune'],
+  ['Langues', parseList(p.languages).join(', ') || '—'],
+  ['Couleurs souhaitées', p.colors || 'À proposer par le studio'],
+  ['Commandé le', dateFr(p.created_at)],
+];
+const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.ceil(n / 1024)} Ko`);
+---
+<Console area="client" title="Mon projet" heading="Mon projet" lead="Ce que vous avez commandé, et ce qu'il nous faut pour avancer.">
+  <div class="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+    <div class="grid content-start gap-5">
+      <section class="card p-6">
+        <h2 class="text-[15px] font-semibold">Votre commande</h2>
+        <dl class="mt-4 divide-y divide-line-2">
+          {rows.map(([k, v]) => <div class="grid gap-1 py-3 sm:grid-cols-[180px_1fr]"><dt class="text-[13px] text-muted">{k}</dt><dd class="text-[14px]">{v}</dd></div>)}
+        </dl>
+        {p.objective && <blockquote class="mt-4 rounded-xl border border-line bg-paper p-4 text-[14px] text-ink-2">« {p.objective} »</blockquote>}
+      </section>
+
+      <section class="card p-6">
+        <h2 class="text-[15px] font-semibold">Vos contenus</h2>
+        <p class="mt-1 text-[13.5px] text-muted">Logo, photos, textes, carte des prix : déposez ce que vous avez, quand vous voulez. Images et PDF jusqu'à 10 Mo.</p>
+        <form method="POST" action="/api/client/upload" enctype="multipart/form-data" class="mt-4 grid gap-3">
+          <input type="hidden" name="project" value={p.id} />
+          <label class="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-stone bg-paper px-4 py-8 text-center transition-colors hover:border-ink">
+            <Upload class="size-5 text-muted" />
+            <span class="text-[14px] font-medium">Choisir des fichiers</span>
+            <span class="text-[12.5px] text-muted" data-file-list>ou glissez-les ici</span>
+            <input type="file" name="files" multiple accept="image/*,application/pdf" required class="sr-only" />
+          </label>
+          <button class="btn btn-primary w-fit" type="submit">Envoyer</button>
+        </form>
+        {files.length > 0 && (
+          <ul class="mt-5 divide-y divide-line-2 border-t border-line">
+            {files.map((f: any) => (
+              <li class="flex items-center gap-3 py-2.5 text-[13.5px]">
+                {String(f.type).startsWith('image/') ? <Image class="size-4 text-muted" /> : <FileText class="size-4 text-muted" />}
+                <a class="flex-1 truncate hover:underline" href={`/api/files/${f.id}`} target="_blank">{f.name}</a>
+                <span class="text-[12px] text-faint">{kb(f.size)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+
+    <div class="grid content-start gap-5">
+      <section class="card p-6">
+        <h2 class="flex items-center gap-2 text-[15px] font-semibold"><Globe class="size-4" />Nom de domaine</h2>
+        <p class="mt-1 text-[13.5px] text-muted">L'adresse de votre site, à votre nom. Pas encore de domaine ? Nous vous guidons.</p>
+        <form method="POST" action="/api/client/action" class="mt-4 flex gap-2">
+          <input type="hidden" name="action" value="domain" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+          <input class="input" name="domain" value={p.domain || ''} placeholder="monentreprise.be" />
+          <button class="btn btn-secondary" type="submit">Enregistrer</button>
+        </form>
+      </section>
+      <section class="card p-6">
+        <h2 class="flex items-center gap-2 text-[15px] font-semibold"><TriangleAlert class="size-4" />Un problème ?</h2>
+        <p class="mt-1 text-[13.5px] text-muted">Site inaccessible, erreur, paiement bloqué : votre message arrive en priorité au studio.</p>
+        <form method="POST" action="/api/client/action" class="mt-4 grid gap-3">
+          <input type="hidden" name="action" value="urgent" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+          <textarea class="textarea" name="text" required placeholder="Décrivez ce qui se passe."></textarea>
+          <button class="btn btn-danger w-fit" type="submit">Signaler en priorité</button>
+        </form>
+      </section>
+    </div>
+  </div>
+  <script>
+    document.querySelectorAll<HTMLInputElement>('input[type=file]').forEach((i) => i.addEventListener('change', () => {
+      const out = i.closest('label')?.querySelector('[data-file-list]');
+      if (out) out.textContent = [...(i.files || [])].map((f) => f.name).join(', ') || 'ou glissez-les ici';
+    }));
+  </script>
+</Console>

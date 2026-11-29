@@ -1,0 +1,59 @@
+/* Diamant: spectacular effects. Same rules as everywhere: transform and opacity only,
+   off with "reduce motion" and in light mode (html.lite), loops paused off screen (.off). */
+
+/* 3D layer of the first screen: behind the text, fades in once the first image is drawn */
+.hero-3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
+.scene-ready .hero-3d { opacity: 1; }
+.diamant .hero .hero-grid, .diamant .hero .hero-wide { position: relative; z-index: 2; }
+.lite .hero-3d { display: none; }
+
+/* titles of the sections appear word by word */
+.anim.diamant:not(.lite) .head[data-r] .w { display: inline-block; opacity: 0; transform: translateY(0.55em) rotate(2deg); transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--w, 0) * 45ms + 80ms); }
+.anim.diamant:not(.lite) .head[data-r].in .w { opacity: 1; transform: none; }
+
+/* shop */
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 22px; }
+.shop-card { position: relative; display: grid; grid-template-rows: auto 1fr; background: var(--card-bg-solid, var(--bg)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; isolation: isolate; }
+.shop-card .pic { aspect-ratio: 4 / 3; overflow: hidden; background: var(--bg-2); }
+.shop-card .pic img { width: 100%; height: 100%; object-fit: cover; }
+.shop-card .body { padding: 20px 22px 22px; display: grid; gap: 8px; align-content: start; }
+.shop-card h3 { margin: 0; }
+.shop-card .desc { margin: 0; }
+.shop-card .buy { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+.shop-card .amount { font-family: var(--head-font); font-size: 1.5rem; font-weight: var(--h-weight); color: var(--accent-text, var(--ink)); }
+.shop-card .badge { position: absolute; top: 12px; left: 12px; z-index: 2; background: var(--accent); color: var(--accent-ink); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; border-radius: var(--btn-radius); }
+.secure { display: flex; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 0.88rem; }
+
+/* ticker band under the first screen */
+.ticker { overflow: hidden; background: var(--ticker-bg, var(--accent)); color: var(--ticker-ink, var(--accent-ink)); padding: 14px 0; }
+.ticker-track { display: flex; gap: 40px; width: max-content; font-family: var(--head-font); font-weight: var(--h-weight); font-size: 1.15rem; text-transform: var(--h-case, none); white-space: nowrap; }
+.ticker-track span::after { content: '✦'; margin-left: 40px; opacity: 0.6; }
+.lite .ticker-track > [aria-hidden] { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .diamant:not(.lite) .ticker-track { animation: ocs-ticker 36s linear infinite; }
+  .diamant .ticker.off .ticker-track, .diamant .ticker:hover .ticker-track { animation-play-state: paused; }
+  @keyframes ocs-ticker { to { transform: translateX(-50%); } }
+
+  /* light sweeping across the main buttons */
+  .diamant:not(.lite) .btn-main { position: relative; overflow: hidden; isolation: isolate; }
+  .diamant:not(.lite) .btn-main::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.32) 50%, transparent 70%); transform: translateX(-120%); transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .diamant:not(.lite) .btn-main:hover::after { transform: translateX(120%); }
+
+  /* a ring of light turns around the card under the pointer */
+  .diamant:not(.lite) :is(.price-card, .review, .shop-card) { position: relative; isolation: isolate; overflow: hidden; }
+  .diamant:not(.lite) :is(.price-card, .review, .shop-card)::before { content: ''; position: absolute; inset: -60%; z-index: -2; background: conic-gradient(from 0deg, transparent 0 62%, var(--accent) 72%, var(--accent-2) 80%, transparent 90%); opacity: 0; transition: opacity 0.4s; animation: ocs-spin 5s linear infinite paused; }
+  .diamant:not(.lite) :is(.price-card, .review, .shop-card)::after { content: ''; position: absolute; inset: 2px; z-index: -1; background: var(--card-bg-solid, var(--bg)); border-radius: max(0px, calc(var(--radius) - 2px)); }
+  .diamant:not(.lite) :is(.price-card, .review, .shop-card):hover::before { opacity: 1; animation-play-state: running; }
+  @keyframes ocs-spin { to { transform: rotate(1turn); } }
+  .diamant .shop-card .pic img { transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .diamant .shop-card:hover .pic img { transform: scale(1.06); }
+
+  /* depth while scrolling (browsers that support scroll-driven animations; the others show the still page) */
+  @supports (animation-timeline: view()) {
+    .diamant:not(.lite) :is(.about-photo, .row-media img) { animation: ocs-depth linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    .diamant:not(.lite) .v-split .hero-media img, .diamant:not(.lite) .hero-wide img { animation: ocs-lift linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+    @keyframes ocs-depth { from { transform: translateY(28px) scale(1.04); } to { transform: translateY(-28px) scale(1.04); } }
+    @keyframes ocs-lift { to { transform: translateY(-40px) scale(0.97); } }
+  }
+}

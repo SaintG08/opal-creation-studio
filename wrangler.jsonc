@@ -1,0 +1,15 @@
+{
+  // Cloudflare configuration. Locally, Wrangler emulates these services (no account needed).
+  // Before going live: create the D1 database and the R2 bucket in Cloudflare,
+  // then replace database_id with the real id.
+  "name": "opal-creation-studio",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "pages_build_output_dir": "./dist",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "opal-studio", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "opal-studio-files" }
+  ]
+}

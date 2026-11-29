@@ -1,0 +1,74 @@
+---
+// Modification tickets: for Tranquillité subscribers, handled within 24 h, with their status.
+import Console from '../../layouts/Console.astro';
+import { getEnv } from '../../lib/env';
+import { parseList } from '../../lib/db';
+import { loadClient, ago, TICKET_LABEL } from '../../lib/clientData';
+import { SUBSCRIPTION, euro } from '../../lib/pricing';
+import { Send, Clock, CircleCheck, Lock } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const session = (Astro.locals as any).session;
+const { p, tickets } = await loadClient(env, session.client_id);
+if (!p) return Astro.redirect('/dashboard');
+const allowed = p.status === 'livre' && p.sub_status === 'actif';
+const pages = parseList(p.pages);
+const within24 = (t: { created_at: number; updated_at: number }) => t.updated_at - t.created_at <= 86400000;
+const BADGE: Record<string, string> ={ attente: 'badge-butter', cours: 'badge-sky', verification: 'badge-lavender', termine: 'badge-mint' };
+const EXAMPLES = ['Page Contact : remplacer « Ouvert le lundi » par « Fermé le lundi ».', 'Page Carte : ajouter « Tarte aux poires, 4,50 € » dans Desserts.', 'Accueil : remplacer la grande photo par celle que je joins.'];
+---
+<Console area="client" title="Demandes" heading="Demandes de modification" lead={`Illimitées avec ${SUBSCRIPTION.name}, traitées dans l'ordre, chacune sous 24 h (jours ouvrables).`}>
+  {!allowed ? (
+    <div class="card mx-auto max-w-xl p-8 text-center">
+      <span class="mx-auto grid size-11 place-items-center rounded-xl border border-line bg-paper"><Lock class="size-5" /></span>
+      <h2 class="mt-5 text-[18px] font-semibold">{p.status !== 'livre' ? 'Les demandes s\'ouvrent à la mise en ligne' : `Incluses dans ${SUBSCRIPTION.name}`}</h2>
+      <p class="mt-2 text-[14px] text-muted">{p.status !== 'livre'
+        ? 'Pendant la création, vos remarques passent par les corrections (2 séries incluses), depuis la vue d\'ensemble.'
+        : `Avec ${SUBSCRIPTION.name} (${euro(SUBSCRIPTION.monthly)} par mois, sans engagement), vous envoyez autant de demandes que vous voulez : textes, photos, prix, horaires. Faites sous 24 h.`}</p>
+      {p.status === 'livre' && <a href="/dashboard/factures#tranquillite" class="btn btn-primary mt-6">Activer {SUBSCRIPTION.name}</a>}
+    </div>
+  ) : (
+    <div class="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+      <section class="card h-fit p-6">
+        <h2 class="text-[15px] font-semibold">Nouvelle demande</h2>
+        <form method="POST" action="/api/client/action" class="mt-4 grid gap-4">
+          <input type="hidden" name="action" value="request" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/demandes" />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div><label class="label" for="page">Page</label><select class="select" id="page" name="page">{[...pages, 'Tout le site'].map((x) => <option>{x}</option>)}</select></div>
+            <div><label class="label" for="type">Type</label><select class="select" id="type" name="type">{['Texte', 'Photo', 'Prix', 'Horaires', 'Autre'].map((x) => <option>{x}</option>)}</select></div>
+          </div>
+          <div>
+            <label class="label" for="details">Le changement</label>
+            <textarea class="textarea" id="details" name="details" required rows="5" placeholder={EXAMPLES[0]}></textarea>
+            <p class="hint">Une demande = un changement précis. Pour une photo, déposez-la d'abord dans <a class="link" href="/dashboard/projet">Mon projet</a>.</p>
+          </div>
+          <button class="btn btn-primary w-fit" type="submit"><Send class="size-4" />Envoyer la demande</button>
+        </form>
+        <div class="mt-6 rounded-xl border border-line bg-paper p-4">
+          <p class="text-[12.5px] font-medium text-muted">Exemples de demandes claires</p>
+          <ul class="mt-2 grid gap-1.5 text-[13px] text-ink-2">{EXAMPLES.map((e) => <li>« {e} »</li>)}</ul>
+        </div>
+      </section>
+
+      <section class="card overflow-hidden">
+        <div class="flex items-center justify-between px-6 pt-6"><h2 class="text-[15px] font-semibold">Suivi</h2><span class="text-[12.5px] text-muted">{tickets.length} demande{tickets.length > 1 ? 's' : ''}</span></div>
+        {tickets.length === 0 ? <p class="px-6 pt-2 pb-6 text-[14px] text-muted">Aucune demande pour l'instant.</p> : (
+          <ul class="mt-3 divide-y divide-line-2">
+            {tickets.map((t) => (
+              <li class="flex items-start gap-3 px-6 py-4">
+                {t.state === 'termine' ? <CircleCheck class="mt-0.5 size-4 shrink-0 text-mint-ink" /> : <Clock class="mt-0.5 size-4 shrink-0 text-muted" />}
+                <div class="min-w-0 flex-1">
+                  <p class="text-[14px] font-medium">{t.type || 'Modification'} · {t.page || 'site'}</p>
+                  <p class="mt-0.5 line-clamp-2 text-[13px] text-muted">{t.text}</p>
+                  <p class="mt-1 text-[12px] text-faint">Envoyée {ago(t.created_at)}{t.state === 'termine' ? ` · terminée ${ago(t.updated_at)}` : ''}</p>
+                </div>
+                <span class={`badge ${BADGE[t.state]}`}><span class="badge-dot"></span>{t.state === 'termine' && within24(t) ? 'Terminé en 24 h' : TICKET_LABEL[t.state]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )}
+</Console>

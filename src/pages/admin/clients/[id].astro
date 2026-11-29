@@ -1,0 +1,172 @@
+---
+// One client's file: project status, payments (validate a bank transfer, remind), Tranquillité on/off,
+// access to the delivered site, the production brief for Claude Code, files and history.
+import Console from '../../../layouts/Console.astro';
+import Steps from '../../../components/ui/Steps.astro';
+import { getEnv, isDev } from '../../../lib/env';
+import { one, all, parseList } from '../../../lib/db';
+import { PLANS, SUBSCRIPTION, THEMES, euro, isPlan } from '../../../lib/pricing';
+import { STATUS_LABEL, PAY_LABEL, SUB_LABEL } from '../../../lib/workflow';
+import { productionBrief } from '../../../lib/brief';
+import { ago, dateFr } from '../../../lib/clientData';
+import { Copy, Download, ExternalLink, Mail, FileText, Image, ShieldCheck, KeyRound } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const dev = isDev(env);
+const p = await one<any>(env, 'SELECT * FROM projects WHERE id = ?', Astro.params.id);
+if (!p) return Astro.redirect('/admin/clients?erreur=' + encodeURIComponent('Projet introuvable.'));
+const [c, payments, files, events, openTasks, finalTask] = await Promise.all([
+  one<any>(env, 'SELECT * FROM clients WHERE id = ?', p.client_id),
+  all<any>(env, 'SELECT * FROM payments WHERE project_id = ? ORDER BY created_at', p.id),
+  all<any>(env, 'SELECT * FROM files WHERE project_id = ? ORDER BY created_at DESC', p.id),
+  all<any>(env, 'SELECT * FROM events WHERE project_id = ? ORDER BY created_at DESC LIMIT 25', p.id),
+  all<any>(env, "SELECT * FROM tasks WHERE project_id = ? AND stage IN ('validation', 'agents') ORDER BY created_at", p.id),
+  one<any>(env, "SELECT * FROM tasks WHERE project_id = ? AND kind = 'final' AND stage = 'agents' ORDER BY created_at DESC", p.id),
+]);
+const plan = isPlan(p.plan) ? PLANS[p.plan] : null;
+const theme = THEMES.find((t) => t.id === p.theme);
+const brief = productionBrief(p, c, files, finalTask);
+const paid = payments.filter((x) => x.status === 'paye' && x.kind !== 'abonnement').reduce((n, x) => n + x.amount, 0);
+const subPaid = payments.filter((x) => x.status === 'paye' && x.kind === 'abonnement').reduce((n, x) => n + x.amount, 0);
+const slug = String(c?.company || c?.name || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+---
+<Console area="admin" title={c?.company || c?.name || 'Client'} heading={c?.company || c?.name || 'Client'} lead={`${c?.name} · ${c?.email}${c?.phone ? ` · ${c.phone}` : ''} · client depuis le ${dateFr(p.created_at)}`}>
+  <div slot="actions" class="flex flex-wrap gap-2">
+    <a class="btn btn-secondary btn-sm" href={`mailto:${c?.email}`}><Mail class="size-3.5" />Écrire</a>
+    {(p.preview_url || p.status !== 'brouillon') && <a class="btn btn-secondary btn-sm" href={p.preview_url || `/apercu/${p.id}`} target="_blank"><ExternalLink class="size-3.5" />Aperçu</a>}
+    {p.live_url && <a class="btn btn-secondary btn-sm" href={p.live_url} target="_blank"><ExternalLink class="size-3.5" />Site en ligne</a>}
+  </div>
+
+  <div class="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+    <div class="grid content-start gap-5">
+      <section class="card p-6">
+        <Steps status={p.status} />
+        <form method="POST" action="/api/admin/project" class="mt-6 flex flex-wrap items-end gap-2 border-t border-line pt-5">
+          <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="status" />
+          <div class="min-w-56 flex-1"><label class="label" for="status">Changer le statut à la main</label>
+            <select class="select" id="status" name="status">{Object.entries(STATUS_LABEL).map(([k, v]) => <option value={k} selected={k === p.status}>{v}</option>)}</select></div>
+          <button class="btn btn-secondary" type="submit">Appliquer</button>
+        </form>
+        <p class="mt-2 text-[12px] text-faint">À utiliser pour corriger une situation : le parcours normal avance tout seul avec tes validations et les paiements.</p>
+      </section>
+
+      {openTasks.length > 0 && (
+        <section class="card-flat p-5">
+          <h2 class="text-[14px] font-semibold">En cours pour ce client</h2>
+          <ul class="mt-3 grid gap-2 text-[13.5px]">
+            {openTasks.map((t) => <li class="flex items-center justify-between gap-3"><span>{t.title}</span><a class="text-[12.5px] link" href={t.kind === 'modification' ? '/admin/demandes' : '/admin/production'}>{t.stage === 'validation' ? 'À valider' : 'En fabrication'}</a></li>)}
+          </ul>
+        </section>
+      )}
+
+      <section id="brief" class="card scroll-mt-24 p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="text-[15px] font-semibold">Brief de production</h2><p class="mt-0.5 text-[13px] text-muted">Prêt à coller dans Claude Code, dans le dossier du studio, pour fabriquer le site.</p></div>
+          <div class="flex gap-2">
+            <button class="btn btn-primary btn-sm" type="button" data-copy="brief-text"><Copy class="size-3.5" /><span>Copier</span></button>
+            <button class="btn btn-secondary btn-sm" type="button" data-download="brief-text" data-name={`brief-${slug}.md`}><Download class="size-3.5" />.md</button>
+          </div>
+        </div>
+        <textarea id="brief-text" readonly aria-label="Brief de production" class="textarea mt-4 h-80 font-mono text-[12px] leading-relaxed">{brief}</textarea>
+      </section>
+
+      <section class="card overflow-hidden">
+        <h2 class="px-6 pt-6 text-[15px] font-semibold">Paiements</h2>
+        {payments.length === 0 ? <p class="px-6 pt-2 pb-6 text-[14px] text-muted">Aucun paiement demandé pour l'instant.</p> : (
+          <div class="mt-3 overflow-x-auto"><table class="table">
+            <thead><tr><th>Paiement</th><th>Montant</th><th>Statut</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>
+              {payments.map((x) => (
+                <tr>
+                  <td>{PAY_LABEL[x.kind] || x.kind}<span class="block text-[12px] text-muted">{dateFr(x.paid_at || x.created_at)}{x.receipt_no ? ` · ${x.receipt_no}` : ''}</span></td>
+                  <td class="tabular-nums">{euro(x.amount)}</td>
+                  <td>{x.status === 'paye' ? <span class="badge badge-mint">Payé</span> : <span class="badge badge-butter">En attente</span>}</td>
+                  <td class="text-right">
+                    {x.status === 'paye' ? <a class="text-[12.5px] link" href={`/recu/${x.id}`} target="_blank">Reçu</a> : (
+                      <div class="flex justify-end gap-1.5">
+                        <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-ghost btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
+                        <form method="POST" action="/api/admin/payment" onsubmit="return confirm('Confirmer que ce paiement a bien été reçu (virement, espèces) ? La suite du parcours se lance.')"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="mark_paid" type="submit">Marquer payé</button></form>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+      </section>
+
+      <section class="card-flat p-6">
+        <h2 class="text-[15px] font-semibold">Historique</h2>
+        <ol class="mt-4 grid gap-2.5">
+          {events.map((e) => <li class="flex gap-3 text-[13px]"><span class="w-24 shrink-0 text-faint">{ago(e.created_at)}</span><span class="text-muted">{e.actor}</span><span class="flex-1">{e.message}</span></li>)}
+        </ol>
+      </section>
+    </div>
+
+    <div class="grid content-start gap-5">
+      <section class="card p-6">
+        <p class="text-[12.5px] font-medium text-muted">Commande</p>
+        <p class="mt-1 text-[18px] font-semibold">Pack {plan?.name} · {euro(p.site_price || 0)}</p>
+        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-line-2"><div class="h-full rounded-full bg-mint" style={`width:${Math.min(100, Math.round((paid / Math.max(1, p.site_price || 1)) * 100))}%`}></div></div>
+        <p class="mt-1.5 text-[12.5px] text-muted">{euro(paid)} encaissés{subPaid ? ` · ${euro(subPaid)} de ${SUBSCRIPTION.name}` : ''}</p>
+        <dl class="mt-4 grid gap-2 border-t border-line pt-4 text-[13px]">
+          {[['Style', theme?.name || p.theme], ['Métier', p.sector || '—'], ['Pages', parseList(p.pages).join(', ')], ['Fonctions', parseList(p.features).join(', ') || '—'], ['Langues', parseList(p.languages).join(', ')], ['Domaine', p.domain || '—'], ['Langue d\'échange', c?.lang || '—']].map(([k, v]) => (
+            <div class="grid grid-cols-[96px_1fr] gap-2"><dt class="text-muted">{k}</dt><dd>{v}</dd></div>
+          ))}
+        </dl>
+      </section>
+
+      <section class="card p-6">
+        <div class="flex items-center justify-between">
+          <h2 class="flex items-center gap-2 text-[15px] font-semibold"><ShieldCheck class="size-4" />{SUBSCRIPTION.name}</h2>
+          {p.sub_status === 'actif' ? <span class="badge badge-mint">Active</span> : <span class="badge badge-neutral">{p.sub_status ? SUB_LABEL[p.sub_status] || p.sub_status : p.sub_wanted ? 'Choisie' : 'Non souscrite'}</span>}
+        </div>
+        <p class="mt-2 text-[13px] text-muted">{p.sub_status === 'actif' ? `Active depuis le ${dateFr(p.sub_started_at || p.updated_at)}.` : p.sub_wanted ? 'Choisie à la commande : elle sera demandée à la mise en ligne.' : 'Pas d\'abonnement pour ce client.'}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <form method="POST" action="/api/admin/project"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="subscription" /><input type="hidden" name="on" value={p.sub_status === 'actif' ? '0' : '1'} />
+            <button class={`btn btn-sm ${p.sub_status === 'actif' ? 'btn-danger' : 'btn-primary'}`} type="submit">{p.sub_status === 'actif' ? 'Désactiver' : 'Activer à la main'}</button></form>
+          {dev && p.sub_status === 'actif' && <form method="POST" action="/api/admin/payment"><input type="hidden" name="project" value={p.id} /><button class="btn btn-ghost btn-sm" name="action" value="simulate_month" type="submit">Simuler un mois</button></form>}
+        </div>
+        <p class="mt-2 text-[12px] text-faint">« À la main » : pour un client qui paie par virement. Les paiements Stripe l'activent tout seuls.</p>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="flex items-center gap-2 text-[15px] font-semibold"><KeyRound class="size-4" />Accès au site livré</h2>
+        <p class="mt-1 text-[13px] text-muted">Le client voit ces informations dans son tableau de bord.</p>
+        <form method="POST" action="/api/admin/project" class="mt-4 grid gap-3">
+          <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="access" />
+          <div><label class="label" for="live_url">Adresse du site</label><input class="input" id="live_url" name="live_url" value={p.live_url || ''} placeholder="https://…" /></div>
+          <div><label class="label" for="access_notes">Identifiants et liens utiles</label><textarea class="textarea font-mono text-[12.5px]" id="access_notes" name="access_notes" placeholder={'Administration : https://…/admin\nIdentifiant : …\nHébergement : compte Cloudflare (invitation envoyée)'}>{p.access_notes || ''}</textarea>
+            <p class="hint">Jamais de mot de passe ici : le client le crée lui-même à la première connexion.</p></div>
+          <button class="btn btn-secondary w-fit" type="submit">Enregistrer</button>
+        </form>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="text-[15px] font-semibold">Fichiers du client <span class="text-[13px] font-normal text-muted">{files.length}</span></h2>
+        {files.length === 0 ? <p class="mt-2 text-[13px] text-muted">Aucun fichier déposé.</p> : (
+          <ul class="mt-3 grid gap-1.5">{files.map((f) => <li class="flex items-center gap-2 text-[13px]">{String(f.type).startsWith('image/') ? <Image class="size-3.5 text-muted" /> : <FileText class="size-3.5 text-muted" />}<a class="flex-1 truncate hover:underline" href={`/api/files/${f.id}`} target="_blank">{f.name}</a></li>)}</ul>
+        )}
+      </section>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const t = document.getElementById(b.dataset.copy!) as HTMLTextAreaElement;
+      try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); }
+      const label = b.querySelector('span');
+      if (label) { label.textContent = 'Copié'; setTimeout(() => (label.textContent = 'Copier'), 1800); }
+    }));
+    document.querySelectorAll<HTMLButtonElement>('[data-download]').forEach((b) => b.addEventListener('click', () => {
+      const t = document.getElementById(b.dataset.download!) as HTMLTextAreaElement;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([t.value], { type: 'text/markdown;charset=utf-8' }));
+      a.download = b.dataset.name || 'brief.md';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }));
+  </script>
+</Console>

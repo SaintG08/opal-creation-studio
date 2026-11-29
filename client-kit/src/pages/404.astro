@@ -1,0 +1,14 @@
+---
+import Site from '../layouts/Site.astro';
+import { DEFAULT, href } from '../lib/site';
+import { UI } from '../lib/i18n';
+const lang = DEFAULT;
+---
+<Site page="accueil" lang={lang} title={UI.notFound[lang]} noindex>
+  <section class="section">
+    <div class="wrap simple">
+      <h1>{UI.notFound[lang]}</h1>
+      <p class="actions"><a class="btn btn-main" href={href('accueil', lang)}>{UI.backHome[lang]}</a></p>
+    </div>
+  </section>
+</Site>

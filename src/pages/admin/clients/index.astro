@@ -1,0 +1,62 @@
+---
+// All clients and their projects, filterable by step and by Tranquillité.
+import Console from '../../../layouts/Console.astro';
+import { getEnv } from '../../../lib/env';
+import { all } from '../../../lib/db';
+import { PLANS, euro, isPlan } from '../../../lib/pricing';
+import { STEPS, stepIndex, STATUS_LABEL } from '../../../lib/workflow';
+import { ago } from '../../../lib/clientData';
+import { Search, ShieldCheck } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const f = Astro.url.searchParams.get('f') || 'tous';
+const s = (Astro.url.searchParams.get('q') || '').trim().toLowerCase();
+const rows = await all<any>(env, `SELECT projects.*, clients.name, clients.company, clients.email,
+    (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payments.project_id = projects.id AND status = 'paye' AND kind != 'abonnement') AS paid
+  FROM projects JOIN clients ON clients.id = projects.client_id ORDER BY projects.updated_at DESC`);
+const FILTERS: [string, string, (p: any) => boolean][] = [
+  ['tous', 'Tous', () => true],
+  ['cours', 'En cours', (p) => !['livre', 'brouillon'].includes(p.status)],
+  ['ligne', 'En ligne', (p) => p.status === 'livre'],
+  ['abonnes', 'Abonnés', (p) => p.sub_status === 'actif'],
+  ['brouillons', 'Non confirmés', (p) => p.status === 'brouillon'],
+];
+const filter = FILTERS.find((x) => x[0] === f) || FILTERS[0];
+const list = rows.filter(filter[2]).filter((p) => !s || `${p.company} ${p.name} ${p.email} ${p.sector}`.toLowerCase().includes(s));
+const STEP_BADGE = ['badge-butter', 'badge-sky', 'badge-lavender', 'badge-mint'];
+---
+<Console area="admin" title="Clients et projets" heading="Clients et projets" lead={`${rows.length} projet${rows.length > 1 ? 's' : ''}. Clique sur un client pour gérer son projet, ses paiements et son brief.`}>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <nav class="flex flex-wrap gap-1.5" aria-label="Filtres">
+      {FILTERS.map(([k, label, fn]) => (
+        <a href={`?f=${k}${s ? `&q=${encodeURIComponent(s)}` : ''}`} class:list={['inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]', k === filter[0] ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-2 hover:border-stone']}>
+          {label}<span class="tabular-nums opacity-70">{rows.filter(fn).length}</span>
+        </a>
+      ))}
+    </nav>
+    <form class="relative w-full sm:w-64"><input type="hidden" name="f" value={filter[0]} /><Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" /><input class="input pl-9" name="q" value={s} placeholder="Rechercher" /></form>
+  </div>
+
+  <div class="card overflow-x-auto">
+    <table class="table min-w-[760px]">
+      <thead><tr><th>Client</th><th>Pack</th><th>Étape</th><th>Réglé</th><th>{'Tranquillité'}</th><th>Mis à jour</th></tr></thead>
+      <tbody>
+        {list.length === 0 && <tr><td colspan="6" class="py-8 text-center text-muted">Aucun projet.</td></tr>}
+        {list.map((p) => {
+          const i = stepIndex(p.status);
+          return (
+            <tr class="cursor-pointer hover:bg-paper/60" onclick={`location.href='/admin/clients/${p.id}'`}>
+              <td><a href={`/admin/clients/${p.id}`} class="font-medium hover:underline">{p.company || p.name}</a><span class="block text-[12px] text-muted">{p.name} · {p.email}</span></td>
+              <td>{isPlan(p.plan) ? PLANS[p.plan].name : p.plan}<span class="block text-[12px] text-muted tabular-nums">{euro(p.site_price || 0)}</span></td>
+              <td><span class={`badge ${p.status === 'brouillon' ? 'badge-neutral' : STEP_BADGE[i]}`}>{p.status === 'brouillon' ? 'Non confirmé' : STEPS[i]}</span><span class="block pt-1 text-[12px] text-muted">{STATUS_LABEL[p.status]}</span></td>
+              <td class="tabular-nums">{euro(p.paid)}<span class="block text-[12px] text-muted">{p.site_price ? Math.round((p.paid / p.site_price) * 100) : 0} %</span></td>
+              <td>{p.sub_status === 'actif' ? <span class="badge badge-mint"><ShieldCheck class="size-3" />Active</span> : p.sub_wanted ? <span class="badge badge-lavender">Choisie</span> : <span class="text-[12.5px] text-faint">—</span>}</td>
+              <td class="text-[12.5px] text-muted">{ago(p.updated_at)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</Console>

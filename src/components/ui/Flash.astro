@@ -1,0 +1,8 @@
+---
+// Result of the last action (?ok=… or ?erreur=… in the address), shown once at the top of the page.
+import { CircleCheck, CircleX as CircleAlert } from '@lucide/astro';
+const ok = Astro.url.searchParams.get('ok');
+const err = Astro.url.searchParams.get('erreur');
+---
+{ok && <div class="flash flash-ok" role="status"><CircleCheck class="mt-0.5 size-4 shrink-0" /><span>{ok}</span></div>}
+{err && <div class="flash flash-error" role="alert"><CircleAlert class="mt-0.5 size-4 shrink-0" /><span>{err}</span></div>}

@@ -1,0 +1,163 @@
+---
+// Admin overview: one-time sales revenue, monthly recurring revenue (Tranquillité), pipeline, what waits.
+import Console from '../../layouts/Console.astro';
+import { getEnv, isDev } from '../../lib/env';
+import { all, one } from '../../lib/db';
+import { SUBSCRIPTION, euro, PLANS, isPlan } from '../../lib/pricing';
+import { STEPS, stepIndex, PAY_LABEL } from '../../lib/workflow';
+import { ago } from '../../lib/clientData';
+import { ArrowRight, Hammer, Inbox, Mail, TrendingUp, Repeat, Users, Wallet } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const dev = isDev(env);
+const now = new Date();
+const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+const [payments, projects, waitingPay, events, counts] = await Promise.all([
+  all<any>(env, "SELECT kind, amount, paid_at FROM payments WHERE status = 'paye'"),
+  all<any>(env, "SELECT plan, status, sub_status, site_price FROM projects WHERE status != 'brouillon'"),
+  all<any>(env, `SELECT payments.*, clients.company, clients.name, projects.id AS pid FROM payments JOIN projects ON projects.id = payments.project_id
+    JOIN clients ON clients.id = projects.client_id WHERE payments.status = 'en_attente' ORDER BY payments.created_at LIMIT 6`),
+  all<any>(env, `SELECT events.*, clients.company, clients.name FROM events LEFT JOIN projects ON projects.id = events.project_id
+    LEFT JOIN clients ON clients.id = projects.client_id ORDER BY events.created_at DESC LIMIT 8`),
+  Promise.all([
+    one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE stage = 'validation' AND status = 'en_attente'"),
+    one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE kind = 'modification' AND stage IN ('agents', 'validation')"),
+    one<any>(env, "SELECT COUNT(*) AS n FROM messages WHERE status = 'nouveau' AND category IN ('question', 'plainte')"),
+  ]),
+]);
+const oneTime = payments.filter((x) => x.kind !== 'abonnement');
+const sales = oneTime.reduce((n, x) => n + x.amount, 0);
+const salesMonth = oneTime.filter((x) => x.paid_at >= monthStart).reduce((n, x) => n + x.amount, 0);
+const subscribers = projects.filter((p) => p.sub_status === 'actif').length;
+const mrr = subscribers * SUBSCRIPTION.monthly;
+const inProgress = projects.filter((p) => p.status !== 'livre').length;
+const live = projects.filter((p) => p.status === 'livre').length;
+const [toValidate, openTickets, newMessages] = counts.map((c) => c?.n || 0);
+
+// the last 6 months: one-time sales and subscription, side by side
+const months = Array.from({ length: 6 }, (_, i) => {
+  const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+  const from = d.getTime(), to = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+  const inM = payments.filter((x) => x.paid_at >= from && x.paid_at < to);
+  return {
+    label: d.toLocaleDateString('fr-BE', { month: 'short' }).replace('.', ''),
+    sales: inM.filter((x) => x.kind !== 'abonnement').reduce((n, x) => n + x.amount, 0),
+    subs: inM.filter((x) => x.kind === 'abonnement').reduce((n, x) => n + x.amount, 0),
+  };
+});
+const top = Math.max(1, ...months.map((m) => m.sales + m.subs));
+const pipeline = STEPS.map((s, i) => ({ s, n: projects.filter((p) => stepIndex(p.status) === i && (i < 3 ? p.status !== 'livre' : true)).length }));
+const byPlan = Object.entries(PLANS).map(([id, p]) => ({ name: p.name, n: projects.filter((x) => x.plan === id).length }));
+const kpis = [
+  { icon: TrendingUp, label: 'Ventes (paiement unique)', value: euro(sales), sub: `${euro(salesMonth)} ce mois-ci` },
+  { icon: Repeat, label: 'Revenu mensuel récurrent', value: euro(mrr), sub: `${subscribers} abonné${subscribers > 1 ? 's' : ''} ${SUBSCRIPTION.name}` },
+  { icon: Users, label: 'Projets', value: String(inProgress), sub: `en cours · ${live} en ligne` },
+  { icon: Wallet, label: 'Revenu annuel récurrent', value: euro(mrr * 12), sub: 'si rien ne change' },
+];
+---
+<Console area="admin" title="Vue d'ensemble" heading="Vue d'ensemble" lead="Ventes, abonnements, et ce qui attend ton clic.">
+  <div slot="actions" class="flex gap-2">
+    {dev && (
+      <form method="POST" action="/api/admin/demo" class="flex gap-2">
+        <button class="btn btn-secondary btn-sm" name="action" value="fill" type="submit">Générer la démo</button>
+        <button class="btn btn-ghost btn-sm" name="action" value="clear" type="submit">Effacer la démo</button>
+      </form>
+    )}
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {kpis.map((k) => (
+      <div class="card p-5">
+        <p class="flex items-center gap-2 text-[12.5px] font-medium text-muted"><span class="grid size-6 place-items-center rounded-md border border-line bg-paper"><k.icon class="size-3.5 text-ink" /></span>{k.label}</p>
+        <p class="mt-4 text-[32px] leading-none font-semibold tracking-[-0.04em] tabular-nums">{k.value}</p>
+        <p class="mt-1 text-[12.5px] text-muted">{k.sub}</p>
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-5 grid gap-3 md:grid-cols-3">
+    {[
+      { href: '/admin/production', icon: Hammer, n: toValidate, t: 'à valider', d: 'aperçus, sites, mises en ligne' },
+      { href: '/admin/demandes', icon: Inbox, n: openTickets, t: 'demandes ouvertes', d: `modifications ${SUBSCRIPTION.name} (24 h)` },
+      { href: '/admin/messages', icon: Mail, n: newMessages, t: 'messages nouveaux', d: 'questions et problèmes' },
+    ].map((x) => (
+      <a href={x.href} class:list={['card-flat group flex items-center gap-4 p-4 transition-colors hover:border-stone', x.n ? '' : 'opacity-70']}>
+        <span class:list={['grid size-10 place-items-center rounded-xl border', x.n ? 'border-lavender bg-lavender-soft text-lavender-ink' : 'border-line bg-paper text-muted']}><x.icon class="size-4" /></span>
+        <span class="flex-1"><span class="block text-[15px] font-semibold tabular-nums">{x.n} {x.t}</span><span class="block text-[12.5px] text-muted">{x.d}</span></span>
+        <ArrowRight class="size-4 text-faint transition-transform group-hover:translate-x-0.5" />
+      </a>
+    ))}
+  </div>
+
+  <div class="mt-5 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+    <section class="card p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-[15px] font-semibold">Encaissé sur 6 mois</h2>
+        <div class="flex gap-4 text-[12.5px] text-muted">
+          <span class="flex items-center gap-1.5"><i class="size-2.5 rounded-sm bg-ink"></i>Ventes</span>
+          <span class="flex items-center gap-1.5"><i class="size-2.5 rounded-sm bg-lavender"></i>{SUBSCRIPTION.name}</span>
+        </div>
+      </div>
+      <div class="mt-6 flex h-52 items-end gap-3" role="img" aria-label="Encaissé par mois, ventes et abonnements">
+        {months.map((m) => (
+          <div class="flex h-full flex-1 flex-col items-center justify-end gap-2">
+            <span class="text-[11.5px] text-muted tabular-nums">{m.sales + m.subs ? euro(m.sales + m.subs) : ''}</span>
+            <div class="flex w-full max-w-14 flex-col justify-end overflow-hidden rounded-md" style={`height:${Math.max(2, ((m.sales + m.subs) / top) * 100)}%`} title={`${m.label} : ventes ${euro(m.sales)}, abonnements ${euro(m.subs)}`}>
+              <div class="bg-lavender" style={`flex:${m.subs || 0}`}></div>
+              <div class="bg-ink" style={`flex:${m.sales || 0}`}></div>
+            </div>
+            <span class="text-[12px] text-muted capitalize">{m.label}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="card p-6">
+      <h2 class="text-[15px] font-semibold">Pipeline</h2>
+      <ul class="mt-4 grid gap-3">
+        {pipeline.map((x, i) => (
+          <li>
+            <div class="flex justify-between text-[13.5px]"><span>{x.s}</span><span class="font-medium tabular-nums">{x.n}</span></div>
+            <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line-2"><div class={`h-full rounded-full ${['bg-butter', 'bg-sky', 'bg-lavender', 'bg-mint'][i]}`} style={`width:${projects.length ? (x.n / projects.length) * 100 : 0}%`}></div></div>
+          </li>
+        ))}
+      </ul>
+      <div class="mt-5 flex gap-2 border-t border-line pt-4">
+        {byPlan.map((b) => <span class="badge badge-neutral">{b.name} <strong class="font-semibold tabular-nums">{b.n}</strong></span>)}
+      </div>
+    </section>
+  </div>
+
+  <div class="mt-5 grid gap-5 lg:grid-cols-2">
+    <section class="card overflow-hidden">
+      <div class="flex items-center justify-between px-6 pt-6"><h2 class="text-[15px] font-semibold">Paiements attendus</h2><a href="/admin/factures" class="text-[13px] link">Tout voir</a></div>
+      {waitingPay.length === 0 ? <p class="px-6 pt-2 pb-6 text-[14px] text-muted">Aucun paiement en attente.</p> : (
+        <ul class="mt-3 divide-y divide-line-2">
+          {waitingPay.map((x) => (
+            <li class="flex items-center gap-3 px-6 py-3 text-[13.5px]">
+              <a href={`/admin/clients/${x.pid}`} class="min-w-0 flex-1 truncate font-medium hover:underline">{x.company || x.name}</a>
+              <span class="text-muted">{PAY_LABEL[x.kind] || x.kind}</span>
+              <span class="w-20 text-right font-medium tabular-nums">{euro(x.amount)}</span>
+              <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-ghost btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+    <section class="card overflow-hidden">
+      <h2 class="px-6 pt-6 text-[15px] font-semibold">Activité</h2>
+      {events.length === 0 ? <p class="px-6 pt-2 pb-6 text-[14px] text-muted">Rien pour l'instant.</p> : (
+        <ul class="mt-3 divide-y divide-line-2">
+          {events.map((e) => (
+            <li class="flex items-start gap-3 px-6 py-3 text-[13.5px]">
+              <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-stone"></span>
+              <span class="min-w-0 flex-1"><span class="font-medium">{e.company || e.name || 'Studio'}</span> <span class="text-muted">· {e.message}</span></span>
+              <span class="shrink-0 text-[12px] text-faint">{ago(e.created_at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+</Console>

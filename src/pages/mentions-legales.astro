@@ -1,0 +1,18 @@
+---
+import Site from '../layouts/Site.astro';
+import site from '../content/site.json';
+const b = site.brand;
+---
+<Site title={`Mentions légales — ${b.name}`}>
+  <article class="container-x py-16">
+    <div class="prose-legal">
+      <h1>Mentions légales</h1>
+      <h2>Éditeur du site</h2>
+      <p>{b.name}<br /><span class="todo">{b.legalName}</span><br /><span class="todo">{b.address}</span><br />Numéro d'entreprise (BCE) : <span class="todo">{b.companyNumber}</span><br />E-mail : <a href={`mailto:${b.email}`}>{b.email}</a></p>
+      <h2>Hébergement</h2>
+      <p>Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis — cloudflare.com</p>
+      <h2>Propriété intellectuelle</h2>
+      <p>Le logo, les textes et les illustrations de ce site appartiennent à {b.name}. Toute reproduction sans autorisation est interdite.</p>
+    </div>
+  </article>
+</Site>

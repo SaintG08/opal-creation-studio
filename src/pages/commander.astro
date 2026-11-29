@@ -1,0 +1,203 @@
+---
+// Order form: pick a pack (+ optional Tranquillité), describe the project; the client account is created on submit
+// (e-mail confirmation code), then the free preview starts. Nothing is paid here.
+import Site from '../layouts/Site.astro';
+import Flash from '../components/ui/Flash.astro';
+import { PLANS, SUBSCRIPTION, THEMES, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES, euro, isPlan } from '../lib/pricing';
+import { Check, ArrowRight, ExternalLink, ShieldCheck, Lock } from '@lucide/astro';
+export const prerender = false;
+
+const wanted = Astro.url.searchParams.get('pack') || 'opale';
+// trade chosen on the home page ("Café, restaurant"…), a starting point the client completes with their commune
+const metierParam = (Astro.url.searchParams.get('metier') || '').slice(0, 60);
+const metier = metierParam ? `${metierParam} à ` : '';
+const chosen = isPlan(wanted) ? wanted : 'opale';
+const plans = Object.entries(PLANS) as [keyof typeof PLANS, (typeof PLANS)[keyof typeof PLANS]][];
+const THEME_LOOK: Record<string, { colors: string[]; sample: string; font: string }> = {
+  lumen: { colors: ['#f6efe4', '#e7c9a5', '#b35730', '#2e2019'], sample: 'Brunch du dimanche', font: "Georgia, 'Times New Roman', serif" },
+  nacre: { colors: ['#f6ece7', '#efdcd3', '#7a5a36', '#24382f'], sample: 'Votre beauté, simplement', font: "Georgia, serif; font-style: italic" },
+  chene: { colors: ['#f3f0e8', '#d79a5b', '#a2602a', '#1c1d1b'], sample: 'MENUISERIE SUR MESURE', font: "'Arial Narrow', Arial, sans-serif; font-weight: 800" },
+};
+const defaultPages = ['Accueil', 'Services ou carte', 'Contact'];
+const block = 'card-flat p-6 sm:p-7';
+const legend = 'flex items-center gap-3 text-[16px] font-semibold';
+const num = 'grid size-6 place-items-center rounded-full border border-line bg-paper font-mono text-[11.5px] text-ink-2';
+---
+<Site title="Demander mon aperçu gratuit — Opal Creation Studio" description="Choisissez votre pack, décrivez votre entreprise : votre aperçu gratuit arrive sous 48 h. Rien à payer aujourd'hui.">
+  <section class="border-b border-line bg-paper">
+    <div class="container-x py-12">
+      <p class="eyebrow"><span class="eyebrow-dot"></span>Aperçu gratuit · 5 minutes</p>
+      <h1 class="mt-3 text-[32px] font-semibold sm:text-[40px]">Votre site, en quelques minutes.</h1>
+      <p class="mt-3 max-w-2xl text-[15.5px] text-muted">Choisissez votre pack et décrivez votre entreprise. Nous préparons un aperçu gratuit de votre page d'accueil sous 48 h : vous ne payez l'acompte que s'il vous plaît.</p>
+    </div>
+  </section>
+
+  <form method="POST" action="/api/projet/create" class="container-x grid gap-8 py-12 lg:grid-cols-[1fr_340px]" id="order">
+    <div class="grid gap-5">
+      <div class="grid gap-3 empty:hidden"><Flash /></div>
+      <label class="hidden" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off" /></label>
+
+      <!-- 1. pack -->
+      <fieldset class={block}>
+        <legend class={legend}><span class={num}>1</span>Votre pack (paiement unique)</legend>
+        <div class="mt-5 grid gap-3 md:grid-cols-3">
+          {plans.map(([id, p]) => (
+            <label class="group relative cursor-pointer rounded-xl border border-line p-4 transition-colors has-[:checked]:border-ink has-[:checked]:bg-paper hover:border-stone">
+              <input type="radio" name="plan" value={id} checked={id === chosen} class="peer sr-only" data-price={p.site} data-max={p.maxPages} data-name={p.name} />
+              <span class="flex items-center justify-between"><span class="text-[15px] font-semibold">{p.name}</span>{p.recommended && <span class="badge badge-lavender">Recommandé</span>}</span>
+              <span class="mt-0.5 block text-[12.5px] text-muted">{p.label}</span>
+              <span class="mt-3 block text-[22px] font-semibold tabular-nums">{euro(p.site)}</span>
+              <ul class="mt-3 grid gap-1.5 text-[12.5px] text-ink-2">{p.features.slice(0, 4).map((f) => <li class="flex gap-1.5"><Check class="mt-0.5 size-3.5 shrink-0" />{f}</li>)}</ul>
+              <span class="absolute top-4 right-4 hidden size-4 place-items-center rounded-full bg-ink text-white peer-checked:grid"><Check class="size-3" /></span>
+            </label>
+          ))}
+        </div>
+        <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line p-4 has-[:checked]:border-ink has-[:checked]:bg-paper">
+          <input type="checkbox" name="tranquillite" value="1" class="check mt-0.5" data-sub={SUBSCRIPTION.monthly} />
+          <span>
+            <span class="text-[14.5px] font-medium">Ajouter l'option {SUBSCRIPTION.name} — {euro(SUBSCRIPTION.monthly)} / mois</span>
+            <span class="mt-1 block text-[13px] text-muted">{SUBSCRIPTION.features.join(' · ')}. Elle commence à la mise en ligne, sans engagement. Vous pourrez aussi l'activer plus tard.</span>
+          </span>
+        </label>
+      </fieldset>
+
+      <!-- 2. style -->
+      <fieldset class={block}>
+        <legend class={legend}><span class={num}>2</span>Votre style</legend>
+        <p class="mt-2 text-[13.5px] text-muted">L'ambiance générale. Les couleurs s'adaptent ensuite aux vôtres.</p>
+        <div class="mt-5 grid gap-3 sm:grid-cols-3">
+          {THEMES.map((t, n) => (
+            <label class="cursor-pointer rounded-xl border border-line p-3 transition-colors has-[:checked]:border-ink has-[:checked]:bg-paper hover:border-stone">
+              <input type="radio" name="theme" value={t.id} checked={n === 0} class="sr-only" />
+              <span class="grid h-20 place-items-center rounded-lg border border-line px-2 text-center text-[15px]" style={`background:${THEME_LOOK[t.id].colors[0]};color:${THEME_LOOK[t.id].colors[3]};font-family:${THEME_LOOK[t.id].font}`}>{THEME_LOOK[t.id].sample}</span>
+              <span class="mt-2.5 flex gap-1">{THEME_LOOK[t.id].colors.map((c) => <i class="size-3.5 rounded-full border border-line" style={`background:${c}`}></i>)}</span>
+              <span class="mt-2 block text-[14px] font-medium">{t.name} · <span class="font-normal text-muted">{t.mood}</span></span>
+              <span class="block text-[12.5px] text-muted">{t.for}</span>
+              <a href={t.demo} target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 text-[12.5px] text-ink-2 underline decoration-stone underline-offset-2">Voir l'exemple <ExternalLink class="size-3" /></a>
+            </label>
+          ))}
+        </div>
+        <div class="mt-4 max-w-md"><label class="label" for="colors">Vos couleurs (facultatif)</label><input class="input" id="colors" name="colors" placeholder="Ex : celles de mon logo, beige et doré" /></div>
+      </fieldset>
+
+      <!-- 3. pages and features -->
+      <fieldset class={block}>
+        <legend class={legend}><span class={num}>3</span>Vos pages et fonctions</legend>
+        <p class="mt-2 text-[13.5px] text-muted"><span data-pages-count>{defaultPages.length}</span> / <span data-pages-max>{PLANS[chosen].maxPages}</span> pages dans votre pack. La page d'accueil sert de base à l'aperçu.</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          {PAGE_OPTIONS.map((pg) => (
+            <label class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-[13.5px] transition-colors has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:opacity-40">
+              <input type="checkbox" name="pages" value={pg} checked={defaultPages.includes(pg)} class="sr-only" />{pg}
+            </label>
+          ))}
+        </div>
+        <p class="mt-5 text-[13.5px] font-medium">Fonctions (facultatif)</p>
+        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+          {FEATURE_OPTIONS.map((ft) => (
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2.5 text-[13.5px] has-[:checked]:border-ink has-[:disabled]:opacity-40" data-feature={ft}>
+              <input type="checkbox" name="features" value={ft} class="check" />{ft}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <!-- 4. languages -->
+      <fieldset class={block}>
+        <legend class={legend}><span class={num}>4</span>Les langues de votre site</legend>
+        <p class="mt-2 text-[13.5px] text-muted">Les 6 langues sont incluses dans tous les packs. À Bruxelles, nous conseillons au minimum le français et le néerlandais.</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          {LANG_OPTIONS.map((l) => (
+            <label class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-[13.5px] has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white">
+              <input type="checkbox" name="languages" value={l} checked={l === 'Français' || l === 'Nederlands'} class="sr-only" />{l}
+            </label>
+          ))}
+        </div>
+        <div class="mt-4 max-w-xs">
+          <label class="label" for="lang">Langue de nos échanges</label>
+          <select class="select" id="lang" name="lang">{LANG_OPTIONS.map((l) => <option>{l}</option>)}</select>
+          <p class="hint">Nos réponses écrites suivent cette langue. L'espace client et les e-mails automatiques sont en français pour l'instant.</p>
+        </div>
+      </fieldset>
+
+      <!-- 5. project -->
+      <fieldset class={block}>
+        <legend class={legend}><span class={num}>5</span>Votre projet</legend>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+          <div><label class="label" for="sector">Votre métier et votre commune *</label><input class="input" id="sector" name="sector" required placeholder="Ex : boulangerie artisanale à Ixelles" value={metier} /></div>
+          <div><label class="label" for="deadline">Pour quand ?</label><select class="select" id="deadline" name="deadline">{DEADLINES.map((d) => <option>{d}</option>)}</select></div>
+        </div>
+        <div class="mt-4">
+          <label class="label" for="objective">Ce que votre site doit vous apporter *</label>
+          <textarea class="textarea" id="objective" name="objective" required rows="4" placeholder="Ex : nous sommes une boulangerie familiale à Ixelles. Nous voulons que les clients du quartier trouvent nos horaires, voient nos gâteaux et puissent commander 48 h à l'avance."></textarea>
+        </div>
+        <div class="mt-4 grid gap-4 sm:grid-cols-3">
+          <div><label class="label" for="current_site">Votre site actuel</label><input class="input" id="current_site" name="current_site" placeholder="https://…" /></div>
+          <div><label class="label" for="domain">Votre nom de domaine</label><input class="input" id="domain" name="domain" placeholder="monentreprise.be" /></div>
+          <div><label class="label" for="inspiration">Des sites que vous aimez</label><input class="input" id="inspiration" name="inspiration" placeholder="https://…" /></div>
+        </div>
+      </fieldset>
+
+      <!-- 6. you -->
+      <fieldset class={block}>
+        <legend class={legend}><span class={num}>6</span>Vous</legend>
+        <p class="mt-2 text-[13.5px] text-muted">Votre e-mail crée votre espace client : vous y recevez un code de connexion, puis votre aperçu. Aucune publicité, aucune revente.</p>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+          <div><label class="label" for="name">Votre nom *</label><input class="input" id="name" name="name" required autocomplete="name" /></div>
+          <div><label class="label" for="company">Nom de l'entreprise</label><input class="input" id="company" name="company" autocomplete="organization" /></div>
+          <div><label class="label" for="email">E-mail *</label><input class="input" id="email" name="email" type="email" required autocomplete="email" /></div>
+          <div><label class="label" for="phone">Téléphone (facultatif)</label><input class="input" id="phone" name="phone" type="tel" autocomplete="tel" /><p class="hint">Seulement pour l'afficher sur votre site. Nous ne vous appellerons pas.</p></div>
+        </div>
+        <label class="mt-5 flex items-start gap-2.5 text-[13.5px] text-ink-2"><input type="checkbox" name="consent" required class="check mt-0.5" />J'accepte que mes informations servent à préparer mon aperçu, selon la <a class="link" href="/confidentialite" target="_blank">politique de confidentialité</a>.</label>
+      </fieldset>
+    </div>
+
+    <!-- summary -->
+    <aside class="lg:sticky lg:top-24 lg:self-start">
+      <div class="card p-6">
+        <p class="text-[12.5px] font-medium text-muted">Votre estimation</p>
+        <p class="mt-1 text-[22px] font-semibold" data-sum-name>{PLANS[chosen].name}</p>
+        <dl class="mt-5 grid gap-2.5 text-[14px]">
+          <div class="flex justify-between"><dt class="text-muted">Aperçu d'une page</dt><dd class="font-medium text-mint-ink">Gratuit</dd></div>
+          <div class="flex justify-between"><dt class="text-muted">Acompte, s'il vous plaît</dt><dd class="tabular-nums" data-sum-deposit>{euro(PLANS[chosen].site / 2)}</dd></div>
+          <div class="flex justify-between"><dt class="text-muted">Solde, à la mise en ligne</dt><dd class="tabular-nums" data-sum-balance>{euro(PLANS[chosen].site / 2)}</dd></div>
+          <div class="flex justify-between border-t border-line pt-2.5 font-semibold"><dt>Votre site</dt><dd class="tabular-nums" data-sum-total>{euro(PLANS[chosen].site)}</dd></div>
+          <div class="flex justify-between text-muted" data-sum-sub hidden><dt>{SUBSCRIPTION.name}</dt><dd class="tabular-nums">{euro(SUBSCRIPTION.monthly)} / mois</dd></div>
+        </dl>
+        <button type="submit" class="btn btn-primary btn-lg mt-6 w-full">Recevoir mon aperçu gratuit <ArrowRight class="size-4" /></button>
+        <p class="mt-3 text-center text-[12.5px] font-medium text-mint-ink">Rien à payer aujourd'hui</p>
+        <ul class="mt-5 grid gap-2 border-t border-line pt-5 text-[12.5px] text-muted">
+          <li class="flex gap-2"><ShieldCheck class="size-3.5 shrink-0" />Paiements sécurisés par Stripe, plus tard</li>
+          <li class="flex gap-2"><Lock class="size-3.5 shrink-0" />Site et domaine à votre nom</li>
+        </ul>
+      </div>
+    </aside>
+  </form>
+
+  <script>
+    // live summary and the page limit of the chosen pack
+    const form = document.getElementById('order') as HTMLFormElement;
+    const euro = (c: number) => (c / 100).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR', minimumFractionDigits: c % 100 ? 2 : 0 });
+    const $ = (s: string) => form.querySelector(s) as HTMLElement;
+    function update() {
+      const plan = form.querySelector<HTMLInputElement>('input[name=plan]:checked');
+      if (!plan) return;
+      const price = Number(plan.dataset.price), max = Number(plan.dataset.max);
+      $('[data-sum-name]').textContent = plan.dataset.name || '';
+      $('[data-sum-deposit]').textContent = euro(Math.round(price / 2));
+      $('[data-sum-balance]').textContent = euro(price - Math.round(price / 2));
+      $('[data-sum-total]').textContent = euro(price);
+      ($('[data-sum-sub]') as HTMLElement).hidden = !form.querySelector<HTMLInputElement>('input[name=tranquillite]')?.checked;
+      const boxes = [...form.querySelectorAll<HTMLInputElement>('input[name=pages]')];
+      // keep only the first pages allowed when switching to a smaller pack
+      let n = 0;
+      boxes.forEach((b) => { if (b.checked && ++n > max) { b.checked = false; n--; } });
+      boxes.forEach((b) => (b.disabled = !b.checked && n >= max));
+      $('[data-pages-count]').textContent = String(n);
+      $('[data-pages-max]').textContent = String(max);
+      const shop = form.querySelector<HTMLInputElement>('[data-feature="Boutique en ligne (Diamant)"] input');
+      if (shop) { shop.disabled = plan.value !== 'diamant'; if (shop.disabled) shop.checked = false; }
+    }
+    form.addEventListener('change', update);
+    update();
+  </script>
+</Site>

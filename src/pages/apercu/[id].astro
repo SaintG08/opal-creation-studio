@@ -1,0 +1,319 @@
+---
+// The complete preview on one page, in the style of a brand board: home page, the business,
+// the pages, typography, colours, imagery. Generated from the configurator answers and the
+// client's photos. Visible to the admin always, and to the client once the admin has validated it.
+import '@fontsource/montserrat/400.css';
+import '@fontsource/montserrat/600.css';
+import '@fontsource/montserrat/700.css';
+import '@fontsource/fraunces/600.css';
+import '@fontsource/fraunces/700.css';
+import '@fontsource/cormorant-garamond/500.css';
+import '@fontsource/cormorant-garamond/700.css';
+import '@fontsource/archivo/500.css';
+import '@fontsource/archivo/800.css';
+import { one, all, parseList } from '../../lib/db';
+import { themeLook, themePhotos, palette, hexInfo, planName, inkAndAccent } from '../../lib/insights';
+import { THEMES } from '../../lib/pricing';
+import { small } from '../../lib/img';
+export const prerender = false;
+
+const env = (Astro.locals as any).runtime.env;
+const session = (Astro.locals as any).session;
+const p = await one<any>(env, 'SELECT * FROM projects WHERE id = ?', Astro.params.id);
+const isAdmin = session?.role === 'admin';
+const isOwner = session?.role === 'client' && p && p.client_id === session.client_id && !!p.preview_url;
+if (!p || (!isAdmin && !isOwner)) return new Response('Aperçu introuvable', { status: 404 });
+const c = await one<any>(env, 'SELECT * FROM clients WHERE id = ?', p.client_id);
+const files = await all<any>(env, "SELECT * FROM files WHERE project_id = ? AND type LIKE 'image/%' ORDER BY created_at", p.id);
+
+const look = themeLook(p.theme);
+const theme = THEMES.find((t) => t.id === p.theme);
+const name = (c?.company || c?.name || 'Votre entreprise').trim();
+const upper = p.theme !== 'nacre';
+const titleSize = Math.min(150, Math.floor(1500 / Math.max(6, name.length)));
+const photos = [...files.map((f) => `/api/files/${f.id}`), ...themePhotos(p.theme)];
+const ph = (i: number) => photos[i % photos.length];
+const phs = (i: number) => small(ph(i)); // small pictures use the 640 px version
+const pages = parseList(p.pages);
+// the pages board always shows 4 cards: the chosen pages, then suggestions
+const SUGGEST = ['Services ou carte', 'À propos', 'Galerie', 'Contact', 'Avis clients'];
+const boardPages = [...pages.map((x) => ({ name: x, suggested: false })), ...SUGGEST.filter((x) => !pages.includes(x)).map((x) => ({ name: x, suggested: true }))].slice(0, 4);
+const features = parseList(p.features);
+const langs = parseList(p.languages);
+const colors = palette(p.theme, p.colors);
+const { ink, accent } = inkAndAccent(p.theme, p.colors);
+const inspiration = String(p.inspiration || '').split(/[\s,]+/).filter((x) => /^https?:\/\//.test(x)).slice(0, 3);
+const sector = p.sector || theme?.for || '';
+const cta = features.some((f) => /réservation|commande/i.test(f)) ? 'Réserver' : 'Nous contacter';
+
+const PAGE_LINE: Record<string, string> = {
+  Accueil: 'La vitrine qui donne envie', 'Services ou carte': 'Ce que vous proposez, clairement', 'À propos': 'Votre histoire et votre savoir-faire',
+  Galerie: 'Vos plus belles images', 'Avis clients': 'La confiance de vos clients', Contact: 'Adresse, horaires, formulaire',
+  FAQ: 'Les réponses aux questions fréquentes', Tarifs: 'Des prix lisibles', Équipe: 'Les visages de l\'entreprise', Actualités: 'Vos nouveautés',
+};
+const mix = (hex: string, to: number, t: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * t));
+  return `#${ch.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
+const nav = pages.filter((x) => x !== 'Accueil').slice(0, 3);
+const lead = p.objective || `${name}, ${sector}.`;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Aperçu — {name}</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body style={`--tf:${look.font};--ink:${ink};--accent:${accent};--soft:${colors[0]?.[1]}`}>
+    <header class="board-head">
+      <span><b>Aperçu</b> · {name} · formule {planName(p.plan)} · style {theme?.name}</span>
+      <span class="hint">Faites défiler : 6 planches</span>
+    </header>
+
+    <main class="board">
+      <!-- 1. home page -->
+      <section class="slide cover">
+        <nav class="mini-nav"><span class="logo"><i></i>{name}</span><span class="links">{nav.map((n) => <a>{n}</a>)}</span><a class="pill">{cta}</a></nav>
+        <h1 class:list={['giant', { upper }]} style={`font-size:clamp(40px, ${(titleSize / 12).toFixed(1)}vw, ${titleSize}px)`}>{name}</h1>
+        <figure class="hero-photo"><img src={ph(0)} alt="" fetchpriority="high" decoding="async" /></figure>
+        <ul class="taglines">
+          <li>{sector}</li>
+          <li>Site en {langs.length} langue{langs.length > 1 ? 's' : ''}</li>
+          <li>{theme?.mood}</li>
+        </ul>
+        <p class="lead">{lead}</p>
+        <a class="pill dark">{cta}</a>
+        <figure class="float-card"><img src={phs(1)} alt="" decoding="async" /><figcaption>{features[0] || pages[1] || 'Votre vitrine'}</figcaption><i></i></figure>
+      </section>
+
+      <!-- 2. the business -->
+      <section class="slide two">
+        <nav class="mini-nav"><span class="logo"><i></i></span><span class="links">{nav.map((n) => <a>{n}</a>)}</span><a>contact</a></nav>
+        <div class="col">
+          <h2 class="duo">Votre<br /><b>entreprise</b></h2>
+          <p>{lead}</p>
+          <p>{name} · {sector}. Un site pensé pour {langs.length > 1 ? `des clients qui parlent ${langs.join(', ')}` : 'vos clients'}, lisible sur téléphone, rapide et facile à trouver.</p>
+          <p class="foot-label">{planName(p.plan)} · {theme?.name} →</p>
+        </div>
+        <figure class="tall"><img src={phs(2)} alt="" loading="lazy" decoding="async" /><figcaption><span>Personnalité de la marque</span><span>(voir plus)</span></figcaption></figure>
+        <figure class="tall"><img src={phs(3)} alt="" loading="lazy" decoding="async" /><figcaption><span>Votre clientèle</span><span>(voir plus)</span></figcaption></figure>
+      </section>
+
+      <!-- 3. the pages -->
+      <section class="slide goals">
+        <nav class="mini-nav"><span class="logo"><i></i></span><span class="links">{nav.map((n) => <a>{n}</a>)}</span><a>contact</a></nav>
+        <div class="cards">
+          {boardPages.map((pg, i) => (
+            <figure class={`card c${i}`}><img src={phs(i + 4)} alt="" loading="lazy" decoding="async" /><figcaption><span>{pg.name}</span><b>+</b></figcaption><small>{pg.suggested ? 'Suggestion : à ajouter si vous le souhaitez' : PAGE_LINE[pg.name] || ''}</small></figure>
+          ))}
+        </div>
+        <h2 class="duo bottom">Vos <b>pages</b></h2>
+        <p class="bottom-text">{pages.length} page{pages.length > 1 ? 's' : ''} choisie{pages.length > 1 ? 's' : ''} : {pages.join(', ')}.{features.length ? ` Fonctions : ${features.join(', ')}.` : ''}</p>
+      </section>
+
+      <!-- 4. typography -->
+      <section class="slide type">
+        <nav class="mini-nav"><span class="logo"><i></i></span><span class="links">{nav.map((n) => <a>{n}</a>)}</span><a>contact</a></nav>
+        <div class="type-left">
+          <p class="label">{name.toUpperCase()} →</p>
+          <p class="small">Titres &amp;<br />hiérarchie</p>
+          <img src={phs(5)} alt="" class="type-thumb" loading="lazy" decoding="async" />
+          <p class="label">Typographie &amp; style</p>
+          <p class="small">{look.fontName} pour les titres, Montserrat pour les textes : lisible partout, en {langs.length} langue{langs.length > 1 ? 's' : ''}.</p>
+        </div>
+        <div class="alphabet" style={`font-family:${look.font}`}>ABCDEFG<br />HIJKLMNOP<br />QRSTUVWXYZ</div>
+        <figure class="type-photo"><img src={ph(6)} alt="" loading="lazy" decoding="async" /></figure>
+        <ul class="weights" style={`font-family:${look.font}`}><li>Léger</li><li>Normal</li><li>Moyen</li><li>Gras</li><li>Noir</li></ul>
+        <p class="sample" style={`font-family:${look.font}`}>{look.sample}</p>
+      </section>
+
+      <!-- 5. colours -->
+      <section class="slide colors">
+        <nav class="mini-nav"><span class="logo"><i></i></span><span class="links">{nav.map((n) => <a>{n}</a>)}</span><a>contact</a></nav>
+        <div class="col">
+          <h2 class="duo">Direction<br /><b>des couleurs</b></h2>
+          {p.colors && <p class="wish">Votre souhait : « {p.colors} »</p>}
+          <img src={phs(7)} alt="" class="portrait" loading="lazy" decoding="async" />
+        </div>
+        <div class="swatches">
+          {colors.slice(0, 3).map(([n, hex]) => { const h = hexInfo(hex); return (
+            <div class="sw">
+              <div class="chip" style={`background:${hex};color:${h.dark ? '#fff' : '#1d1b22'}`}>
+                <div class="codes"><span>HEX</span><b>{hex.toUpperCase()}</b><span>RGB</span><b>{h.rgb}</b><span>CMJN</span><b>{h.cmyk}</b></div>
+                <div class="shades">{[0.15, 0.3, 0.45, 0.6].map((t) => <i style={`background:${h.dark ? mix(hex, 255, t) : mix(hex, 0, t * 0.6)}`}></i>)}</div>
+              </div>
+              <p class="sw-name">{n.toUpperCase()}</p>
+            </div>
+          ); })}
+        </div>
+      </section>
+
+      <!-- 6. imagery -->
+      <section class="slide imagery">
+        <nav class="mini-nav"><span class="logo"><i></i></span><span class="links">{nav.map((n) => <a>{n}</a>)}</span><a>contact</a></nav>
+        <h2 class="duo">Images<br /><b>&amp; inspiration</b></h2>
+        <p class="img-text">{files.length ? `${files.length} photo${files.length > 1 ? 's' : ''} déposée${files.length > 1 ? 's' : ''} par vous, complétée${files.length > 1 ? 's' : ''} par des images d'ambiance.` : 'Images d\'ambiance en attendant vos propres photos : elles seront remplacées pendant la finalisation.'}{inspiration.length ? ' Inspirations : ' : ''}{inspiration.map((u, i) => <><a href={u} target="_blank" rel="noopener">{u.replace(/^https?:\/\//, '').slice(0, 40)}</a>{i < inspiration.length - 1 ? ', ' : ''}</>)}</p>
+        {[0, 1, 2, 3, 4, 5].map((i) => <figure class={`shot s${i}`}><span>{String(i + 1).padStart(2, '0')}</span><img src={phs(i + 8)} alt="" loading="lazy" decoding="async" /></figure>)}
+        <ul class="langs">{langs.map((l) => <li>{l}</li>)}</ul>
+      </section>
+
+      <section class="slide next">
+        {isOwner ? (
+          <>
+            <h2 class="duo">Cette planche<br /><b>vous plaît ?</b></h2>
+            <p>Retournez dans votre espace client et cliquez « J'aime, je continue ». L'acompte de 50 % lance la création de toutes vos pages, avec vos vraies photos et vos textes. Sinon, demandez un ajustement : deux sont offerts.</p>
+            <a class="pill dark" href="/espace" target="_top">Retour à mon espace</a>
+          </>
+        ) : (
+          <>
+            <h2 class="duo">Ce que<br /><b>tu valides</b></h2>
+            <p>En validant, cette planche s'affiche dans l'espace de {c?.name || 'ce client'} avec un e-mail. S'il l'aime, l'acompte de 50 % lui est demandé automatiquement.</p>
+            <a class="pill dark" href="/admin/validation" target="_top">Retour à la boîte de validation</a>
+          </>
+        )}
+      </section>
+    </main>
+
+    <script is:inline>
+      // each board slides in when it reaches the screen
+      const slides = document.querySelectorAll('.slide');
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+        document.body.classList.add('anim');
+        const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+        slides.forEach((s) => io.observe(s));
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e4e4e7; font-family: 'Montserrat', system-ui, sans-serif; color: #1d1b22; -webkit-font-smoothing: antialiased; }
+  img { display: block; max-width: 100%; }
+  a { color: inherit; }
+  .board-head { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 20px; background: rgb(29 27 34 / 0.88); color: #eee; font-size: 12px; backdrop-filter: blur(8px); }
+  .board-head .hint { opacity: 0.6; }
+  .board { width: min(100% - 32px, 1180px); margin: 28px auto 60px; display: grid; gap: 28px; }
+
+  .slide { position: relative; overflow: hidden; background: #f2f2f2; border-radius: 6px; aspect-ratio: 16 / 9; padding: 3.2% 3.6%; box-shadow: 0 30px 60px -34px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.06); }
+  .anim .slide { opacity: 0; transform: translateY(40px) scale(0.98); transition: opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1); }
+  .anim .slide.in { opacity: 1; transform: none; }
+  .slide img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+  .slide figure { margin: 0; overflow: hidden; }
+  .slide figure:hover img { transform: scale(1.06); }
+
+  .mini-nav { position: relative; z-index: 3; display: flex; align-items: center; gap: 4%; font-size: clamp(7px, 0.9vw, 11px); }
+  .mini-nav .logo { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .mini-nav .logo i { width: 10px; height: 10px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .mini-nav .links { display: flex; gap: 22%; margin: 0 auto; }
+  .mini-nav .links a { white-space: nowrap; text-transform: lowercase; }
+  .pill { display: inline-block; padding: 0.5em 1.3em; border-radius: 999px; background: var(--ink); color: #fff; font-size: clamp(7px, 0.85vw, 11px); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .pill.dark { background: var(--ink); }
+
+  /* 1. cover */
+  .giant { position: absolute; left: 0; right: 0; top: 13%; margin: 0; text-align: center; font-family: var(--tf); font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; z-index: 1; }
+  .giant.upper { text-transform: uppercase; }
+  .anim .cover .giant { clip-path: inset(0 100% 0 0); transition: clip-path 1.4s cubic-bezier(.7,0,.2,1) 0.3s; }
+  .anim .cover.in .giant { clip-path: inset(0 0 0 0); }
+  .hero-photo { position: absolute; left: 33%; width: 33%; top: 22%; bottom: 0; z-index: 2; border-radius: 4px 4px 0 0; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .taglines { position: absolute; left: 7%; top: 47%; margin: 0; padding: 0; list-style: none; font-weight: 800; font-size: clamp(8px, 1.1vw, 14px); text-transform: uppercase; line-height: 1.25; z-index: 3; }
+  .taglines li::after { content: ' ›'; }
+  .taglines li:nth-child(2) { padding-left: 6%; }
+  .taglines li:nth-child(3) { padding-left: 14%; }
+  .cover .lead { position: absolute; left: 3.6%; top: 70%; width: 26%; margin: 0; font-size: clamp(7px, 0.85vw, 11px); line-height: 1.5; color: #555; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .cover > .pill.dark { position: absolute; left: 14%; bottom: 7%; }
+  .float-card { position: absolute; right: 9%; top: 48%; width: 18%; aspect-ratio: 1 / 1.08; background: #fff; border-radius: 16px; padding: 3% 1.6% 1.6%; box-shadow: 0 20px 40px -20px rgb(0 0 0 / 0.4); z-index: 3; display: grid; grid-template-rows: 1fr auto auto; gap: 6px; text-align: center; }
+  .anim .float-card { animation: floaty 6s ease-in-out infinite; }
+  .float-card img { border-radius: 10px; min-height: 0; }
+  .float-card figcaption { font-size: clamp(7px, 0.8vw, 11px); font-weight: 600; }
+  .float-card i { justify-self: center; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+  @keyframes floaty { 50% { transform: translateY(-8px); } }
+
+  /* shared titles */
+  .duo { margin: 0; font-family: 'Montserrat', sans-serif; font-weight: 400; font-size: clamp(16px, 2.6vw, 36px); line-height: 1.02; letter-spacing: -0.02em; }
+  .duo b { font-weight: 800; }
+  .col p { font-size: clamp(7px, 0.85vw, 11px); line-height: 1.55; color: #555; }
+
+  /* 2. business */
+  .two { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 3%; }
+  .two .mini-nav { grid-column: 1 / -1; margin-bottom: 4%; }
+  .two .col { display: flex; flex-direction: column; }
+  .two .foot-label { margin-top: auto !important; font-weight: 800; color: var(--ink) !important; text-transform: uppercase; }
+  .tall { display: grid; grid-template-rows: 1fr auto; gap: 8px; min-height: 0; }
+  .tall img { border-radius: 12px; min-height: 0; }
+  .tall figcaption { display: flex; justify-content: space-between; font-size: clamp(7px, 0.8vw, 11px); font-weight: 600; }
+
+  /* 3. pages */
+  .goals .cards { position: absolute; left: 3.6%; right: 3.6%; top: 14%; height: 46%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3%; align-items: start; }
+  .card { display: grid; grid-template-rows: 1fr auto auto; gap: 6px; height: 100%; }
+  .card.c1, .card.c3 { height: 112%; }
+  .card img { border-radius: 10px; min-height: 0; }
+  .anim .goals .card { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(.2,.7,.2,1); }
+  .anim .goals.in .card { opacity: 1; transform: none; }
+  .anim .goals.in .c1 { transition-delay: 0.12s; } .anim .goals.in .c2 { transition-delay: 0.24s; } .anim .goals.in .c3 { transition-delay: 0.36s; }
+  .card figcaption { display: flex; justify-content: space-between; font-size: clamp(7px, 0.85vw, 11px); font-weight: 700; }
+  .card small { font-size: clamp(6px, 0.75vw, 10px); color: #666; }
+  .duo.bottom { position: absolute; left: 3.6%; bottom: 7%; }
+  .bottom-text { position: absolute; left: 40%; right: 3.6%; bottom: 7%; margin: 0; font-size: clamp(7px, 0.85vw, 11px); line-height: 1.5; color: #555; }
+
+  /* 4. typography */
+  .type-left { position: absolute; left: 3.6%; top: 16%; width: 18%; display: grid; gap: 8px; z-index: 2; }
+  .type-left .label { margin: 0; font-weight: 800; font-size: clamp(8px, 0.95vw, 12px); }
+  .type-left .small { margin: 0; font-size: clamp(7px, 0.8vw, 10px); color: #555; line-height: 1.45; }
+  .type-thumb { width: 46% !important; height: auto !important; aspect-ratio: 1; border-radius: 6px; margin: 8% 0; }
+  .alphabet { position: absolute; left: 24%; top: 30%; z-index: 3; font-size: clamp(22px, 4.6vw, 64px); line-height: 0.95; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+  .anim .type .alphabet { transform: translateX(-30px); opacity: 0; transition: all 1s cubic-bezier(.2,.7,.2,1) 0.3s; }
+  .anim .type.in .alphabet { transform: none; opacity: 1; }
+  .type-photo { position: absolute; right: 0; top: 10%; bottom: 0; width: 38%; z-index: 1; }
+  .weights { position: absolute; right: 2%; bottom: 6%; margin: 0; padding: 0; list-style: none; z-index: 2; text-align: right; font-size: clamp(7px, 0.9vw, 12px); line-height: 1.15; color: #fff; text-transform: uppercase; mix-blend-mode: difference; }
+  .weights li:nth-child(1) { font-weight: 300; } .weights li:nth-child(2) { font-weight: 400; } .weights li:nth-child(3) { font-weight: 500; } .weights li:nth-child(4) { font-weight: 700; } .weights li:nth-child(5) { font-weight: 800; }
+  .type .sample { position: absolute; left: 24%; bottom: 8%; margin: 0; font-size: clamp(10px, 1.5vw, 20px); color: var(--accent); z-index: 3; }
+
+  /* 5. colours */
+  .colors { display: grid; grid-template-columns: 1fr 3.2fr; grid-template-rows: auto 1fr; column-gap: 4%; }
+  .colors .mini-nav { grid-column: 1 / -1; margin-bottom: 3%; }
+  .colors .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .wish { font-style: italic; }
+  .portrait { margin-top: auto; width: 80% !important; height: auto !important; aspect-ratio: 3 / 4; border-radius: 4px; }
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4%; min-height: 0; }
+  .sw { display: grid; grid-template-rows: 1fr auto; gap: 6px; min-height: 0; }
+  .chip { position: relative; display: grid; grid-template-columns: 1fr 18%; border-radius: 2px; overflow: hidden; min-height: 0; }
+  .anim .colors .chip { transform: scaleY(0); transform-origin: top; transition: transform 1s cubic-bezier(.2,.7,.2,1); }
+  .anim .colors.in .chip { transform: none; }
+  .anim .colors.in .sw:nth-child(2) .chip { transition-delay: 0.15s; } .anim .colors.in .sw:nth-child(3) .chip { transition-delay: 0.3s; }
+  .codes { align-self: end; display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; padding: 10%; font-size: clamp(6px, 0.72vw, 10px); }
+  .codes span { opacity: 0.7; }
+  .shades { display: grid; grid-template-rows: repeat(4, 1fr); }
+  .sw-name { margin: 0; font-weight: 800; font-size: clamp(8px, 0.95vw, 12px); }
+
+  /* 6. imagery */
+  .imagery .duo { position: absolute; left: 3.6%; top: 14%; }
+  .img-text { position: absolute; right: 3.6%; top: 14%; width: 30%; margin: 0; font-size: clamp(7px, 0.8vw, 10px); line-height: 1.5; color: #555; }
+  .shot { position: absolute; display: grid; gap: 3px; }
+  .shot span { font-size: clamp(6px, 0.6vw, 8px); color: #777; }
+  .shot img { border-radius: 2px; aspect-ratio: 4 / 3; height: auto; }
+  .s0 { left: 3.6%; top: 46%; width: 16%; } .s1 { left: 27%; top: 38%; width: 14%; } .s2 { left: 56%; top: 36%; width: 14%; }
+  .s3 { right: 3.6%; top: 58%; width: 13%; } .s4 { left: 14%; top: 74%; width: 12%; } .s5 { left: 40%; top: 72%; width: 17%; }
+  .anim .imagery .shot { opacity: 0; transform: scale(0.85) rotate(-3deg); transition: all 0.8s cubic-bezier(.2,.7,.2,1.3); }
+  .anim .imagery.in .shot { opacity: 1; transform: none; }
+  .anim .imagery.in .s1 { transition-delay: 0.1s; } .anim .imagery.in .s2 { transition-delay: 0.2s; } .anim .imagery.in .s3 { transition-delay: 0.3s; } .anim .imagery.in .s4 { transition-delay: 0.4s; } .anim .imagery.in .s5 { transition-delay: 0.5s; }
+  .langs { position: absolute; right: 3.6%; bottom: 6%; margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 40%; }
+  .langs li { padding: 0.3em 0.9em; border-radius: 999px; border: 1px solid #bbb; font-size: clamp(6px, 0.72vw, 10px); }
+
+  /* next step */
+  .next { aspect-ratio: auto; padding: 48px 6%; display: grid; gap: 16px; justify-items: start; background: var(--ink); color: #fff; }
+  .next p { max-width: 640px; line-height: 1.6; opacity: 0.85; margin: 0; }
+  .next .pill { background: #fff; color: var(--ink); font-size: 13px; }
+
+  @media (max-width: 700px) {
+    .board { gap: 18px; }
+    .slide { border-radius: 4px; }
+    .two, .colors { display: block; aspect-ratio: auto; }
+    .two .tall, .colors .swatches { margin-top: 12px; height: 220px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .float-card { animation: none !important; } }
+</style>

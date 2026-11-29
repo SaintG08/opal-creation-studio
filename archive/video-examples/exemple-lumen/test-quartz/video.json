@@ -1,0 +1,27 @@
+{
+  "$comment": "Vidéo test Quartz (Nouveauté, 9:16, 15 s, ambiance douce).",
+  "task_id": "test-quartz",
+  "project_id": "",
+  "client": "exemple-lumen",
+  "lang": "fr",
+  "mood": "douce",
+  "caption": {
+    "text": "Le brunch du dimanche est servi toute la journée chez Maison Lumen. Réservez votre table au +32 2 000 00 00.",
+    "hashtags": ["brunch", "ixelles", "bruxelles", "cafe"]
+  },
+  "props": {
+    "level": "quartz",
+    "template": "nouveaute",
+    "format": "9:16",
+    "seconds": 15,
+    "brand": { "name": "Maison Lumen", "tagline": "Café & brunch", "contact": "+32 2 000 00 00" },
+    "look": { "accent": "#b35730", "accentInk": "#ffffff", "accent2": "#e7c9a5", "bg": "#fbf7f0", "ink": "#2e2019", "dark": "#2e2019", "darkInk": "#f6efe4", "font": "fraunces" },
+    "text": {
+      "kicker": "Nouveau",
+      "headline": "Le brunch du dimanche, toute la journée",
+      "sub": "Pancakes, œufs pochés et café de spécialité",
+      "cta": "Réservez votre table"
+    },
+    "photos": ["photos/hero.jpg", "photos/benedict.jpg"]
+  }
+}

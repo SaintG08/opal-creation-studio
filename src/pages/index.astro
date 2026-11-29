@@ -1,0 +1,1021 @@
+---
+// Home, "Le chantier" grammar (see scrollcraft/builds/opal-home/BRIEF.md): the page walks the client's
+// real process. Trade chosen, the site builds itself under the scroll, the levels, Tranquillité, online.
+// Round 2 (maximalist opal): a 3D crystal field behind the whole page (src/scripts/crystals.ts),
+// a coloured ground per section, and much more to read.
+// Scroll engine: public/sc (ScrollCraft, MIT). 3D stone: src/scripts/geode.ts.
+import Site from '../layouts/Site.astro';
+import Logo from '../components/ui/Logo.astro';
+import Crystal from '../components/ui/Crystal.astro';
+import { PLANS, SUBSCRIPTION, euro } from '../lib/pricing';
+import { TRADES, LANGS } from '../data/home-trades';
+import { ArrowRight, Check, ChevronDown, Lock, Coffee, Scissors, Hammer, Minus, Palette, Smartphone, Search, MessageCircle, KeyRound } from '@lucide/astro';
+import '@fontsource/fraunces/600.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/archivo/800.css';
+
+const session = (Astro.locals as any).session;
+const cta = 'Mon aperçu gratuit';
+const t0 = TRADES[0];
+const plans = Object.entries(PLANS) as [keyof typeof PLANS, (typeof PLANS)[keyof typeof PLANS]][];
+const tradeIcons = { cafe: Coffee, coiffure: Scissors, artisan: Hammer };
+const stages = [
+  ['Le plan', 'La structure de vos pages, pensée pour votre métier.'],
+  ['Vos textes', 'Écrits pour vos clients, à partir de ce que vous nous dites.'],
+  ['Vos photos', 'Les vôtres, ou des photos libres de droits choisies avec soin.'],
+  ['Le design', 'Couleurs, polices et finitions à votre image.'],
+  ['6 langues', 'Français, néerlandais, anglais, espagnol, portugais, italien.'],
+  ['En ligne', 'Votre adresse, le cadenas https, et c\'est publié.'],
+];
+const rail = [
+  ['La maquette', '#maquette'],
+  ['Les prix', '#offre'],
+  ['Les étapes', '#etapes'],
+  ['En ligne', '#tranquillite'],
+];
+const subDetails = [
+  'Votre site s\'ouvre en un instant, partout dans le monde.',
+  'Le cadenas https, renouvelé automatiquement.',
+  'Enregistré à votre nom, renouvelé par nous.',
+  'Chaque jour, une copie complète de votre site.',
+  'Sécurité et compatibilité suivies pour vous.',
+  'Un texte, une photo, un prix, des horaires : demandez, c\'est fait.',
+];
+const faq = [
+  ['Est-ce que je paie avant de voir quelque chose ?', 'Non. Vous recevez d\'abord la maquette de votre page d\'accueil, gratuitement. Vous ne payez l\'acompte de 50 % que si elle vous plaît ; sinon, deux ajustements gratuits ou vous arrêtez sans rien payer.'],
+  ['Le site m\'appartient-il vraiment ?', 'Oui. Après paiement du pack, le site est à vous, avec ou sans abonnement. Le nom de domaine est enregistré à votre nom.'],
+  ['Tranquillité est-elle obligatoire ?', `Non. Sans Tranquillité, nous vous remettons le site sur votre propre hébergement (gratuit pour un site vitrine), avec un guide. Avec Tranquillité (${euro(SUBSCRIPTION.monthly)} par mois, sans engagement), nous gérons l'hébergement, le domaine, les sauvegardes, les mises à jour, et vos modifications sous 24 h.`],
+  ['Que veut dire « modifications illimitées sous 24 h » ?', 'Autant de demandes que vous voulez, traitées dans l\'ordre, chacune sous 24 h (jours ouvrables) : un texte, une photo, un prix, des horaires. Une nouvelle page ou une nouvelle fonction fait l\'objet d\'un devis.'],
+  ['Les 6 langues sont vraiment incluses ?', 'Oui, dans les trois packs : français, néerlandais, anglais, espagnol, portugais et italien. Les traductions sont faites avec l\'IA à partir de vos textes, puis relues automatiquement ; vous pouvez les relire avant la mise en ligne.'],
+  ['Comment se passe le paiement ?', 'En ligne et sécurisé par Stripe (carte, Bancontact) : 50 % à la validation de la maquette, 50 % avant la mise en ligne. Tranquillité est prélevée chaque mois, résiliable à tout moment.'],
+  ['Qui écrit les textes ?', 'Vous nous donnez l\'essentiel dans le formulaire : vos services, vos prix, ce qui vous rend différent. Nous le mettons en forme pour vos clients. En Diamant, nous rédigeons des textes de vente complets, page par page.'],
+  ['Je n\'ai pas de photos professionnelles. C\'est un problème ?', 'Non. Les photos de votre téléphone suffisent souvent : nous les recadrons et les optimisons. Sinon, nous choisissons des photos libres de droits qui correspondent à votre métier.'],
+];
+const chips = [
+  ['Maquette gratuite sous 48 h', 'lavender'],
+  ['6 langues incluses', 'sky'],
+  ['Paiement 50 % / 50 %', 'butter'],
+  ['Site et domaine à votre nom', 'mint'],
+];
+const trades = ['Restaurants', 'Cafés', 'Boulangeries', 'Coiffeurs', 'Barbiers', 'Esthéticiennes', 'Menuisiers', 'Plombiers', 'Électriciens', 'Peintres', 'Photographes', 'Coachs', 'Kinés', 'Avocats', 'Traiteurs', 'Fleuristes', 'Garages', 'Ateliers', 'Boutiques', 'Thérapeutes'];
+const bento = [
+  { icon: Palette, t: 'Un design qui vous ressemble', d: 'Couleurs, polices, photos et mise en page choisies pour votre métier et votre clientèle. Pas un modèle repris tel quel : la maquette est faite pour vous, et vous la voyez avant de payer.', c: 'lavender', big: true },
+  { icon: Smartphone, t: 'Parfait sur téléphone', d: 'La plupart de vos clients vous cherchent depuis leur téléphone. Chaque page est pensée d\'abord pour un petit écran.', c: 'pink' },
+  { icon: Search, t: 'Trouvé sur Google', d: 'Titres, descriptions, adresse et horaires lisibles par Google, dans chaque langue. Référencement local poussé en Diamant.', c: 'sky' },
+  { icon: MessageCircle, t: 'Des clients qui vous écrivent', d: 'Formulaire de contact dans tous les packs ; prise de rendez-vous et bouton WhatsApp en Opale et Diamant.', c: 'mint' },
+  { icon: KeyRound, t: 'À votre nom, pour de bon', d: 'Le site et le nom de domaine vous appartiennent, avec ou sans abonnement.', c: 'butter' },
+];
+const ideal = {
+  quartz: 'Pour les indépendants qui veulent être trouvés et contactés : une vitrine claire et soignée, en ligne rapidement.',
+  opale: 'Pour les commerces qui reçoivent des clients : rendez-vous, carte ou tarifs, horaires, tout est pensé pour qu\'ils passent à l\'action.',
+  diamant: 'Pour les entreprises qui vendent en ligne ou veulent une image haut de gamme : boutique, textes de vente, animations 3D.',
+};
+const crystalsOf = { quartz: [['#a9ddf0', '#c9b8f2']], opale: [['#c9b8f2', '#f3b9d8'], ['#f3b9d8', '#a9ddf0']], diamant: [['#f4df92', '#b5ebcf'], ['#b5ebcf', '#a9ddf0'], ['#f3b9d8', '#f4df92']] };
+// the detailed comparison: true = included, false = not included, text = how
+const compare: [string, (string | boolean)[]][] = [
+  ['Nombre de pages', ['1 à 3', 'jusqu\'à 7', 'jusqu\'à 15']],
+  ['Maquette gratuite avant de payer', [true, true, true]],
+  ['Design', ['modèle soigné à vos couleurs', 'sur mesure', 'sur mesure, animé']],
+  ['6 langues', [true, true, true]],
+  ['Parfait sur téléphone et tablette', [true, true, true]],
+  ['Formulaire de contact', [true, true, true]],
+  ['Prise de rendez-vous et WhatsApp', [false, true, true]],
+  ['Espace d\'administration', [false, 'simple', 'complet']],
+  ['Référencement Google', ['technique', 'technique et local', 'local poussé']],
+  ['Textes de vente rédigés pour vous', [false, false, true]],
+  ['Animations au défilement et 3D', [false, 'douces', 'avancées']],
+  ['Boutique en ligne', [false, false, true]],
+  ['Corrections incluses', ['2 séries', '2 séries', '2 séries']],
+  ['Le site et le domaine à votre nom', [true, true, true]],
+];
+const process = [
+  ['Vous commandez', '5 minutes', 'Vous choisissez votre pack, votre style, vos pages et vos langues, puis vous décrivez votre entreprise. Aucun paiement à cette étape.', 'lavender'],
+  ['Votre maquette', 'sous 48 h', 'Nous créons la page d\'accueil de votre site, à vos couleurs et avec vos textes. Vous la voyez dans votre espace client. Deux ajustements gratuits si besoin.', 'pink'],
+  ['L\'acompte', 'si elle vous plaît', 'Vous validez la maquette et réglez la moitié du prix en ligne, par carte ou Bancontact. Si elle ne vous convient pas, vous arrêtez sans rien payer.', 'butter'],
+  ['La création', '1 à 4 semaines', 'Nous construisons toutes les pages dans les 6 langues. Vous vérifiez tout depuis votre espace : deux séries de corrections sont incluses.', 'sky'],
+  ['La mise en ligne', 'le jour du solde', 'Vous réglez le solde, votre site est publié à votre adresse, avec le cadenas https. À partir de là, il est à vous.', 'mint'],
+];
+const hellos = [['Bonjour', 'français', 'lavender'], ['Goeiedag', 'néerlandais', 'pink'], ['Hello', 'anglais', 'sky'], ['Hola', 'espagnol', 'butter'], ['Olá', 'portugais', 'mint'], ['Ciao', 'italien', 'lavender']];
+const demos = [
+  { href: '/demos/cafe', img: '/img/realisations/cafe-full-sm.webp', name: 'Maison Lumen', what: 'Café et brunch à Ixelles', style: 'Style Lumen, chaleureux', c: 'butter' },
+  { href: '/demos/coiffure', img: '/img/realisations/coiffure-full-sm.webp', name: 'Atelier Nacre', what: 'Salon de coiffure à Saint-Gilles', style: 'Style Nacre, élégant', c: 'pink' },
+  { href: '/demos/artisan', img: '/img/realisations/artisan-full-sm.webp', name: 'Chêne Clair', what: 'Menuiserie à Forest', style: 'Style Chêne, brut et solide', c: 'mint' },
+];
+const themeVars = (t: typeof t0) =>
+  `--ms-bg:${t.theme.bg};--ms-bg2:${t.theme.bg2};--ms-ink:${t.theme.ink};--ms-muted:${t.theme.muted};--ms-accent:${t.theme.accent};--ms-accent-ink:${t.theme.accentInk};--ms-font:${t.theme.font};--ms-weight:${t.theme.weight}`;
+---
+<Site>
+  <Fragment slot="head">
+    <!-- the engine's floor goes in Tailwind's base layer, so the site's buttons and utilities keep priority -->
+    <style is:inline>@import url("/sc/scrollcraft.css") layer(base);</style>
+  </Fragment>
+
+  <!-- the nav is the client's tracker: the same steps the client follows in their space -->
+  <header slot="header" class="hd" data-hd>
+    <div class="hd-in">
+      <a href="/" class="hd-logo" aria-label="Opal Creation Studio, accueil"><Logo height={44} /></a>
+      <nav class="hd-rail" aria-label="Les étapes">
+        <span class="hd-track" aria-hidden="true"><span class="hd-fill" data-rail-fill></span></span>
+        {rail.map(([l, h], i) => <a href={h} class="hd-step" data-rail-step={i}><span class="hd-dot" aria-hidden="true"></span><span>{l}</span></a>)}
+      </nav>
+      <div class="hd-actions">
+        <a href={session ? (session.role === 'admin' ? '/admin' : '/dashboard') : '/login'} class="btn btn-ghost hd-login">{session ? 'Mon espace' : 'Connexion'}</a>
+        <a href="/commander" class="btn btn-primary" data-cta-link>{cta}</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- behind everything: a slow opal aurora, then the 3D crystal field (both fixed, decorative) -->
+  <div class="aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <canvas class="crystal-field" data-crystal-field aria-hidden="true"></canvas>
+
+  <div class="home">
+    <span data-sc-progress aria-hidden="true"></span>
+
+    <!-- 1 · CURIOSITY: the stone, the promise, an empty browser and loose materials -->
+    <section class="hero" data-sc-act="flow" data-sc-drift="#efe8fd" data-hero>
+      <div class="hero-in">
+        <div class="hero-copy">
+          <p class="hero-kick"><Crystal size={14} a="#c9b8f2" b="#f3b9d8" /> Studio web à Bruxelles, pour les indépendants et les commerces</p>
+          <h1 class="hero-title">Un site professionnel, <span class="hl hl-pink">payé une fois.</span></h1>
+          <p class="hero-text">Nous créons le site de votre entreprise, <strong>dans 6 langues</strong>, à partir de <strong>{euro(PLANS.quartz.site)}</strong>. Vous voyez votre maquette gratuitement avant de payer quoi que ce soit, et le site reste à vous.</p>
+          <div class="hero-actions">
+            <a href="/commander" class="btn btn-primary btn-lg" data-cta-link>{cta} <ArrowRight class="size-4" /></a>
+            <a href="#maquette" class="btn btn-secondary btn-lg">Voir comment</a>
+          </div>
+          <ul class="chips">
+            {chips.map(([t, c]) => <li class={`chip chip-${c}`}><Check class="size-3.5" />{t}</li>)}
+          </ul>
+        </div>
+
+        <div class="scene" aria-hidden="true">
+          <div class="plane plane-stone" data-sc-parallax="-1.1">
+            <div class="stone" data-stone>
+              <img src="/brand/icone.svg" alt="" width="560" height="560" class="stone-poster" />
+              <canvas class="stone-canvas" data-stone-canvas></canvas>
+              <span class="stone-shadow"></span>
+            </div>
+          </div>
+          <div class="plane plane-browser" data-sc-parallax="0.2">
+            <div class="bw bw-empty">
+              <div class="bw-bar"><span class="bw-dots"><i></i><i></i><i></i></span><span class="bw-url">votre-entreprise.be</span></div>
+              <div class="bw-blank"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i></div>
+            </div>
+          </div>
+          <div class="plane plane-front" data-sc-parallax="1.3">
+            <figure class="mat mat-photo"><img src="/img/demos/cafe/toast-sm.webp" alt="" width="320" height="240" /></figure>
+            <span class="mat mat-type">Aa</span>
+            <span class="mat mat-swatch"><i style="background:#b4572f"></i><i style="background:#f3eadc"></i><i style="background:#2e2019"></i></span>
+            <span class="mat mat-crystal"><Crystal size={34} a="#f4df92" b="#b5ebcf" /></span>
+          </div>
+        </div>
+      </div>
+      <!-- the trades we build for, on a slow ribbon -->
+      <div class="ribbon" aria-label="Pour tous les métiers">
+        <div class="ribbon-track">
+          {[0, 1].map((k) => (
+            <ul aria-hidden={k === 1 ? 'true' : undefined}>
+              {trades.map((t, i) => <li><Crystal size={12} a={['#c9b8f2', '#f3b9d8', '#a9ddf0', '#b5ebcf', '#f4df92'][i % 5]} b="#ffffff" />{t}</li>)}
+            </ul>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · AWE (peak, signature): your site builds itself under the scroll -->
+    <section id="maquette" class="build" data-sc-act="pin" data-sc-span="3.2" data-sc-drift="#e6f4fc" data-build data-stage="0">
+      <div data-sc-stage class="build-stage">
+        <div class="build-copy">
+          <h2 class="h2">Votre maquette se construit sous vos yeux.</h2>
+          <p class="build-lede">Choisissez votre métier, puis descendez.</p>
+          <div class="build-tabs" role="group" aria-label="Changer de métier">
+            {TRADES.map((t, i) => <button type="button" class="tab" data-trade-pick={t.id} aria-pressed={i === 0 ? 'true' : 'false'}>{t.label.split(',')[0]}</button>)}
+          </div>
+          <ol class="build-steps">
+            {stages.map(([t, d], i) => (
+              <li class="bs" data-bs={i + 1}>
+                <span class="bs-mark" aria-hidden="true"><Check class="size-3" /></span>
+                <span class="bs-t">{t}</span>
+                <span class="bs-d">{d}</span>
+              </li>
+            ))}
+          </ol>
+          <p class="build-end">Cette maquette, vous la recevez gratuitement sous 48 h, avant de payer. <a href={t0.demo} data-demo-link class="link">Voir le site complet de {t0.brand}</a></p>
+        </div>
+
+        <div class="build-frame">
+          <div class="bw bw-live" data-bw>
+            <div class="bw-bar">
+              <span class="bw-dots"><i></i><i></i><i></i></span>
+              <span class="bw-url"><Lock class="bw-lock size-3" /><span data-bw-domain></span><span class="bw-caret" aria-hidden="true"></span></span>
+              <span class="bw-status" data-bw-status>Brouillon</span>
+            </div>
+            <div class="bw-view">
+              <div class="ms" data-ms style={themeVars(t0)}>
+                <svg class="ms-wire" viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden="true">
+                  <rect x="2" y="1.5" width="96" height="6" /><rect x="4" y="12" width="44" height="27" /><rect x="52" y="12" width="44" height="27" />
+                  <rect x="4" y="44" width="28.5" height="15" /><rect x="35.75" y="44" width="28.5" height="15" /><rect x="67.5" y="44" width="28.5" height="15" />
+                </svg>
+                <div class="ms-nav">
+                  <span class="ms-brand t" data-f="brand">{t0.brand}</span>
+                  <span class="ms-links">{t0.nav.map((n, i) => <span class="t" data-f={`nav${i}`}>{n}</span>)}</span>
+                  <span class="ms-langs" aria-hidden="true">{LANGS.map((l, i) => <span data-lang={i}>{l}</span>)}</span>
+                </div>
+                <div class="ms-hero">
+                  <div class="ms-copy">
+                    <p class="ms-kicker t" data-f="kicker">{t0.kicker}</p>
+                    <p class="ms-title t" data-f="title" lang="fr">{t0.titles.fr}</p>
+                    <p class="ms-text t" data-f="text">{t0.text}</p>
+                    <span class="ms-btn t" data-f="button">{t0.button}</span>
+                  </div>
+                  <figure class="ms-img"><img data-f="image" src={t0.image} alt={t0.imageAlt} width="640" height="480" /></figure>
+                </div>
+                <div class="ms-row">
+                  {t0.items.map((it, i) => (
+                    <div class="ms-item"><span class="t" data-f={`item${i}`}>{it.name}</span><span class="t ms-meta" data-f={`meta${i}`}>{it.meta}</span></div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="bw-note">Démonstration : {t0.brand} est une entreprise fictive.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 · DELIGHT, continued: everything the site does, in colour -->
+    <section class="bento" data-sc-act="flow" data-sc-drift="#f3edfe">
+      <div class="bento-head" data-sc-in>
+        <h2 class="h2">Tout ce que votre site <span class="hl hl-mint">sait faire.</span></h2>
+        <p class="lede">Un site n'est pas qu'une jolie page. Le vôtre est fait pour être trouvé, lu dans la langue de vos clients, et transformer une visite en appel, en rendez-vous ou en commande.</p>
+      </div>
+      <div class="bento-grid" data-sc-in data-sc-stagger="60">
+        {bento.map((b) => (
+          <article class:list={['tile', `tile-${b.c}`, b.big && 'tile-big', b.wide && 'tile-wide']}>
+            <span class="tile-ic"><b.icon class="size-5" /></span>
+            <h3 class="tile-t">{b.t}</h3>
+            <p class="tile-d">{b.d}</p>
+            {b.big && <div class="tile-art" aria-hidden="true"><Crystal size={64} a="#c9b8f2" b="#f3b9d8" /><Crystal size={44} a="#a9ddf0" b="#b5ebcf" /><Crystal size={54} a="#f4df92" b="#f3b9d8" /></div>}
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- 6 · CONFIDENCE: three levels, as steps -->
+    <section id="offre" class="levels" data-sc-act="flow" data-sc-drift="#fdf0f7">
+      <div class="levels-head" data-sc-in>
+        <h2 class="h2">Trois niveaux de finition. <span class="hl hl-butter">Un seul paiement.</span></h2>
+        <p class="lede">Chaque pack commence par la maquette gratuite. Vous payez 50 % quand elle vous plaît, 50 % avant la mise en ligne. Pas d'abonnement obligatoire, pas de frais cachés : ensuite, le site est à vous.</p>
+      </div>
+      <div class="stairs">
+        {plans.map(([id, p], n) => (
+          <div class:list={['step', `step-${id}`]} data-sc-reveal="up" data-sc-reveal-at={`${(0.04 + n * 0.05).toFixed(2)} ${(0.22 + n * 0.05).toFixed(2)}`}>
+            <article class:list={['lv', `lv-${id}`, p.recommended && 'lv-rec']}>
+              {p.recommended && <span class="lv-flag">Recommandé</span>}
+              <div class="lv-gems" aria-hidden="true">{crystalsOf[id].map(([a, b], i) => <Crystal size={[30, 24, 20][i]} a={a} b={b} />)}</div>
+              <header class="lv-head"><h3 class="lv-name">{p.name}</h3><span class="lv-label">{p.label}</span></header>
+              <p class="lv-price"><span class="tabular-nums">{euro(p.site)}</span><small>une fois</small></p>
+              <p class="lv-split">{euro(p.site / 2)} à la validation de la maquette, {euro(p.site / 2)} à la mise en ligne</p>
+              <p class="lv-pitch">{p.pitch}</p>
+              <p class="lv-ideal">{ideal[id]}</p>
+              <ul class="lv-list">{p.features.map((f) => <li><Check class="size-4 shrink-0" />{f}</li>)}</ul>
+              <a href={`/commander?pack=${id}`} data-pack-link={id} class:list={['btn btn-lg w-full', p.recommended ? 'btn-primary' : 'btn-secondary']}>Choisir {p.name}</a>
+            </article>
+          </div>
+        ))}
+      </div>
+
+      <details class="cmp-wrap">
+        <summary class="cmp-title">Comparer les packs en détail <ChevronDown class="size-4 cmp-ic" /></summary>
+        <div class="cmp-scroll">
+          <table class="cmp">
+            <thead><tr><th scope="col"><span class="sr-only">Ce qui est inclus</span></th>{plans.map(([id, p]) => <th scope="col" class:list={[`cmp-${id}`]}>{p.name}<small>{euro(p.site)}</small></th>)}</tr></thead>
+            <tbody>
+              {compare.map(([label, vals]) => (
+                <tr>
+                  <th scope="row">{label}</th>
+                  {vals.map((v, i) => (
+                    <td class:list={[i === 1 && 'cmp-rec']}>
+                      {v === true ? <span class="cmp-yes"><Check class="size-3.5" /><span class="sr-only">Inclus</span></span>
+                        : v === false ? <span class="cmp-no"><Minus class="size-3.5" /><span class="sr-only">Non inclus</span></span>
+                        : v}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- 5 · TRUST: the five real steps, in one row -->
+    <section id="etapes" class="steps5" data-sc-act="flow" data-sc-drift="#e7f7ef">
+      <div class="steps5-in">
+        <h2 class="h2" data-sc-in>De la commande à la mise en ligne.</h2>
+        <ol class="steps5-row" data-sc-in data-sc-stagger="60">
+          {process.map(([t, when, d, c], i) => (
+            <li class={`s5 trail-${c}`}>
+              <span class="s5-n" aria-hidden="true">{i + 1}</span>
+              <p class="trail-when">{when}</p>
+              <h3 class="s5-t">{t}</h3>
+              <p class="s5-d">{d}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- 6 · RELIEF: the worries handled -->
+    <section id="tranquillite" class="calm" data-sc-act="flow" data-sc-drift="#fff4dc">
+      <div class="calm-stage">
+        <div class="calm-copy" data-sc-in>
+          <p class="calm-kick">Option, après la mise en ligne</p>
+          <h2 class="h2">Ensuite, si vous voulez, <span class="hl hl-mint">on s'occupe de tout.</span></h2>
+          <p class="calm-price"><span class="tabular-nums">{euro(SUBSCRIPTION.monthly)}</span> par mois, sans engagement.</p>
+          <p class="lede">Un nouveau prix, des horaires d'été, une photo à changer : vous nous l'écrivez depuis votre espace client, c'est en ligne sous 24 h. Nous gérons aussi tout ce qui est technique, pour que vous n'ayez jamais à y penser.</p>
+          <p class="calm-note">Sans l'option, nous vous remettons le site sur votre propre hébergement gratuit, avec un guide. Le site reste à vous dans les deux cas, et vous pouvez arrêter l'option quand vous voulez.</p>
+        </div>
+        <ul class="calm-list" data-sc-in data-sc-stagger="50">
+          {SUBSCRIPTION.features.map((f, n) => (
+            <li class="cl">
+              <span class="cl-mark" aria-hidden="true"><Check class="size-3.5" /></span>
+              <span><strong>{f}</strong><span>{subDetails[n]}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- 10 · PROOF: three complete demo sites -->
+    <section id="realisations" class="work" data-sc-act="flow" data-sc-drift="#fde9f3">
+      <div class="work-in">
+        <div data-sc-in>
+          <h2 class="h2">Trois sites complets, <span class="hl hl-butter">à visiter.</span></h2>
+          <p class="lede">Un café, un salon de coiffure, un menuisier : trois démonstrations avec des entreprises fictives, pour voir le niveau de finition, sur ordinateur comme sur téléphone. Passez la souris sur une carte pour faire défiler le site.</p>
+        </div>
+        <div class="work-grid" data-sc-in data-sc-stagger="80">
+          {demos.map((d) => (
+            <a href={d.href} class={`demo demo-${d.c}`} data-sc-tilt="5">
+              <div class="demo-shot"><img src={d.img} alt={`Démonstration : ${d.name}`} width="640" height="2200" loading="lazy" decoding="async" /></div>
+              <div class="demo-meta">
+                <div><p class="demo-name">{d.name}</p><p class="demo-what">{d.what}</p><p class="demo-style">{d.style}</p></div>
+                <span class="demo-go"><ArrowRight class="size-4" /></span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 · CLARITY: questions -->
+    <section id="faq" class="faq" data-sc-act="flow" data-sc-drift="#e6f4fc">
+      <div class="faq-in">
+        <div data-sc-in>
+          <h2 class="h2">Vos questions.</h2>
+          <p class="lede">Une autre ? Écrivez-nous à <a class="link" href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a>, nous répondons par écrit.</p>
+        </div>
+        <div class="faq-list" data-sc-in data-sc-stagger="40">
+          {faq.map(([q, a]) => (
+            <details class="qa">
+              <summary>{q}<ChevronDown class="size-4 shrink-0 qa-ic" /></summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 · RESOLVE: arrival, online -->
+    <section id="en-ligne" class="close" data-sc-act="pin" data-sc-span="1.3" data-sc-drift="#efe8fd">
+      <div data-sc-stage class="close-stage">
+        <div class="close-copy" data-sc-cue="0 1 0 0">
+          <h2 class="close-title">Votre site. En ligne. <span class="hl hl-pink">À votre nom.</span></h2>
+          <p class="lede">5 minutes pour nous décrire votre entreprise, 48 h pour voir votre maquette. Vous ne payez que si elle vous plaît.</p>
+          <ul class="close-list">
+            <li><Check class="size-4" />Aucun paiement pour recevoir la maquette</li>
+            <li><Check class="size-4" />Tout par écrit, sans rendez-vous</li>
+            <li><Check class="size-4" />Le site et le domaine vous appartiennent</li>
+          </ul>
+          <a href="/commander" class="btn btn-primary btn-lg close-cta" data-cta-link>{cta} <ArrowRight class="size-4" /></a>
+        </div>
+        <div class="close-site" aria-hidden="true">
+          <div class="bw bw-done">
+            <div class="bw-bar"><span class="bw-dots"><i></i><i></i><i></i></span><span class="bw-url"><Lock class="bw-lock size-3" /><span data-done-domain>{t0.domain}</span></span><span class="bw-status is-live">En ligne</span></div>
+            <div class="done-view" style={themeVars(t0)} data-done>
+              <img src={t0.image} alt="" width="640" height="480" data-done-img />
+              <p class="done-title" data-done-title>{t0.titles.fr}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="application/json" id="trades-data" set:html={JSON.stringify(TRADES)} />
+  <script is:inline src="/sc/scrollcraft.js"></script>
+</Site>
+
+<script>
+  import { LANGS, type Trade } from '../data/home-trades';
+  const W = window as any;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (W.ScrollCraft) W.ScrollCraft.mount(document.body);
+
+  // ---- the trade the visitor chose, everywhere on the page and into the order form
+  const trades: Trade[] = JSON.parse(document.getElementById('trades-data')!.textContent || '[]');
+  let trade = trades[0];
+  const ms = document.querySelector<HTMLElement>('[data-ms]')!;
+  const build = document.querySelector<HTMLElement>('[data-build]')!;
+  const setVars = (el: HTMLElement, t: Trade) => {
+    const v = t.theme;
+    Object.entries({ bg: v.bg, bg2: v.bg2, ink: v.ink, muted: v.muted, accent: v.accent, 'accent-ink': v.accentInk, font: v.font, weight: String(v.weight) })
+      .forEach(([k, val]) => el.style.setProperty(`--ms-${k}`, val));
+  };
+  function applyTrade(id: string, user = false) {
+    const t = trades.find((x) => x.id === id);
+    if (!t) return;
+    trade = t;
+    document.querySelectorAll<HTMLButtonElement>('[data-trade-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tradePick === id)));
+    const f = (k: string) => ms.querySelector<HTMLElement>(`[data-f="${k}"]`);
+    f('brand')!.textContent = t.brand;
+    t.nav.forEach((n, i) => (f(`nav${i}`)!.textContent = n));
+    f('kicker')!.textContent = t.kicker;
+    f('text')!.textContent = t.text;
+    f('button')!.textContent = t.button;
+    const img = f('image') as HTMLImageElement;
+    img.src = t.image; img.alt = t.imageAlt;
+    t.items.forEach((it, i) => { f(`item${i}`)!.textContent = it.name; f(`meta${i}`)!.textContent = it.meta; });
+    setVars(ms, t);
+    lastLang = -1; lastChars = -1;
+    render(true);
+    const demo = document.querySelector<HTMLAnchorElement>('[data-demo-link]')!;
+    demo.href = t.demo; demo.textContent = `Voir le site complet de ${t.brand}`;
+    document.querySelector('.bw-note')!.textContent = `Démonstration : ${t.brand} est une entreprise fictive.`;
+    const done = document.querySelector<HTMLElement>('[data-done]')!;
+    setVars(done, t);
+    (document.querySelector('[data-done-img]') as HTMLImageElement).src = t.image;
+    document.querySelector('[data-done-title]')!.textContent = t.titles.fr;
+    document.querySelector('[data-done-domain]')!.textContent = t.domain;
+    const q = `metier=${encodeURIComponent(t.metier)}`;
+    document.querySelectorAll<HTMLAnchorElement>('[data-cta-link]').forEach((a) => (a.href = `/commander?${q}`));
+    document.querySelectorAll<HTMLAnchorElement>('[data-pack-link]').forEach((a) => (a.href = `/commander?pack=${a.dataset.packLink}&${q}`));
+    try { if (user) sessionStorage.setItem('ocs-trade', id); } catch {}
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-trade-pick]').forEach((b) => b.addEventListener('click', () => applyTrade(b.dataset.tradePick!, true)));
+
+  // ---- the build: six stages driven by the act's progress (--sc-p, published by the engine)
+  const title = ms.querySelector<HTMLElement>('[data-f="title"]')!;
+  const domainEl = document.querySelector<HTMLElement>('[data-bw-domain]')!;
+  const status = document.querySelector<HTMLElement>('[data-bw-status]')!;
+  const langEls = ms.querySelectorAll<HTMLElement>('[data-lang]');
+  const steps = document.querySelectorAll<HTMLElement>('[data-bs]');
+  const EDGES = [0.04, 0.17, 0.32, 0.47, 0.62, 0.8]; // stage n starts at EDGES[n-1]
+  let lastStage = -1, lastLang = -1, lastChars = -1;
+  const progress = () => parseFloat(build.style.getPropertyValue('--sc-p')) || 0;
+  function render(force = false) {
+    const p = progress();
+    let stage = 0;
+    EDGES.forEach((e, i) => { if (p >= e) stage = i + 1; });
+    if (stage !== lastStage || force) {
+      lastStage = stage;
+      build.dataset.stage = String(stage);
+      steps.forEach((s) => {
+        const n = Number(s.dataset.bs);
+        s.classList.toggle('is-done', n < stage);
+        s.classList.toggle('is-now', n === stage);
+      });
+      status.textContent = stage >= 6 ? 'En ligne' : stage >= 1 ? 'Maquette' : 'Brouillon';
+      status.classList.toggle('is-live', stage >= 6);
+    }
+    // languages: during stage 5 the headline walks through the six languages, then settles in French
+    let li = 0;
+    if (stage === 5) li = Math.min(5, Math.floor(((p - EDGES[4]) / (EDGES[5] - EDGES[4])) * 6));
+    if (li !== lastLang || force) {
+      lastLang = li;
+      const l = LANGS[li];
+      title.textContent = trade.titles[l];
+      title.lang = l;
+      langEls.forEach((e, i) => e.classList.toggle('on', i === li));
+    }
+    // the address types itself in stage 6
+    const full = trade.domain;
+    const chars = stage < 6 ? 0 : Math.min(full.length, Math.ceil(((p - EDGES[5]) / 0.12) * full.length));
+    if (chars !== lastChars || force) { lastChars = chars; domainEl.textContent = full.slice(0, chars); build.classList.toggle('typed', chars >= full.length); }
+  }
+  let live = false, raf = 0;
+  const loop = () => { render(); if (live) raf = requestAnimationFrame(loop); };
+  new IntersectionObserver(([e]) => { live = e.isIntersecting; cancelAnimationFrame(raf); if (live) loop(); }, { rootMargin: '100px' }).observe(build);
+
+  // ---- the rail: which step of the page the visitor is on
+  const railSteps = document.querySelectorAll<HTMLElement>('[data-rail-step]');
+  const fill = document.querySelector<HTMLElement>('[data-rail-fill]')!;
+  const targets = ['#maquette', '#offre', '#etapes', '#tranquillite'].map((s) => document.querySelector<HTMLElement>(s)!);
+  const end = document.querySelector<HTMLElement>('#en-ligne')!;
+  const hd = document.querySelector<HTMLElement>('[data-hd]')!;
+  function rail() {
+    const y = scrollY + innerHeight * 0.45;
+    const tops = targets.map((t) => t.getBoundingClientRect().top + scrollY);
+    const last = end.getBoundingClientRect().top + scrollY;
+    let cur = -1;
+    tops.forEach((t, i) => { if (y >= t) cur = i; });
+    railSteps.forEach((s, i) => { s.classList.toggle('is-done', i < cur); s.classList.toggle('is-now', i === cur); });
+    let f = 0;
+    if (cur >= 0) {
+      const a = tops[cur], b = cur < 3 ? tops[cur + 1] : last;
+      f = (cur + Math.min(1, Math.max(0, (y - a) / Math.max(1, b - a)))) / 3;
+    }
+    fill.style.transform = `scaleX(${Math.min(1, f)})`;
+    hd.classList.toggle('is-scrolled', scrollY > 8);
+  }
+  addEventListener('scroll', () => requestAnimationFrame(rail), { passive: true });
+  addEventListener('resize', rail);
+  rail();
+
+  // restore the trade chosen earlier in this visit
+  try { const saved = sessionStorage.getItem('ocs-trade'); if (saved) applyTrade(saved); } catch {}
+  render(true);
+
+  // ---- the 3D stone, once the page is idle (the SVG logo holds its place until then)
+  const host = document.querySelector<HTMLElement>('[data-stone]');
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-stone-canvas]');
+  const lowEnd = (navigator as any).deviceMemory <= 2 || (navigator.hardwareConcurrency || 8) <= 2 || (navigator as any).connection?.saveData;
+  const field = document.querySelector<HTMLCanvasElement>('[data-crystal-field]');
+  if (host && canvas && !lowEnd) {
+    const go = () => {
+      import('../scripts/geode').then((m) => m.mountGeode({ canvas, host, reduce })).catch(() => {});
+      if (field) import('../scripts/crystals').then((m) => m.mountCrystals(field, reduce)).catch(() => {});
+    };
+    const idle = (W.requestIdleCallback as undefined | ((cb: () => void, o?: object) => void)) || ((cb: () => void) => setTimeout(cb, 600));
+    if (document.readyState === 'complete') idle(go, { timeout: 2500 });
+    else addEventListener('load', () => idle(go, { timeout: 2500 }), { once: true });
+  }
+</script>
+
+<style is:global>
+  /* ScrollCraft tokens for this page: the logo's ink on a light stone ground. */
+  :root {
+    --sc-canvas: #f3f4f7; --sc-surface: #ffffff; --sc-ink: #2b2f45; --sc-ink-soft: #5f6479;
+    --sc-accent: #2b2f45; --sc-accent-ink: #ffffff;
+    --sc-font-display: "Geist Variable", system-ui, sans-serif; --sc-font-text: "Geist Variable", system-ui, sans-serif;
+    --sc-shadow-color: 230 25% 30%;
+    --opal: linear-gradient(90deg, #c9b8f2, #f3b9d8, #f4df92, #b5ebcf, #a9ddf0, #c9b8f2);
+  }
+  [data-sc-progress] { background: var(--opal); height: 2px; }
+  ::selection { background: #e7ddfb; color: #2b2f45; }
+  :focus-visible { outline: 2px solid #8f7ad6; outline-offset: 3px; }
+</style>
+
+<style>
+  .home { --gut: clamp(1rem, 5vw, 4.5rem); --maxw: 1200px; --hd: 72px; color: var(--sc-ink); }
+  .h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.4rem); line-height: 1.04; letter-spacing: -0.035em; font-weight: 600; text-wrap: balance; }
+  .lede { margin-top: 1rem; max-width: 56ch; font-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem); line-height: 1.62; color: var(--sc-ink-soft); text-wrap: pretty; }
+
+  /* ---------- header: the rail */
+  .hd { position: fixed; inset: 0 0 auto 0; z-index: 60; transition: background-color 200ms, box-shadow 200ms; }
+  .hd.is-scrolled { background: rgb(255 255 255 / 0.82); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 1px 0 #e2e5ea; }
+  .hd-in { margin-inline: auto; max-width: 1280px; height: 72px; padding-inline: clamp(1rem, 3vw, 2rem); display: flex; align-items: center; gap: 1.5rem; }
+  .hd-logo { flex-shrink: 0; }
+  .hd-rail { position: relative; flex: 1; display: flex; justify-content: center; gap: clamp(0.75rem, 2.2vw, 2.25rem); }
+  .hd-track { position: absolute; left: 50%; translate: -50% 0; bottom: -10px; width: min(420px, 80%); height: 1px; background: #e2e5ea; overflow: hidden; }
+  .hd-fill { position: absolute; inset: 0; background: var(--opal); transform-origin: 0 50%; transform: scaleX(0); }
+  .hd-step { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 13.5px; color: #8a8fa3; text-decoration: none; white-space: nowrap; transition: color 160ms; }
+  .hd-step:hover { color: #2b2f45; }
+  .hd-dot { width: 7px; height: 7px; border-radius: 99px; border: 1.5px solid #c3c8d0; transition: background-color 200ms, border-color 200ms, transform 200ms; }
+  .hd-step.is-done { color: #474b62; }
+  .hd-step.is-done .hd-dot { background: #2b2f45; border-color: #2b2f45; }
+  .hd-step.is-now { color: #2b2f45; font-weight: 500; }
+  .hd-step.is-now .hd-dot { border-color: #2b2f45; background: #c9b8f2; transform: scale(1.25); }
+  .hd-actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+  @media (max-width: 960px) {
+    .hd-in { flex-wrap: wrap; height: auto; padding-block: 0.5rem 0.75rem; row-gap: 0.4rem; }
+    .hd-rail { order: 3; flex-basis: 100%; justify-content: space-between; }
+    .hd-track { bottom: -6px; width: 100%; }
+    .hd-step { font-size: 12px; gap: 0.35rem; }
+    .hd-actions { margin-left: auto; }
+    .hd-login { display: none; }
+    .home { --hd: 100px; }
+  }
+  @media (max-width: 380px) { .hd-step { font-size: 11px; } }
+
+  /* ---------- 1 hero */
+  .hero { padding-top: calc(var(--hd) + clamp(1.5rem, 6vh, 4rem)); padding-bottom: clamp(3rem, 8vh, 6rem); overflow-x: clip; }
+  .hero-in { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: clamp(1.5rem, 4vw, 4rem); min-height: calc(100svh - var(--hd) - 6rem); }
+  .hero-title { font-size: clamp(2.5rem, 1.4rem + 4vw, 4.75rem); line-height: 0.98; letter-spacing: -0.045em; font-weight: 600; text-wrap: balance; }
+  .hero-title span { color: #8a8fa3; }
+  .hero-text { margin-top: 1.5rem; max-width: 44ch; font-size: clamp(1.02rem, 0.98rem + 0.25vw, 1.18rem); line-height: 1.6; color: var(--sc-ink-soft); }
+  .hero-actions { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .hero-copy { position: relative; z-index: 3; }
+
+  .scene { position: relative; aspect-ratio: 1 / 0.95; }
+  .plane { position: absolute; inset: 0; }
+  .plane-stone { z-index: 1; }
+  .stone { position: absolute; right: -6%; top: -10%; width: 94%; aspect-ratio: 1; }
+  .stone-poster, .stone-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stone-poster { padding: 9%; transition: opacity 600ms var(--sc-ease-out); }
+  .stone-canvas { opacity: 0; transition: opacity 900ms var(--sc-ease-out); }
+  .stone.is-3d .stone-canvas { opacity: 1; }
+  .stone.is-3d .stone-poster { opacity: 0; }
+  .stone-shadow { position: absolute; left: 22%; right: 22%; bottom: 2%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgb(43 47 69 / 0.16), transparent); filter: blur(4px); }
+  .plane-browser { z-index: 2; }
+  .bw-empty { position: absolute; left: -2%; bottom: -6%; width: 56%; }
+  .plane-front { z-index: 4; pointer-events: none; }
+  .mat { position: absolute; box-shadow: 0 2px 4px rgb(43 47 69 / 0.06), 0 14px 32px -10px rgb(43 47 69 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.7); }
+  .mat-photo { left: 52%; bottom: -2%; width: 30%; aspect-ratio: 4/3; border-radius: 14px; overflow: hidden; border: 4px solid #fff; rotate: 5deg; }
+  .mat-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .mat-type { left: -4%; top: 30%; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border-radius: 16px; background: #fff; font: 600 2rem/1 "Fraunces", Georgia, serif; color: #2e2019; rotate: -8deg; }
+  .mat-swatch { right: 4%; top: 64%; display: flex; gap: 4px; padding: 6px; border-radius: 12px; background: #fff; rotate: -4deg; }
+  .mat-swatch i { width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06); }
+
+  /* ---------- browser frame (hero, peak, close) */
+  .bw { border-radius: 14px; background: #fff; border: 1px solid #dfe2e8; box-shadow: 0 1px 2px rgb(43 47 69 / 0.05), 0 24px 60px -24px rgb(43 47 69 / 0.32), inset 0 1px 0 #fff; overflow: hidden; }
+  .bw-bar { display: flex; align-items: center; gap: 0.75rem; height: 38px; padding-inline: 0.85rem; border-bottom: 1px solid #eceef2; background: #f8f9fb; }
+  .bw-dots { display: flex; gap: 5px; }
+  .bw-dots i { width: 9px; height: 9px; border-radius: 99px; background: #dcdfe6; }
+  .bw-url { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.4rem; height: 24px; padding-inline: 0.6rem; border-radius: 7px; background: #fff; border: 1px solid #eceef2; font-size: 12px; color: #6a6f84; white-space: nowrap; overflow: hidden; }
+  .bw-blank { display: grid; gap: 10px; padding: 18px; }
+  .bw-blank i { display: block; height: 10px; border-radius: 4px; background: #eef0f4; }
+  .bw-blank .b1 { width: 38%; height: 14px; } .bw-blank .b2 { width: 82%; } .bw-blank .b3 { width: 64%; }
+  .bw-blank .b4 { width: 100%; height: 72px; border-radius: 8px; } .bw-blank .b5 { width: 46%; }
+  .bw-status { flex-shrink: 0; font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: 99px; background: #eceef2; color: #474b62; transition: background-color 300ms, color 300ms; }
+  .bw-status.is-live { background: #ebfaf2; color: #1d6b45; box-shadow: inset 0 0 0 1px #b5ebcf; }
+  .bw-lock { opacity: 0; transition: opacity 300ms; color: #1d6b45; }
+  .build.typed .bw-lock, .bw-done .bw-lock { opacity: 1; }
+  .bw-caret { width: 1px; height: 13px; background: #2b2f45; opacity: 0; }
+  .build[data-stage="6"]:not(.typed) .bw-caret { opacity: 1; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- 2 recognition */
+  .say-stage { display: grid; place-items: center; padding-inline: var(--gut); }
+  .say-line { grid-area: 1 / 1; max-width: 22ch; text-align: center; font-size: clamp(1.9rem, 1.2rem + 3vw, 3.6rem); line-height: 1.08; letter-spacing: -0.035em; font-weight: 500; color: #474b62; text-wrap: balance; }
+  .say-turn { color: #2b2f45; font-weight: 600; }
+
+  /* ---------- 3 the question */
+  .ask { padding-block: clamp(4rem, 10vh, 7rem) clamp(4rem, 10vh, 7rem); }
+  .ask-in, .ask-grid, .ask-note { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); }
+  .ask-grid { margin-top: 2.25rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+  .pick { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 0.9rem; align-items: center; text-align: left; padding: 1.15rem 1.25rem; border-radius: 16px; border: 1px solid #e2e5ea; background: #fff; cursor: pointer; box-shadow: 0 1px 2px rgb(43 47 69 / 0.04), inset 0 1px 0 #fff; transition: border-color 160ms, box-shadow 160ms, transform 120ms; }
+  .pick:hover { border-color: #c3c8d0; box-shadow: 0 2px 4px rgb(43 47 69 / 0.05), 0 12px 28px -14px rgb(43 47 69 / 0.25); }
+  .pick:active { transform: scale(0.985); }
+  .pick-ic { grid-row: span 2; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 12px; background: #f6f7f9; border: 1px solid #eceef2; color: #2b2f45; }
+  .pick-t { font-weight: 600; font-size: 1.02rem; }
+  .pick-s { font-size: 0.87rem; color: #6a6f84; }
+  .pick-ok { position: absolute; top: 0.8rem; right: 0.8rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 99px; background: #2b2f45; color: #fff; opacity: 0; scale: 0.9; transition: opacity 160ms, scale 160ms; }
+  .pick[aria-pressed="true"] { border-color: #2b2f45; box-shadow: 0 0 0 1px #2b2f45, 0 12px 28px -14px rgb(43 47 69 / 0.3); }
+  .pick[aria-pressed="true"] .pick-ok { opacity: 1; scale: 1; }
+  .ask-note { margin-top: 1rem; font-size: 0.9rem; color: #6a6f84; }
+
+  /* ---------- 4 the build (peak) */
+  .build-stage { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr); align-items: center; gap: clamp(1.5rem, 3.5vw, 3.5rem); max-width: 1440px; margin-inline: auto; padding: calc(var(--hd) + 1rem) var(--gut) 2rem; }
+  .build-copy .h2 { font-size: clamp(1.9rem, 1.3rem + 2vw, 3rem); }
+  .build-tabs { margin-top: 1.25rem; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: #eceef2; }
+  .tab { padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.86rem; color: #474b62; cursor: pointer; transition: background-color 150ms, color 150ms, box-shadow 150ms; }
+  .tab:hover { color: #2b2f45; }
+  .tab[aria-pressed="true"] { background: #fff; color: #2b2f45; font-weight: 500; box-shadow: 0 1px 2px rgb(43 47 69 / 0.1); }
+  .build-steps { margin-top: 1.5rem; display: grid; gap: 0.2rem; }
+  .bs { display: grid; grid-template-columns: 1.35rem 1fr; column-gap: 0.75rem; padding: 0.45rem 0; color: #9a9fb1; transition: color 250ms; }
+  .bs-mark { grid-row: span 2; margin-top: 0.15rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 99px; border: 1.5px solid #d6dae1; color: transparent; transition: background-color 250ms, border-color 250ms, color 250ms; }
+  .bs-t { font-weight: 500; font-size: 0.98rem; }
+  .bs-d { font-size: 0.86rem; line-height: 1.45; max-height: 0; opacity: 0; overflow: hidden; transition: opacity 250ms; }
+  .bs.is-done { color: #474b62; }
+  .bs.is-done .bs-mark { background: #2b2f45; border-color: #2b2f45; color: #fff; }
+  .bs.is-now { color: #2b2f45; }
+  .bs.is-now .bs-mark { border-color: #2b2f45; background: #e7ddfb; }
+  .bs.is-now .bs-d { max-height: 4em; opacity: 1; color: #5f6479; }
+  .build-end { margin-top: 1.25rem; font-size: 0.92rem; color: #5f6479; opacity: 0; transition: opacity 300ms; }
+  .build[data-stage="6"] .build-end { opacity: 1; }
+  .build-frame { position: relative; }
+  .bw-live { width: 100%; }
+  .bw-note { margin-top: 0.6rem; font-size: 0.78rem; color: #8a8fa3; text-align: right; }
+
+  /* the mini website: real markup, in container units so it scales with the frame */
+  .bw-view { container-type: inline-size; }
+  .ms { position: relative; aspect-ratio: 100 / 62; background: #fff; color: #2b2f45; font-family: "Geist Variable", sans-serif; overflow: hidden; transition: background-color 500ms; }
+  .ms-wire { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #b9bfcc; stroke-width: 0.25; stroke-dasharray: 260; stroke-dashoffset: calc(260 - 260 * min(1, var(--sc-p, 0) * 7)); vector-effect: non-scaling-stroke; transition: opacity 400ms; }
+  .ms-wire rect { stroke-dasharray: 4 3; }
+  .ms-nav { position: relative; height: 9.6cqi; margin: 0 2cqi; display: flex; align-items: center; gap: 3cqi; padding-inline: 2cqi; border-bottom: 1px solid transparent; }
+  .ms-brand { font-size: 2.5cqi; font-weight: 700; }
+  .ms-links { display: flex; gap: 2.4cqi; font-size: 1.6cqi; margin-left: auto; }
+  .ms-langs { display: flex; gap: 0.6cqi; font-size: 1.25cqi; text-transform: uppercase; opacity: 0; transition: opacity 300ms; }
+  .ms-langs span { padding: 0.3cqi 0.6cqi; border-radius: 0.6cqi; transition: background-color 200ms, color 200ms; }
+  .ms-langs span.on { background: var(--ms-ink); color: var(--ms-bg); }
+  .ms-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 4cqi; padding: 3cqi 4cqi 0; height: 33cqi; align-items: center; }
+  .ms-kicker { font-size: 1.3cqi; letter-spacing: 0.14em; text-transform: uppercase; }
+  .ms-title { margin-top: 1.4cqi; font-size: 3.9cqi; line-height: 1.06; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
+  .ms-text { margin-top: 1.6cqi; font-size: 1.55cqi; line-height: 1.5; }
+  .ms-btn { display: inline-block; margin-top: 2.4cqi; padding: 1.1cqi 2.2cqi; font-size: 1.5cqi; font-weight: 600; border-radius: 99px; border: 1px solid currentColor; }
+  .ms-img { position: relative; height: 100%; border-radius: 1.2cqi; overflow: hidden; background: #eef0f4; }
+  .ms-img img { width: 100%; height: 100%; object-fit: cover; clip-path: inset(0 0 100% 0); transition: clip-path 700ms var(--sc-ease-out); }
+  .ms-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4cqi; padding: 3.5cqi 4cqi; }
+  .ms-item { display: grid; gap: 0.6cqi; padding: 1.8cqi; border-radius: 1cqi; background: #f6f7f9; transition: background-color 500ms; }
+  .ms-item .t:first-child { font-size: 1.6cqi; font-weight: 600; }
+  .ms-meta { font-size: 1.35cqi; }
+
+  /* skeleton until the words arrive: text renders as grey bars */
+  .ms .t { transition: color 350ms, background-color 350ms, border-color 350ms; border-radius: 0.5cqi; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .build[data-stage="0"] .ms .t, .build[data-stage="1"] .ms .t { color: transparent; background: #e9ebf0; border-color: transparent; }
+  .build[data-stage="0"] .ms-wire { opacity: 0.4; }
+  .build:not([data-stage="0"]):not([data-stage="1"]) .ms-wire { opacity: 0; }
+  /* photos */
+  .build[data-stage="3"] .ms-img img, .build[data-stage="4"] .ms-img img, .build[data-stage="5"] .ms-img img, .build[data-stage="6"] .ms-img img { clip-path: inset(0); }
+  /* design: the trade's colours and type switch on */
+  .build[data-stage="4"] .ms, .build[data-stage="5"] .ms, .build[data-stage="6"] .ms { background: var(--ms-bg); color: var(--ms-ink); }
+  .build[data-stage="4"] .ms-title, .build[data-stage="5"] .ms-title, .build[data-stage="6"] .ms-title,
+  .build[data-stage="4"] .ms-brand, .build[data-stage="5"] .ms-brand, .build[data-stage="6"] .ms-brand { font-family: var(--ms-font); font-weight: var(--ms-weight); letter-spacing: -0.01em; }
+  .build[data-stage="4"] .ms-btn, .build[data-stage="5"] .ms-btn, .build[data-stage="6"] .ms-btn { background: var(--ms-accent); color: var(--ms-accent-ink); border-color: var(--ms-accent); }
+  .build[data-stage="4"] .ms-kicker, .build[data-stage="5"] .ms-kicker, .build[data-stage="6"] .ms-kicker { color: var(--ms-accent); }
+  .build[data-stage="4"] .ms-text, .build[data-stage="5"] .ms-text, .build[data-stage="6"] .ms-text,
+  .build[data-stage="4"] .ms-meta, .build[data-stage="5"] .ms-meta, .build[data-stage="6"] .ms-meta { color: var(--ms-muted); }
+  .build[data-stage="4"] .ms-item, .build[data-stage="5"] .ms-item, .build[data-stage="6"] .ms-item { background: var(--ms-bg2); }
+  .build[data-stage="4"] .ms-nav, .build[data-stage="5"] .ms-nav, .build[data-stage="6"] .ms-nav { border-bottom-color: color-mix(in oklab, var(--ms-ink) 10%, transparent); }
+  .build[data-stage="5"] .ms-langs, .build[data-stage="6"] .ms-langs { opacity: 1; }
+
+  /* ---------- 5 the levels */
+  .levels { padding-block: clamp(5rem, 12vh, 8rem); }
+  .levels-head, .stairs { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); }
+  .stairs { margin-top: 3rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr); gap: 1.1rem; align-items: end; }
+  .step-quartz { padding-top: 4rem; } .step-opale { padding-top: 2rem; }
+  .lv { position: relative; display: flex; flex-direction: column; height: 100%; padding: 1.75rem; border-radius: 20px; background: #fff; border: 1px solid #e2e5ea; box-shadow: 0 1px 2px rgb(43 47 69 / 0.04), 0 10px 30px -18px rgb(43 47 69 / 0.22), inset 0 1px 0 #fff; }
+  .lv-rec { border-color: #2b2f45; box-shadow: 0 0 0 1px #2b2f45, 0 2px 4px rgb(43 47 69 / 0.06), 0 30px 60px -28px rgb(43 47 69 / 0.4); }
+  .lv-rec::before { content: ""; position: absolute; left: 1.75rem; right: 1.75rem; top: -1px; height: 2px; border-radius: 2px; background: var(--opal); }
+  .lv-flag { position: absolute; top: -0.75rem; right: 1.5rem; padding: 0.2rem 0.6rem; border-radius: 99px; background: #2b2f45; color: #fff; font-size: 0.75rem; font-weight: 500; }
+  .lv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .lv-name { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; }
+  .lv-label { font-size: 0.82rem; color: #6a6f84; }
+  .lv-price { margin-top: 1.25rem; display: flex; align-items: baseline; gap: 0.4rem; }
+  .lv-price span { font-size: clamp(2.4rem, 2rem + 1.2vw, 3rem); font-weight: 600; letter-spacing: -0.04em; }
+  .lv-price small { font-size: 0.85rem; color: #6a6f84; }
+  .lv-split { font-size: 0.8rem; color: #8a8fa3; }
+  .lv-pitch { margin-top: 1rem; font-size: 0.92rem; color: #5f6479; line-height: 1.5; }
+  .lv-list { margin: 1.25rem 0 1.5rem; padding-top: 1.25rem; border-top: 1px solid #eceef2; display: grid; gap: 0.6rem; font-size: 0.92rem; flex: 1; align-content: start; }
+  .lv-list li { display: flex; gap: 0.6rem; }
+  .lv-list :global(svg) { margin-top: 0.15rem; color: #2b2f45; }
+
+  /* ---------- 6 Tranquillité */
+  .calm-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 5vw, 5rem); max-width: var(--maxw); margin-inline: auto; padding: calc(var(--hd) + 1rem) var(--gut) 2rem; }
+  .calm-kick { font-size: 0.85rem; color: #6a6f84; margin-bottom: 0.75rem; }
+  .calm-price { margin-top: 1.25rem; font-size: 1.05rem; color: #474b62; }
+  .calm-price span { font-size: 2.6rem; font-weight: 600; letter-spacing: -0.04em; color: #2b2f45; margin-right: 0.25rem; }
+  .calm-list { display: grid; gap: 0.6rem; }
+  .cl { display: flex; gap: 0.9rem; align-items: flex-start; padding: 0.95rem 1.1rem; border-radius: 14px; background: #fff; border: 1px solid #e6e8ed; box-shadow: 0 1px 2px rgb(43 47 69 / 0.04), inset 0 1px 0 #fff; }
+  .cl strong { display: block; font-weight: 600; font-size: 0.97rem; }
+  .cl span span { display: block; font-size: 0.86rem; color: #6a6f84; margin-top: 0.1rem; }
+  .cl-mark { flex-shrink: 0; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 99px; background: #ebfaf2; color: #1d6b45; box-shadow: inset 0 0 0 1px #b5ebcf; }
+
+  /* ---------- 7 FAQ */
+  .faq { padding-block: clamp(4rem, 10vh, 7rem); }
+  .faq-in { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: clamp(2rem, 5vw, 5rem); }
+  .faq-list { display: grid; gap: 0.5rem; }
+  .qa { border-radius: 14px; background: #fff; border: 1px solid #e6e8ed; padding-inline: 1.15rem; }
+  .qa summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; cursor: pointer; list-style: none; font-weight: 500; }
+  .qa summary::-webkit-details-marker { display: none; }
+  .qa[open] .qa-ic { rotate: 180deg; }
+  .qa-ic { color: #8a8fa3; transition: rotate 200ms var(--sc-ease-out); }
+  .qa p { padding-bottom: 1.1rem; font-size: 0.95rem; line-height: 1.65; color: #5f6479; }
+
+  /* ---------- 8 close */
+  .close-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 5vw, 5rem); max-width: var(--maxw); margin-inline: auto; padding: calc(var(--hd) + 1rem) var(--gut) 2rem; }
+  .close-title { font-size: clamp(2.4rem, 1.5rem + 3.6vw, 4.4rem); line-height: 0.98; letter-spacing: -0.045em; font-weight: 600; text-wrap: balance; }
+  .close-cta { margin-top: 2rem; }
+  .close-site { rotate: -2deg; }
+  .done-view { position: relative; aspect-ratio: 16 / 10; background: var(--ms-bg); overflow: hidden; }
+  .done-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .done-title { position: absolute; left: 5%; right: 30%; bottom: 7%; padding: 0.9rem 1.1rem; border-radius: 12px; background: var(--ms-bg); color: var(--ms-ink); font-family: var(--ms-font); font-weight: var(--ms-weight); font-size: clamp(1rem, 0.8rem + 0.8vw, 1.5rem); line-height: 1.1; box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.35); }
+
+  /* ---------- phone and tablet compositions */
+  @media (max-width: 960px) {
+    .hero-in { grid-template-columns: 1fr; min-height: 0; }
+    .hero { padding-top: calc(var(--hd) + 0.25rem); }
+    .scene { order: -1; aspect-ratio: 1 / 0.86; max-width: 520px; width: 100%; margin-inline: auto; }
+    .stone { width: 76%; right: 2%; top: -4%; }
+    .bw-empty { width: 52%; left: 0; bottom: 2%; }
+    .bw-empty .bw-blank { padding: 12px; gap: 7px; }
+    .bw-empty .b4 { height: 44px; }
+    .mat-type { left: 2%; top: 6%; width: 3.2rem; height: 3.2rem; font-size: 1.4rem; }
+    .mat-photo { width: 32%; left: 60%; bottom: 0; }
+    .mat-swatch { display: none; }
+    .ask-grid { grid-template-columns: 1fr; }
+    .build-stage { grid-template-columns: 1fr; align-content: center; gap: 1rem; padding-top: calc(var(--hd) + 0.5rem); }
+    .build-copy .h2 { font-size: 1.6rem; }
+    .build-steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.9rem; }
+    .bs { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.6rem 0.25rem 0.3rem; border-radius: 99px; border: 1px solid #e2e5ea; background: #fff; }
+    .bs-mark { width: 1.1rem; height: 1.1rem; margin: 0; }
+    .bs-t { font-size: 0.78rem; }
+    .bs-d { display: none; }
+    .build-end { margin-top: 0.75rem; font-size: 0.82rem; }
+    .build-tabs { margin-top: 0.75rem; }
+    .stairs { grid-template-columns: 1fr; }
+    .step-quartz, .step-opale { padding-top: 0; }
+    .step-opale { order: -1; }
+    .calm-stage { grid-template-columns: 1fr; gap: 1.25rem; align-content: center; }
+    .calm-price span { font-size: 2rem; }
+    .cl { padding: 0.65rem 0.85rem; }
+    .cl span span { display: none; }
+    .faq-in { grid-template-columns: 1fr; }
+    .close-stage { grid-template-columns: 1fr; align-content: center; gap: 1.5rem; }
+    .close-site { max-width: 420px; }
+  }
+  @container (max-width: 520px) {
+    .ms { aspect-ratio: 100 / 92; }
+    .ms-links { display: none; }
+    .ms-brand { font-size: 4.2cqi; }
+    .ms-langs { margin-left: auto; font-size: 2.3cqi; gap: 1cqi; }
+    .ms-nav { height: 13cqi; }
+    .ms-hero { height: auto; grid-template-columns: 1.1fr 1fr; padding: 4cqi 4cqi 0; }
+    .ms-kicker { font-size: 2.2cqi; }
+    .ms-title { font-size: 5.6cqi; }
+    .ms-text { font-size: 2.8cqi; }
+    .ms-btn { font-size: 2.6cqi; padding: 1.8cqi 3.2cqi; }
+    .ms-img { height: 46cqi; }
+    .ms-row { gap: 2cqi; padding: 4cqi; }
+    .ms-item .t:first-child { font-size: 2.6cqi; }
+    .ms-meta { font-size: 2.3cqi; }
+    .ms-wire { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ms-img img { transition: none; }
+    .stone-canvas, .stone-poster { transition: none; }
+  }
+
+  /* =================== round 2: colour, crystals, density =================== */
+  .home { position: relative; z-index: 1; }
+  .aura { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .aura i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: 0.55; }
+  .aura i:nth-child(1) { left: -25vmax; top: -30vmax; background: radial-gradient(closest-side, #d8c8fb, transparent); animation: drift-a 38s ease-in-out infinite alternate; }
+  .aura i:nth-child(2) { right: -30vmax; top: -10vmax; background: radial-gradient(closest-side, #f7c6df, transparent); animation: drift-b 46s ease-in-out infinite alternate; }
+  .aura i:nth-child(3) { left: 10vmax; bottom: -40vmax; background: radial-gradient(closest-side, #bfe6f6, transparent); animation: drift-c 52s ease-in-out infinite alternate; }
+  .aura i:nth-child(4) { right: -15vmax; bottom: -35vmax; background: radial-gradient(closest-side, #c6f0da, transparent); animation: drift-a 60s ease-in-out infinite alternate-reverse; }
+  @keyframes drift-a { to { transform: translate3d(14vmax, 10vmax, 0) scale(1.15); } }
+  @keyframes drift-b { to { transform: translate3d(-12vmax, 14vmax, 0) scale(0.9); } }
+  @keyframes drift-c { to { transform: translate3d(10vmax, -12vmax, 0) scale(1.1); } }
+  .crystal-field { position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh; height: 100lvh; pointer-events: none; opacity: 0; transition: opacity 1.2s var(--sc-ease-out); }
+  .crystal-field:global(.is-on) { opacity: 1; }
+
+  /* marker highlights on the words that matter, one pastel each */
+  .hl { padding-inline: 0.12em; margin-inline: -0.06em; border-radius: 0.2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 52%, var(--hl) 52%, var(--hl) 92%, transparent 92%); color: inherit; }
+  .hl-lavender { --hl: #dccffa; } .hl-pink { --hl: #f8cfe3; } .hl-sky { --hl: #c4e8f6; } .hl-mint { --hl: #c9f0dc; } .hl-butter { --hl: #f7e7a9; }
+  .hero-title .hl { color: #2b2f45; }
+
+  .hero-kick { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; padding: 0.35rem 0.8rem 0.35rem 0.55rem; border-radius: 99px; background: rgb(255 255 255 / 0.75); border: 1px solid #e4dcf8; font-size: 0.85rem; font-weight: 500; color: #474b62; box-shadow: 0 6px 18px -10px rgb(91 70 156 / 0.4); }
+  .hero-text strong { color: #2b2f45; font-weight: 600; }
+  .chips { margin-top: 1.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; border-radius: 99px; font-size: 0.84rem; font-weight: 500; border: 1px solid; }
+  .chip-lavender { background: #f1ecfd; border-color: #d8c8fb; color: #5b469c; }
+  .chip-sky { background: #e8f6fc; border-color: #b6e1f3; color: #1f6683; }
+  .chip-butter { background: #fdf5d9; border-color: #f1dc8f; color: #7a5d0c; }
+  .chip-mint { background: #e8f9f0; border-color: #ade6c7; color: #1d6b45; }
+  .mat-crystal { right: 18%; top: -2%; padding: 8px 10px; border-radius: 14px; background: rgb(255 255 255 / 0.85); rotate: 10deg; }
+
+  .ribbon { margin-top: clamp(2rem, 6vh, 4rem); overflow: hidden; border-block: 1px solid rgb(201 184 242 / 0.5); background: rgb(255 255 255 / 0.55); backdrop-filter: blur(6px); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+  .ribbon-track { display: flex; width: max-content; animation: ribbon 60s linear infinite; }
+  .ribbon ul { display: flex; gap: 2.25rem; padding: 1rem 1.125rem; }
+  .ribbon li { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 500; color: #474b62; white-space: nowrap; }
+  @keyframes ribbon { to { transform: translateX(-50%); } }
+
+  .say-line { color: #3b3f58; }
+
+  /* the bento of what the site does */
+  .bento { padding-block: clamp(5rem, 12vh, 8rem); }
+  .bento-head, .bento-grid { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); }
+  .bento-grid { margin-top: 2.75rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .tile { position: relative; display: flex; flex-direction: column; gap: 0.6rem; padding: 1.5rem; border-radius: 22px; border: 1px solid; overflow: hidden; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 18px 40px -26px rgb(43 47 69 / 0.35); }
+  .tile-big { grid-column: span 2; grid-row: span 2; padding: 2rem; }
+  .tile-wide { grid-column: span 2; }
+  .tile-lavender { background: linear-gradient(160deg, #fbf9ff, #ece4fd); border-color: #ddd0fa; }
+  .tile-pink { background: linear-gradient(160deg, #fffafc, #fbe2ee); border-color: #f5cde0; }
+  .tile-sky { background: linear-gradient(160deg, #fafdff, #dff2fb); border-color: #c4e6f4; }
+  .tile-mint { background: linear-gradient(160deg, #fafffc, #dcf5e8); border-color: #bfe9d2; }
+  .tile-butter { background: linear-gradient(160deg, #fffdf6, #fbf0c8); border-color: #f0df9c; }
+  .tile-ic { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: #fff; color: #2b2f45; box-shadow: 0 1px 2px rgb(43 47 69 / 0.08), inset 0 1px 0 #fff; }
+  .tile-t { font-size: 1.12rem; font-weight: 600; letter-spacing: -0.02em; }
+  .tile-big .tile-t { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.1rem); line-height: 1.1; }
+  .tile-d { font-size: 0.93rem; line-height: 1.55; color: #4f5470; }
+  .tile-big .tile-d { font-size: 1.02rem; max-width: 34ch; }
+  .tile-art { margin-top: auto; display: flex; align-items: flex-end; gap: 0.75rem; padding-top: 1.5rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile-art :global(svg) { animation: bob 5s ease-in-out infinite; }
+    .tile-art :global(svg:nth-child(2)) { animation-delay: -1.6s; } .tile-art :global(svg:nth-child(3)) { animation-delay: -3.1s; }
+  }
+  @keyframes bob { 50% { transform: translateY(-8px) rotate(4deg); } }
+
+  /* the packs, each in its own colour */
+  .lv-quartz { background: linear-gradient(170deg, #ffffff 40%, #e4f4fb); border-color: #c4e6f4; }
+  .lv-opale { background: linear-gradient(170deg, #ffffff 35%, #f1eafd 75%, #fbe6f0); }
+  .lv-diamant { background: linear-gradient(170deg, #ffffff 35%, #fbf3d2 70%, #e2f6ec); border-color: #ecdca0; }
+  .lv-gems { position: absolute; top: 1.4rem; right: 1.4rem; display: flex; align-items: flex-end; gap: 2px; }
+  .lv-head { padding-right: 5rem; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+  .lv-ideal { margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 12px; background: rgb(255 255 255 / 0.7); border: 1px solid rgb(43 47 69 / 0.07); font-size: 0.86rem; line-height: 1.5; color: #474b62; }
+
+  .cmp-wrap { margin: 4rem auto 0; max-width: var(--maxw); padding-inline: var(--gut); }
+  .cmp-title { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .cmp-scroll { overflow-x: auto; border-radius: 20px; border: 1px solid #ecdde8; background: rgb(255 255 255 / 0.9); box-shadow: 0 20px 50px -30px rgb(43 47 69 / 0.35); }
+  .cmp { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 0.92rem; }
+  .cmp th, .cmp td { padding: 0.8rem 1rem; text-align: left; border-bottom: 1px solid #f0eaf0; }
+  .cmp tbody tr:last-child > * { border-bottom: 0; }
+  .cmp thead th { font-size: 1rem; font-weight: 600; vertical-align: bottom; }
+  .cmp thead th small { display: block; font-size: 0.8rem; font-weight: 500; color: #6a6f84; }
+  .cmp tbody th { font-weight: 500; color: #3b3f58; width: 34%; }
+  .cmp td { color: #474b62; }
+  .cmp .cmp-rec, .cmp thead .cmp-opale { background: rgb(241 236 253 / 0.65); }
+  .cmp thead .cmp-quartz { box-shadow: inset 0 3px 0 #a9ddf0; } .cmp thead .cmp-opale { box-shadow: inset 0 3px 0 #c9b8f2; } .cmp thead .cmp-diamant { box-shadow: inset 0 3px 0 #f4df92; }
+  .cmp-yes { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 99px; background: #e8f9f0; color: #1d6b45; box-shadow: inset 0 0 0 1px #ade6c7; }
+  .cmp-no { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; color: #b3b8c2; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* the five steps, travelled sideways */
+  .trail-stage { display: flex; align-items: center; }
+  .trail-rail { gap: 1.25rem; padding-inline: var(--gut); padding-top: calc(var(--hd) + 1rem); align-items: stretch; }
+  .trail-lead { flex: 0 0 min(30rem, 82vw); align-self: center; padding-right: 2rem; }
+  .trail-card { position: relative; flex: 0 0 min(21rem, 78vw); display: flex; flex-direction: column; gap: 0.5rem; padding: 1.75rem; border-radius: 24px; border: 1px solid; overflow: hidden; box-shadow: inset 0 1px 0 #fff, 0 24px 50px -30px rgb(43 47 69 / 0.4); }
+  .trail-lavender { background: linear-gradient(165deg, #fff, #ece4fd); border-color: #ddd0fa; }
+  .trail-pink { background: linear-gradient(165deg, #fff, #fbe2ee); border-color: #f5cde0; }
+  .trail-butter { background: linear-gradient(165deg, #fff, #fbf0c8); border-color: #f0df9c; }
+  .trail-sky { background: linear-gradient(165deg, #fff, #dff2fb); border-color: #c4e6f4; }
+  .trail-mint { background: linear-gradient(165deg, #fff, #dcf5e8); border-color: #bfe9d2; }
+  .trail-n { font-size: 4.5rem; line-height: 1; font-weight: 700; letter-spacing: -0.05em; color: rgb(43 47 69 / 0.1); }
+  .trail-when { display: inline-block; align-self: flex-start; margin-top: 0.5rem; padding: 0.2rem 0.6rem; border-radius: 99px; background: #fff; font-size: 0.8rem; font-weight: 600; color: #474b62; box-shadow: 0 1px 2px rgb(43 47 69 / 0.08); }
+  .trail-t { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; }
+  .trail-d { font-size: 0.95rem; line-height: 1.6; color: #4f5470; }
+  .trail-end { flex: 0 0 min(18rem, 70vw); align-self: center; display: grid; gap: 1rem; padding-left: 1rem; font-size: 1.05rem; line-height: 1.5; color: #3b3f58; }
+
+  /* round 3: shorter page */
+  .build-lede { margin-top: 0.5rem; font-size: 0.95rem; color: #5f6479; }
+  .calm .calm-stage { padding-block: clamp(4rem, 9vh, 6rem); }
+  details.cmp-wrap > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-radius: 99px; background: #fff; border: 1px solid #ecdde8; font-size: 1rem; box-shadow: 0 8px 20px -14px rgb(43 47 69 / 0.35); }
+  details.cmp-wrap > summary::-webkit-details-marker { display: none; }
+  details.cmp-wrap[open] .cmp-ic { rotate: 180deg; }
+  .cmp-ic { transition: rotate 200ms var(--sc-ease-out); }
+  details.cmp-wrap .cmp-scroll { margin-top: 1rem; }
+  .cmp-wrap { margin-top: 2.5rem; }
+  .steps5 { padding-block: clamp(4rem, 9vh, 6rem); }
+  .steps5-in { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); }
+  .steps5-row { margin-top: 2rem; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.8rem; counter-reset: none; }
+  .s5 { position: relative; display: flex; flex-direction: column; gap: 0.35rem; padding: 1.2rem; border-radius: 20px; border: 1px solid; box-shadow: inset 0 1px 0 #fff, 0 18px 40px -28px rgb(43 47 69 / 0.4); }
+  .s5-n { position: absolute; top: 0.6rem; right: 0.9rem; font-size: 2.4rem; line-height: 1; font-weight: 700; color: rgb(43 47 69 / 0.1); }
+  .s5-t { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.02em; }
+  .s5-d { font-size: 0.84rem; line-height: 1.5; color: #4f5470; }
+  @media (max-width: 960px) { .steps5-row { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .steps5-row { grid-template-columns: 1fr; } .s5-d { font-size: 0.88rem; } }
+  .calm-note { margin-top: 1rem; font-size: 0.9rem; line-height: 1.6; color: #6a6f84; max-width: 52ch; }
+
+  /* six languages */
+  .hello { padding-block: clamp(5rem, 12vh, 8rem); }
+  .hello-in { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+  .hello-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+  .hi { display: grid; gap: 0.15rem; padding: 1.2rem 1.25rem; border-radius: 20px; border: 1px solid; box-shadow: inset 0 1px 0 #fff, 0 16px 36px -24px rgb(43 47 69 / 0.35); }
+  .hi:nth-child(even) { translate: 0 1.25rem; }
+  .hi-w { font-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.3rem); font-weight: 600; letter-spacing: -0.03em; }
+  .hi-l { font-size: 0.85rem; color: #5f6479; }
+  .hi-lavender { background: linear-gradient(165deg, #fff, #ece4fd); border-color: #ddd0fa; }
+  .hi-pink { background: linear-gradient(165deg, #fff, #fbe2ee); border-color: #f5cde0; }
+  .hi-sky { background: linear-gradient(165deg, #fff, #dff2fb); border-color: #c4e6f4; }
+  .hi-butter { background: linear-gradient(165deg, #fff, #fbf0c8); border-color: #f0df9c; }
+  .hi-mint { background: linear-gradient(165deg, #fff, #dcf5e8); border-color: #bfe9d2; }
+
+  /* the three demos */
+  .work { padding-block: clamp(5rem, 12vh, 8rem); }
+  .work-in { margin-inline: auto; max-width: var(--maxw); padding-inline: var(--gut); }
+  .work-grid { margin-top: 2.75rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+  .demo { display: block; border-radius: 22px; padding: 10px; border: 1px solid; text-decoration: none; color: inherit; box-shadow: inset 0 1px 0 #fff, 0 24px 50px -30px rgb(43 47 69 / 0.45); }
+  .demo-butter { background: linear-gradient(165deg, #fffdf5, #fbefc4); border-color: #f0df9c; }
+  .demo-pink { background: linear-gradient(165deg, #fffafc, #fbe0ed); border-color: #f5cde0; }
+  .demo-mint { background: linear-gradient(165deg, #fafffc, #d9f4e6); border-color: #bfe9d2; }
+  .demo-shot { height: 320px; overflow: hidden; border-radius: 14px; background: #fff; }
+  .demo-shot img { width: 100%; height: auto; transition: transform 2.6s var(--sc-ease-out); }
+  @media (hover: hover) { .demo:hover .demo-shot img { transform: translateY(calc(-100% + 320px)); } }
+  .demo-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0.6rem 0.5rem; }
+  .demo-name { font-size: 1.1rem; font-weight: 600; }
+  .demo-what { font-size: 0.9rem; color: #474b62; }
+  .demo-style { font-size: 0.8rem; color: #6a6f84; margin-top: 0.15rem; }
+  .demo-go { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 99px; background: #2b2f45; color: #fff; flex-shrink: 0; }
+
+  .faq .qa { background: rgb(255 255 255 / 0.85); }
+  .close-list { margin-top: 1.25rem; display: grid; gap: 0.5rem; font-size: 0.98rem; color: #3b3f58; }
+  .close-list li { display: flex; align-items: center; gap: 0.55rem; }
+  .close-list :global(svg) { color: #1d6b45; }
+
+  @media (max-width: 960px) {
+    .bento-grid { grid-template-columns: 1fr 1fr; }
+    .tile-big { grid-row: auto; }
+    .hello-in { grid-template-columns: 1fr; }
+    .hello-grid { grid-template-columns: 1fr 1fr; }
+    .work-grid { grid-template-columns: 1fr; }
+    .demo-shot { height: 260px; }
+    .mat-crystal { right: 4%; top: 2%; }
+    .trail-lead .h2 { font-size: 1.8rem; }
+  }
+  @media (max-width: 560px) {
+    .bento-grid { grid-template-columns: 1fr; }
+    .tile-big, .tile-wide { grid-column: auto; }
+    .tile-art { display: none; }
+    .chips { gap: 0.4rem; }
+    .chip { font-size: 0.78rem; }
+    .hi:nth-child(even) { translate: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aura i, .ribbon-track { animation: none; }
+    .ribbon-track { width: auto; }
+    .ribbon ul { flex-wrap: wrap; justify-content: center; }
+    .ribbon ul[aria-hidden] { display: none; }
+  }
+</style>

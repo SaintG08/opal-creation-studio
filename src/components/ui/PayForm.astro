@@ -1,0 +1,15 @@
+---
+// Pay a pending payment (deposit, balance, extra corrections, first month of Tranquillité) with Stripe.
+import { CreditCard } from '@lucide/astro';
+import { euro } from '../../lib/pricing';
+import { PAY_LABEL } from '../../lib/workflow';
+interface Props { pay: any; projectId: string; back?: string; dev?: boolean }
+const { pay, projectId, back = '/dashboard', dev = false } = Astro.props;
+---
+<form method="POST" action="/api/client/action" class="grid gap-3">
+  <input type="hidden" name="action" value="pay" /><input type="hidden" name="project" value={projectId} />
+  <input type="hidden" name="payment" value={pay.id} /><input type="hidden" name="back" value={back} />
+  <label class="flex items-start gap-2.5 text-[13px] text-ink-2"><input type="checkbox" name="cgv" required class="check mt-0.5" />J'accepte les <a class="link" href="/conditions" target="_blank">conditions générales de vente</a>.</label>
+  <button class="btn btn-primary w-full sm:w-auto" type="submit"><CreditCard class="size-4" />Payer {euro(pay.amount)}{pay.kind === 'abonnement' ? ' / mois' : ''} · {PAY_LABEL[pay.kind] || pay.kind}</button>
+  {dev && <p class="text-[12px] text-butter-ink">Mode test : le paiement est simulé, aucune carte n'est demandée.</p>}
+</form>

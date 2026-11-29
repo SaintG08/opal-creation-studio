@@ -1,0 +1,96 @@
+---
+// Invoices of the client and the Tranquillité option (choose it, activate it, see its status).
+import Console from '../../layouts/Console.astro';
+import PayForm from '../../components/ui/PayForm.astro';
+import { getEnv, isDev } from '../../lib/env';
+import { loadClient, dateFr } from '../../lib/clientData';
+import { PLANS, SUBSCRIPTION, euro, isPlan } from '../../lib/pricing';
+import { PAY_LABEL, SUB_LABEL } from '../../lib/workflow';
+import { Check, FileText, ShieldCheck } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+const session = (Astro.locals as any).session;
+const { p, payments } = await loadClient(env, session.client_id);
+if (!p) return Astro.redirect('/dashboard');
+const dev = isDev(env);
+const plan = isPlan(p.plan) ? PLANS[p.plan] : null;
+const paidSite = payments.filter((x: any) => x.status === 'paye' && x.kind !== 'abonnement').reduce((n: number, x: any) => n + x.amount, 0);
+const subPending = payments.find((x: any) => x.kind === 'abonnement' && x.status === 'en_attente');
+const otherPending = payments.filter((x: any) => x.kind !== 'abonnement' && x.status === 'en_attente');
+const delivered = p.status === 'livre';
+---
+<Console area="client" title="Factures et abonnement" heading="Factures et abonnement" lead="Votre achat initial, vos paiements et l'option Tranquillité.">
+  <div class="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+    <div class="grid content-start gap-5">
+      <section class="card p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p class="text-[12.5px] font-medium text-muted">Achat initial · paiement unique</p>
+            <p class="mt-1 text-[20px] font-semibold">Pack {plan?.name} <span class="text-[14px] font-normal text-muted">({plan?.label})</span></p>
+          </div>
+          <p class="text-[24px] font-semibold tabular-nums">{euro(p.site_price || 0)}</p>
+        </div>
+        <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-line-2"><div class="h-full rounded-full bg-mint" style={`width:${Math.min(100, Math.round((paidSite / Math.max(1, p.site_price || 1)) * 100))}%`}></div></div>
+        <p class="mt-2 text-[13px] text-muted">{euro(paidSite)} réglés · 50 % à la validation de l'aperçu, 50 % avant la mise en ligne.</p>
+        {otherPending.map((pay: any) => <div class="mt-5 rounded-xl border border-line bg-paper p-4"><PayForm pay={pay} projectId={p.id} back="/dashboard/factures" dev={dev} /></div>)}
+      </section>
+
+      <section class="card overflow-hidden">
+        <h2 class="px-6 pt-6 text-[15px] font-semibold">Paiements</h2>
+        {payments.length === 0 ? <p class="px-6 pt-2 pb-6 text-[14px] text-muted">Aucun paiement pour l'instant : l'acompte vous sera demandé si votre aperçu vous plaît.</p> : (
+          <div class="mt-3 overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Paiement</th><th>Montant</th><th>Statut</th><th></th></tr></thead>
+              <tbody>
+                {payments.map((x: any) => (
+                  <tr>
+                    <td><span class="font-medium">{PAY_LABEL[x.kind] || x.kind}</span><span class="block text-[12px] text-muted">{dateFr(x.paid_at || x.created_at)}</span></td>
+                    <td class="tabular-nums">{euro(x.amount)}</td>
+                    <td>{x.status === 'paye' ? <span class="badge badge-mint"><span class="badge-dot"></span>Payé</span> : <span class="badge badge-butter"><span class="badge-dot"></span>En attente</span>}</td>
+                    <td class="text-right">{x.status === 'paye' && <a class="inline-flex items-center gap-1.5 text-[13px] link" href={`/recu/${x.id}`} target="_blank"><FileText class="size-3.5" />{x.receipt_no || 'Reçu'}</a>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+
+    <section id="tranquillite" class="card h-fit scroll-mt-24 p-6">
+      <div class="flex items-center justify-between">
+        <p class="flex items-center gap-2 text-[15px] font-semibold"><ShieldCheck class="size-4" />Option {SUBSCRIPTION.name}</p>
+        {p.sub_status === 'actif' ? <span class="badge badge-mint"><span class="badge-dot"></span>Active</span>
+          : p.sub_status && p.sub_status !== 'aucun' ? <span class="badge badge-butter">{SUB_LABEL[p.sub_status] || p.sub_status}</span>
+          : p.sub_wanted ? <span class="badge badge-lavender">Choisie</span> : <span class="badge badge-neutral">Non souscrite</span>}
+      </div>
+      <p class="mt-3 text-[28px] font-semibold tabular-nums">{euro(SUBSCRIPTION.monthly)}<span class="text-[14px] font-normal text-muted"> / mois, sans engagement</span></p>
+      <ul class="mt-4 grid gap-2 text-[13.5px]">{SUBSCRIPTION.features.map((f) => <li class="flex gap-2"><Check class="mt-0.5 size-4 shrink-0" />{f}</li>)}</ul>
+
+      <div class="mt-6 border-t border-line pt-5">
+        {p.sub_status === 'actif' && (
+          <p class="text-[13.5px] text-muted">Active depuis le {dateFr(p.sub_started_at || p.updated_at)}. Stripe prélève chaque mois. Pour l'arrêter, écrivez-nous : l'arrêt prend effet à la fin du mois payé, et votre site reste à vous.</p>
+        )}
+        {!delivered && (
+          <form method="POST" action="/api/client/action" class="grid gap-3">
+            <input type="hidden" name="action" value="subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" />
+            <input type="hidden" name="on" value={p.sub_wanted ? '0' : '1'} />
+            <p class="text-[13.5px] text-muted">{p.sub_wanted ? 'Elle démarrera automatiquement à la mise en ligne de votre site : le premier mois vous sera demandé à ce moment-là.' : 'Rien à payer maintenant : elle démarrera à la mise en ligne de votre site.'}</p>
+            <button class={`btn w-full ${p.sub_wanted ? 'btn-secondary' : 'btn-primary'}`} type="submit">{p.sub_wanted ? 'Retirer l\'option' : `Ajouter ${SUBSCRIPTION.name} à la mise en ligne`}</button>
+          </form>
+        )}
+        {delivered && p.sub_status !== 'actif' && (subPending
+          ? <PayForm pay={subPending} projectId={p.id} back="/dashboard/factures" dev={dev} />
+          : (
+            <form method="POST" action="/api/client/action" class="grid gap-3">
+              <input type="hidden" name="action" value="subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" /><input type="hidden" name="on" value="1" />
+              <label class="flex items-start gap-2.5 text-[13px] text-ink-2"><input type="checkbox" name="cgv" required class="check mt-0.5" />J'accepte les <a class="link" href="/conditions" target="_blank">conditions générales de vente</a>.</label>
+              <button class="btn btn-primary w-full" type="submit">Activer {SUBSCRIPTION.name} en 1 clic</button>
+              {dev && <p class="text-[12px] text-butter-ink">Mode test : le premier mois est simulé.</p>}
+            </form>
+          ))}
+      </div>
+    </section>
+  </div>
+</Console>

@@ -1,0 +1,38 @@
+{
+  "$comment": "Vidéo test Opale (Promotion, 1:1, 15 s, ambiance élégante, voix off, une séquence filmée en .mov).",
+  "task_id": "test-opale",
+  "project_id": "",
+  "client": "exemple-nacre",
+  "lang": "fr",
+  "mood": "elegante",
+  "caption": {
+    "text": "Ce mois-ci, le balayage est à 99 € au lieu de 120 €, diagnostic offert. Réservez en ligne, places limitées.",
+    "hashtags": ["coiffure", "balayage", "saintgilles", "bruxelles"]
+  },
+  "voice": {
+    "on": true,
+    "scenes": ["photo + titre", "le prix", "appel à l'action"],
+    "lines": [
+      "Envie d'un balayage tout en douceur ?",
+      "Ce mois-ci, il passe à quatre-vingt-dix-neuf euros au lieu de cent vingt, diagnostic offert.",
+      "Réservez votre place chez Atelier Nacre."
+    ]
+  },
+  "props": {
+    "level": "opale",
+    "template": "promotion",
+    "format": "1:1",
+    "seconds": 15,
+    "brand": { "name": "Atelier Nacre", "tagline": "Coiffure & couleur", "contact": "+32 2 000 00 01" },
+    "look": { "accent": "#6b3a5b", "accentInk": "#ffffff", "accent2": "#8a5a3c", "bg": "#fcf8f6", "ink": "#2a1f26", "dark": "#3a2433", "darkInk": "#f6ece7", "font": "cormorant" },
+    "text": {
+      "kicker": "Offre de novembre",
+      "headline": "Balayage tout en douceur, diagnostic offert",
+      "price": "99 €",
+      "oldPrice": "120 €",
+      "until": "Jusqu'au 30 novembre",
+      "cta": "Prendre rendez-vous"
+    },
+    "photos": ["media/clip-salon.mov@0.5", "photos/brushing.jpg"]
+  }
+}

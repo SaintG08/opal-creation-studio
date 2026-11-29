@@ -1,0 +1,26 @@
+---
+import Site from '../layouts/Site.astro';
+import site from '../content/site.json';
+const b = site.brand;
+---
+<Site title={`Politique de confidentialité — ${b.name}`}>
+  <article class="container-x py-16">
+    <div class="prose-legal">
+      <h1>Politique de confidentialité</h1>
+      <h2>Qui est responsable de vos données ?</h2>
+      <p>{b.name} (<span class="todo">{b.legalName}</span>), joignable à <a href={`mailto:${b.email}`}>{b.email}</a>.</p>
+      <h2>Quelles données sont collectées ?</h2>
+      <p>Uniquement ce que vous écrivez dans les formulaires et dans votre espace client : nom, entreprise, e-mail, téléphone, adresse de votre site, votre message et les fichiers que vous déposez.</p>
+      <h2>Pourquoi ?</h2>
+      <p>Pour préparer votre aperçu, réaliser votre site, traiter vos paiements et vos demandes de modification.</p>
+      <h2>Qui y a accès ?</h2>
+      <p>Vos données sont enregistrées dans notre base de données, hébergée par Cloudflare. Les e-mails sont envoyés par Resend, les paiements traités par Stripe. Un assistant IA peut aider à préparer le travail, toujours sous le contrôle d'une personne du studio. Vos données ne sont jamais vendues ni utilisées pour de la publicité.</p>
+      <h2>Combien de temps sont-elles gardées ?</h2>
+      <p>Le temps de notre collaboration, puis au maximum 3 ans après notre dernier échange (les factures, 7 ans, comme l'exige la loi).</p>
+      <h2>Cookies</h2>
+      <p>Un seul cookie technique garde votre session ouverte dans votre espace. Aucun cookie publicitaire ni outil de mesure d'audience.</p>
+      <h2>Vos droits</h2>
+      <p>Vous pouvez demander à consulter, corriger ou supprimer vos données en écrivant à <a href={`mailto:${b.email}`}>{b.email}</a>. Vous pouvez aussi introduire une plainte auprès de l'Autorité de protection des données (autoriteprotectiondonnees.be).</p>
+    </div>
+  </article>
+</Site>

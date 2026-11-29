@@ -1,0 +1,150 @@
+{
+  "$comment": "Exemple de référence Opale (thème Nacre redessiné : palette prune, formes adoucies, accueil en deux colonnes ; français + néerlandais). Entreprise et avis fictifs, photos Unsplash. Ne jamais publier tel quel.",
+  "project_id": "",
+  "plan": "opale",
+  "theme": "nacre",
+  "status": "draft",
+  "site_url": "",
+  "languages": ["fr", "nl"],
+  "pages": ["accueil", "services", "a-propos", "galerie", "avis", "faq", "contact"],
+  "colors": { "accent": "#6b3a5b" },
+  "design": {
+    "hero": "split",
+    "shape": "soft",
+    "font": "cormorant",
+    "palette": {
+      "bg": "#fcf8f6",
+      "bg2": "#f3e6e4",
+      "ink": "#2a1f26",
+      "ink2": "#4f4249",
+      "muted": "#6e6169",
+      "line": "#eadbd8",
+      "dark": "#3a2433",
+      "accent2": "#8a5a3c"
+    }
+  },
+  "brand": {
+    "name": "Atelier Nacre",
+    "tagline": { "fr": "Coiffure & couleur", "nl": "Kapsalon & kleur" },
+    "phone": "+32 2 000 00 01",
+    "email": "rdv@atelier-nacre.example",
+    "address": "Chaussée de l'Exemple 48, 1060 Saint-Gilles",
+    "company_number": "BE 0000.000.000",
+    "booking_url": "https://www.example.com/reserver-atelier-nacre",
+    "booking_embed": "https://www.example.com/reserver-atelier-nacre",
+    "maps_embed": "https://www.openstreetmap.org/export/embed.html?bbox=4.336%2C50.826%2C4.352%2C50.834&layer=mapnik",
+    "instagram": "@ateliernacre",
+    "facebook": ""
+  },
+  "seo": {
+    "title": { "fr": "Atelier Nacre — Salon de coiffure à Saint-Gilles", "nl": "Atelier Nacre — Kapsalon in Sint-Gillis" },
+    "description": {
+      "fr": "Salon de coiffure à Saint-Gilles : coupes sur mesure, couleurs végétales, balayages et soins. Sur rendez-vous, du mardi au samedi.",
+      "nl": "Kapsalon in Sint-Gillis: knippen op maat, plantaardige kleuring, balayage en verzorging. Op afspraak, van dinsdag tot zaterdag."
+    }
+  },
+  "hero": {
+    "kicker": { "fr": "Salon de coiffure · Saint-Gilles", "nl": "Kapsalon · Sint-Gillis" },
+    "title": { "fr": "Des cheveux qui vous ressemblent.", "nl": "Haar dat bij u past." },
+    "text": {
+      "fr": "Coupes sur mesure, couleurs végétales et balayages tout en douceur, dans un salon calme où l'on prend le temps de vous écouter.",
+      "nl": "Knippen op maat, plantaardige kleuring en zachte balayages, in een rustig salon waar we de tijd nemen om naar u te luisteren."
+    },
+    "image": "hero",
+    "image_alt": { "fr": "Intérieur lumineux du salon avec miroir rond et produits de soin", "nl": "Licht interieur van het salon met ronde spiegel en verzorgingsproducten" },
+    "cta": { "label": { "fr": "Prendre rendez-vous", "nl": "Afspraak maken" }, "href": "booking" },
+    "cta2": { "label": { "fr": "Voir les tarifs", "nl": "Bekijk de prijzen" }, "href": "page:services" }
+  },
+  "promises": [
+    { "title": { "fr": "Diagnostic offert", "nl": "Gratis haaranalyse" }, "text": { "fr": "Dix minutes pour parler de vos cheveux avant chaque première visite.", "nl": "Tien minuten om over uw haar te praten vóór elk eerste bezoek." } },
+    { "title": { "fr": "Couleurs végétales", "nl": "Plantaardige kleuring" }, "text": { "fr": "Des colorations sans ammoniaque, plus douces pour le cuir chevelu.", "nl": "Kleuringen zonder ammoniak, zachter voor de hoofdhuid." } },
+    { "title": { "fr": "Prix affichés", "nl": "Duidelijke prijzen" }, "text": { "fr": "Le prix annoncé est le prix payé. Pas de supplément surprise.", "nl": "De aangekondigde prijs is de prijs die u betaalt. Geen verrassingen." } }
+  ],
+  "offer": {
+    "kind": "services",
+    "title": { "fr": "Prestations & tarifs", "nl": "Behandelingen & prijzen" },
+    "intro": {
+      "fr": "Les prix incluent le shampoing et le coiffage. Pour les cheveux longs, un petit supplément est parfois demandé, toujours annoncé à l'avance.",
+      "nl": "De prijzen zijn inclusief wassen en stylen. Voor lang haar vragen we soms een kleine meerprijs, altijd vooraf gemeld."
+    },
+    "groups": [
+      {
+        "name": { "fr": "Coupes", "nl": "Knippen" },
+        "items": [
+          { "name": { "fr": "Coupe & brushing femme", "nl": "Knippen & brushing dames" }, "time": "1 h", "price": "58 €" },
+          { "name": { "fr": "Coupe homme", "nl": "Knippen heren" }, "time": "30 min", "price": "34 €" },
+          { "name": { "fr": "Coupe enfant (−12 ans)", "nl": "Knippen kinderen (−12 jaar)" }, "time": "30 min", "price": "24 €" },
+          { "name": { "fr": "Brushing seul", "nl": "Enkel brushing" }, "time": "45 min", "price": "36 €" }
+        ]
+      },
+      {
+        "name": { "fr": "Couleur", "nl": "Kleuring" },
+        "items": [
+          { "name": { "fr": "Couleur végétale racines", "nl": "Plantaardige uitgroeikleuring" }, "time": { "fr": "1 h 30", "nl": "1 u 30" }, "price": { "fr": "dès 65 €", "nl": "vanaf 65 €" } },
+          { "name": "Balayage", "time": { "fr": "2 h 30", "nl": "2 u 30" }, "price": { "fr": "dès 120 €", "nl": "vanaf 120 €" } },
+          { "name": { "fr": "Patine / gloss", "nl": "Toner / gloss" }, "time": "30 min", "price": "28 €" }
+        ]
+      },
+      {
+        "name": { "fr": "Soins", "nl": "Verzorging" },
+        "items": [
+          { "name": { "fr": "Soin profond & massage crânien", "nl": "Dieptereiniging & hoofdhuidmassage" }, "time": "20 min", "price": "22 €" },
+          { "name": { "fr": "Chignon / coiffure d'événement", "nl": "Opsteekkapsel / feestkapsel" }, "time": { "fr": "1 h", "nl": "1 u" }, "price": { "fr": "dès 55 €", "nl": "vanaf 55 €" } }
+        ]
+      }
+    ]
+  },
+  "about": {
+    "title": { "fr": "Un salon à taille humaine", "nl": "Een salon op mensenmaat" },
+    "text": [
+      { "fr": "Atelier Nacre, c'est trois fauteuils, de la lumière naturelle et une seule personne à la fois au bac. Ici, on ne vous fait pas attendre entre deux clientes.", "nl": "Atelier Nacre: drie stoelen, natuurlijk licht en één persoon tegelijk aan de wasbak. Hier laten we u niet wachten tussen twee klanten." },
+      { "fr": "Nous travaillons avec des produits belges et des colorations végétales, et nous vous conseillons pour garder votre coupe belle à la maison.", "nl": "We werken met Belgische producten en plantaardige kleuringen, en geven u advies om uw kapsel thuis mooi te houden." }
+    ],
+    "image": "about",
+    "image_alt": { "fr": "Coiffeuse au travail dans un salon lumineux", "nl": "Kapster aan het werk in een licht salon" },
+    "facts": [
+      { "value": "3", "label": { "fr": "fauteuils, jamais d'attente", "nl": "stoelen, nooit wachten" } },
+      { "value": "100 %", "label": { "fr": "couleurs végétales", "nl": "plantaardige kleuring" } },
+      { "value": { "fr": "10 min", "nl": "10 min" }, "label": { "fr": "de diagnostic offert", "nl": "gratis haaranalyse" } }
+    ]
+  },
+  "gallery": {
+    "title": { "fr": "Quelques réalisations", "nl": "Enkele realisaties" },
+    "images": [
+      { "src": "boucles", "alt": { "fr": "Boucles réalisées au fer", "nl": "Krullen gemaakt met de krultang" } },
+      { "src": "ciseaux", "alt": { "fr": "Coupe aux ciseaux sur cheveux bruns", "nl": "Knippen met de schaar op bruin haar" } },
+      { "src": "brushing", "alt": { "fr": "Brushing à la brosse ronde sur cheveux blonds", "nl": "Brushing met ronde borstel op blond haar" } },
+      { "src": "fer", "alt": { "fr": "Mise en forme au fer à boucler", "nl": "Styling met de krultang" } },
+      { "src": "bac", "alt": { "fr": "Shampoing au bac", "nl": "Haarwassing aan de wasbak" } },
+      { "src": "ondulations", "alt": { "fr": "Ondulations naturelles sur cheveux châtains", "nl": "Natuurlijke golven in kastanjebruin haar" } }
+    ]
+  },
+  "reviews": {
+    "google_url": "",
+    "items": [
+      { "author": "Sarah L.", "rating": 5, "source": "Google", "text": { "fr": "Enfin un salon où l'on écoute vraiment ce que je veux. Ma couleur tient et mes cheveux sont doux.", "nl": "Eindelijk een salon waar echt geluisterd wordt naar wat ik wil. Mijn kleur blijft mooi en mijn haar is zacht." } },
+      { "author": "Pieter V.", "rating": 5, "source": "Google", "text": { "fr": "Rapide, précis, et le prix annoncé est le prix payé. Je reviens chaque mois.", "nl": "Snel, precies, en de aangekondigde prijs is wat je betaalt. Ik kom elke maand terug." } },
+      { "author": "Amina B.", "rating": 5, "source": "Google", "text": { "fr": "Le diagnostic au début change tout : on m'a déconseillé un balayage trop clair, et c'était le bon choix.", "nl": "De haaranalyse vooraf maakt het verschil: ze raadden me een te lichte balayage af, en dat was de juiste keuze." } }
+    ]
+  },
+  "faq": [
+    { "q": { "fr": "Faut-il prendre rendez-vous ?", "nl": "Moet ik een afspraak maken?" }, "a": { "fr": "Oui, uniquement sur rendez-vous, en ligne ou par téléphone. Cela nous permet de ne jamais vous faire attendre.", "nl": "Ja, alleen op afspraak, online of telefonisch. Zo laten we u nooit wachten." } },
+    { "q": { "fr": "Les couleurs végétales couvrent-elles les cheveux blancs ?", "nl": "Bedekt plantaardige kleuring grijze haren?" }, "a": { "fr": "Oui, en grande partie. Le diagnostic offert permet de vous dire à l'avance le résultat attendu.", "nl": "Ja, grotendeels. Tijdens de gratis haaranalyse vertellen we u vooraf welk resultaat u kunt verwachten." } },
+    { "q": { "fr": "Et si je dois annuler ?", "nl": "En als ik moet annuleren?" }, "a": { "fr": "Prévenez-nous 24 h à l'avance : c'est gratuit, et la place profite à quelqu'un d'autre.", "nl": "Verwittig ons 24 uur vooraf: dat is gratis, en iemand anders kan de plaats innemen." } },
+    { "q": { "fr": "Quels moyens de paiement acceptez-vous ?", "nl": "Welke betaalmiddelen aanvaardt u?" }, "a": { "fr": "Bancontact, cartes de crédit et espèces.", "nl": "Bancontact, kredietkaarten en contant geld." } }
+  ],
+  "hours": {
+    "mon": "",
+    "tue": "09:30-18:00",
+    "wed": "09:30-18:00",
+    "thu": "10:00-20:00",
+    "fri": "09:30-18:00",
+    "sat": "09:00-17:00",
+    "sun": "",
+    "note": { "fr": "Uniquement sur rendez-vous. Merci de prévenir 24 h à l'avance en cas d'empêchement.", "nl": "Alleen op afspraak. Gelieve 24 uur vooraf te verwittigen als u verhinderd bent." }
+  },
+  "contact": {
+    "form": true,
+    "text": { "fr": "Une question sur une couleur, un mariage, un premier rendez-vous ? Écrivez-nous, nous répondons dans la journée.", "nl": "Een vraag over een kleuring, een huwelijk, een eerste afspraak? Schrijf ons, we antwoorden dezelfde dag." }
+  }
+}

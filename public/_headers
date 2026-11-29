@@ -1,0 +1,18 @@
+# Cloudflare Pages: how long browsers may keep each file.
+# Scripts, styles and fonts have a fingerprint in their name: they never change, keep them a year.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Photos and brand files: a month (rename the file to replace it immediately)
+/img/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+/brand/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+/favicon.svg
+  Cache-Control: public, max-age=2592000
+
+# Security headers for every page
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -1,0 +1,6 @@
+/* Cormorant Garamond (titles, elegant serif, italic for the main title) + Montserrat (text). */
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/500-italic.css';
+@import '@fontsource/montserrat/400.css';
+@import '@fontsource/montserrat/600.css';
+:root { --head-font: 'Cormorant Garamond', Georgia, serif; --body-font: 'Montserrat', system-ui, sans-serif; --h-weight: 500; }

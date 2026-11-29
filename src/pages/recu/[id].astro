@@ -1,0 +1,74 @@
+---
+// Printable receipt of a paid payment, for the client who paid and for the admin.
+// It becomes a legal invoice once the company details (BCE, VAT) are set in the secrets.
+import '@fontsource/montserrat/400.css';
+import '@fontsource/montserrat/600.css';
+import '@fontsource/montserrat/700.css';
+import { one } from '../../lib/db';
+import { euro } from '../../lib/pricing';
+import { planName } from '../../lib/insights';
+import { PAY_LABEL } from '../../lib/workflow';
+export const prerender = false;
+
+const env = (Astro.locals as any).runtime.env;
+const session = (Astro.locals as any).session;
+const pay = await one<any>(env, 'SELECT * FROM payments WHERE id = ?', Astro.params.id);
+const p = pay ? await one<any>(env, 'SELECT * FROM projects WHERE id = ?', pay.project_id) : null;
+const allowed = session?.role === 'admin' || (session?.role === 'client' && p?.client_id === session.client_id);
+if (!pay || !p || !allowed || pay.status !== 'paye') return new Response('Reçu introuvable', { status: 404 });
+const c = await one<any>(env, 'SELECT * FROM clients WHERE id = ?', p.client_id);
+const legal = !!env.COMPANY_BCE;
+const d = (ms: number) => new Date(ms).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{legal ? 'Facture' : 'Reçu'} {pay.receipt_no || ''}</title>
+  </head>
+  <body>
+    <div class="sheet">
+      <div class="top">
+        <img src="/brand/logo-nom.svg" alt="Opal Creation Studio" height="56" />
+        <div class="doc"><h1>{legal ? 'Facture' : 'Reçu de paiement'}</h1><p>N° <b>{pay.receipt_no || '—'}</b></p><p>Payé le {d(pay.paid_at)}</p></div>
+      </div>
+      <div class="parties">
+        <div><span>De</span><b>{env.COMPANY_NAME || 'Opal Creation Studio'}</b><p>{env.COMPANY_ADDRESS || 'Bruxelles, Belgique'}</p>{env.COMPANY_BCE && <p>BCE {env.COMPANY_BCE}</p>}</div>
+        <div><span>Pour</span><b>{c?.company || c?.name}</b><p>{c?.name}</p><p>{c?.email}</p></div>
+      </div>
+      <table>
+        <thead><tr><th>Description</th><th>Montant</th></tr></thead>
+        <tbody><tr><td>{PAY_LABEL[pay.kind] || pay.kind} — site {planName(p.plan)}{p.discount && pay.kind !== 'abonnement' ? ' (tarif de lancement −30 %)' : ''}</td><td>{euro(pay.amount)}</td></tr></tbody>
+        <tfoot><tr><td>Total payé</td><td>{euro(pay.amount)}</td></tr></tfoot>
+      </table>
+      <p class="note">{env.COMPANY_VAT_NOTE || (legal ? '' : 'Reçu de paiement. La facture officielle sera émise dès l\'immatriculation de l\'entreprise (numéro BCE et mention TVA).')}</p>
+      <p class="note">Paiement par Stripe{pay.provider_ref && !String(pay.provider_ref).startsWith('test') ? ` · référence ${pay.provider_ref}` : ''}.</p>
+      <button onclick="window.print()">Imprimer ou enregistrer en PDF</button>
+    </div>
+  </body>
+</html>
+
+<style>
+  body { margin: 0; background: #f4f2f9; font-family: 'Montserrat', sans-serif; color: #2f2a45; }
+  .sheet { max-width: 760px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 44px; box-shadow: 0 20px 50px -30px rgb(34 31 51 / 0.5); position: relative; overflow: hidden; }
+  .sheet::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, #c9b8f2, #f3b9d8, #a9ddf0, #b5ebcf); }
+  .top { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .top img { height: 56px; width: auto; }
+  .doc { text-align: right; }
+  .doc h1 { margin: 0 0 6px; font-size: 1.5rem; }
+  .doc p { margin: 0; font-size: 0.9rem; color: #6b6680; }
+  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 36px 0; }
+  .parties span { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #8f88a8; }
+  .parties p { margin: 2px 0; font-size: 0.9rem; color: #6b6680; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid #eee; }
+  th:last-child, td:last-child { text-align: right; }
+  th { font-size: 0.75rem; text-transform: uppercase; color: #8f88a8; }
+  tfoot td { font-weight: 700; font-size: 1.1rem; border-bottom: 0; }
+  .note { font-size: 0.8rem; color: #6b6680; margin: 16px 0 0; }
+  button { margin-top: 24px; font: inherit; font-weight: 600; padding: 12px 22px; border-radius: 999px; border: 0; background: #221f33; color: #fff; cursor: pointer; }
+  @media print { body { background: #fff; } .sheet { box-shadow: none; margin: 0; } button { display: none; } }
+  @media (max-width: 560px) { .sheet { padding: 24px; } .parties { grid-template-columns: 1fr; } .doc { text-align: left; } }
+</style>

@@ -1,0 +1,17 @@
+---
+// Diamant: the canvas of the 3D layer and its loader. The 3D library (≈ 470 KB) is downloaded only
+// after the page has finished loading, when the browser is idle, and never in light mode.
+import { sceneKind, heroVariant } from '../lib/site';
+---
+{sceneKind && <canvas class="hero-3d" aria-hidden="true" data-scene={sceneKind} data-layout={heroVariant}></canvas>}
+{sceneKind && (
+  <script>
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas.hero-3d');
+    const root = document.documentElement;
+    if (canvas && !root.classList.contains('lite')) {
+      const go = () => import('../scripts/scene').then((m) => m.start(canvas)).catch(() => { /* the photo stays */ });
+      const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 1200));
+      if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
+    }
+  </script>
+)}

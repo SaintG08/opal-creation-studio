@@ -1,0 +1,18 @@
+/* Lumen — warm (café, restaurant, bakery). Default fonts: Fraunces + Montserrat (src/fonts/fraunces.css).
+   Core colours first; everything else derives from them, so Opale's design.palette can repaint the whole site. */
+:root {
+  --bg: #fbf7f0; --bg-2: #f6efe4; --ink: #2e2019; --ink-2: #5a4032; --muted: #7a6656;
+  --accent: #b35730; --accent-ink: #ffffff; --accent-hover: #93441f; --accent-2: #a14d29; --accent-text: #a14d29;
+  --line: #e6dccd; --line-strong: #cbbba6; --tag-bg: #e7eedf; --tag-ink: #4f6a43;
+  --dark: #2e2019; --dark-ink: #f6efe4; --dark-muted: #cdbfb0; --dark-title: #fff;
+  --radius: 22px; --radius-sm: 16px; --radius-img: 24px; --radius-field: 12px; --btn-radius: 999px;
+  --hero-radius: 28px 28px 140px 28px; --hero-radius-sm: 22px 22px 90px 22px; --hero-shadow: 0 30px 60px -30px rgb(46 32 25 / 0.55);
+  --hd-bg: var(--bg); --hd-ink: var(--ink); --hd-muted: var(--ink-2); --hd-line: var(--line);
+  --hero-bg: var(--bg-2); --hero-ink: var(--ink); --hero-muted: var(--ink-2);
+  --band-bg: var(--dark); --band-ink: var(--dark-ink); --band-title: #fff; --band-muted: var(--dark-muted);
+  --card-bg: var(--bg); --card-border: 1px solid var(--line);
+  --panel-bg: rgb(255 255 255 / 0.05); --panel-border: 1px solid rgb(255 255 255 / 0.12);
+  --rule: rgb(255 255 255 / 0.14); --closed: var(--dark-muted); --note: var(--dark-muted);
+  --field-bg: #fff; --focus-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+  --foot-bg: color-mix(in srgb, var(--dark) 82%, black); --foot-ink: var(--dark-muted); --foot-title: var(--dark-ink); --foot-muted: color-mix(in srgb, var(--dark-muted) 70%, var(--dark)); --foot-rule: rgb(255 255 255 / 0.12);
+}

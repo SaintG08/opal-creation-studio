@@ -1,0 +1,37 @@
+{
+  "$comment": "Vidéo test Diamant (Nouveauté avec le produit en vitrine 3D, 9:16, 15 s, ambiance élégante, voix off).",
+  "task_id": "test-diamant-produit",
+  "project_id": "",
+  "client": "exemple-chene",
+  "lang": "fr",
+  "mood": "elegante",
+  "caption": {
+    "text": "Nouveau : la planche à découper en chêne massif, huilée à la main dans notre atelier. Pièce unique, 49 €.",
+    "hashtags": ["chene", "faitmain", "bruxelles", "cadeau"]
+  },
+  "voice": {
+    "on": true,
+    "scenes": ["ouverture (nom)", "produit en 3D + titre", "détail", "appel à l'action"],
+    "lines": [
+      "",
+      "Nouveau chez Chêne Clair : la planche en chêne massif.",
+      "Chaque pièce est unique, huilée à la main dans notre atelier.",
+      "Disponible dès maintenant dans notre boutique en ligne."
+    ]
+  },
+  "props": {
+    "level": "diamant",
+    "template": "nouveaute",
+    "format": "9:16",
+    "seconds": 15,
+    "brand": { "name": "Chêne Clair", "tagline": "Menuiserie sur mesure", "contact": "chene-clair.be/boutique" },
+    "look": { "accent": "#a2602a", "accentInk": "#ffffff", "accent2": "#d79a5b", "bg": "#f3f0e8", "ink": "#1c1d1b", "dark": "#1c1d1b", "darkInk": "#f3f0e8", "font": "archivo" },
+    "text": {
+      "kicker": "Nouveau",
+      "headline": "La planche en chêne massif",
+      "sub": "Pièce unique, huilée à la main",
+      "cta": "Commander en ligne"
+    },
+    "photos": ["photos/cuisine-bois.jpg", "photos/about.jpg"]
+  }
+}

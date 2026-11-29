@@ -1,0 +1,99 @@
+---
+// Public pages (home, order, login, legal). Clean SaaS layout in the logo's colours.
+import '../styles/ui.css';
+import Logo from '../components/ui/Logo.astro';
+import { ArrowRight } from '@lucide/astro';
+
+interface Props { title?: string; description?: string; noindex?: boolean; bare?: boolean }
+const {
+  title = 'Opal Creation Studio · Sites web sur mesure pour entreprises, à Bruxelles',
+  description = 'Votre site professionnel en paiement unique, dans 6 langues, avec un aperçu gratuit avant de payer. Option Tranquillité : hébergement, domaine et modifications illimitées sous 24 h.',
+  noindex = false,
+  bare = false,
+} = Astro.props;
+const session = (Astro.locals as any).session;
+const nav = [
+  { label: 'La maquette', href: '/#maquette' },
+  { label: 'Les prix', href: '/#offre' },
+  { label: 'Tranquillité', href: '/#tranquillite' },
+  { label: 'FAQ', href: '/#faq' },
+];
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script is:inline>document.documentElement.classList.add('js')</script>
+    <slot name="head" />
+  </head>
+  <body class="min-h-dvh">
+    {Astro.slots.has('header') ? <slot name="header" /> : !bare && (
+      <header class="sticky top-0 z-40 border-b border-line/80 bg-white/85 backdrop-blur-md">
+        <div class="container-x flex h-16 items-center gap-6">
+          <a href="/" class="shrink-0" aria-label="Opal Creation Studio, accueil"><Logo height={46} /></a>
+          <nav class="hidden flex-1 items-center gap-1 md:flex" aria-label="Navigation principale">
+            {nav.map((n) => <a href={n.href} class="rounded-md px-3 py-2 text-[14px] text-ink-2 transition-colors hover:bg-paper hover:text-ink">{n.label}</a>)}
+          </nav>
+          <div class="ml-auto flex items-center gap-2">
+            <a href={session ? (session.role === 'admin' ? '/admin' : '/dashboard') : '/login'} class="btn btn-ghost hidden sm:inline-flex">{session ? 'Mon espace' : 'Connexion'}</a>
+            <a href="/commander" class="btn btn-primary">Mon aperçu gratuit <ArrowRight class="size-4" /></a>
+          </div>
+        </div>
+      </header>
+    )}
+
+    <main><slot /></main>
+
+    {!bare && (
+      <footer class="mt-24 border-t border-line bg-paper">
+        <div class="container-x grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+          <div>
+            <Logo height={34} />
+            <p class="mt-4 max-w-sm text-[14px] leading-relaxed text-muted">Sites web sur mesure pour indépendants et petites entreprises, dans 6 langues. Studio basé à Bruxelles, 100 % en ligne.</p>
+            <p class="mt-3 text-[14px]"><a class="link" href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a></p>
+          </div>
+          <nav class="grid content-start gap-2.5 text-[14px]" aria-label="Le studio">
+            <span class="text-[12px] font-medium text-faint">Le studio</span>
+            <a class="text-ink-2 hover:text-ink" href="/#offre">Offre et tarifs</a>
+            <a class="text-ink-2 hover:text-ink" href="/#tranquillite">Tranquillité</a>
+            <a class="text-ink-2 hover:text-ink" href="/commander">Demander un aperçu</a>
+            <a class="text-ink-2 hover:text-ink" href="/login">Connexion</a>
+          </nav>
+          <nav class="grid content-start gap-2.5 text-[14px]" aria-label="Informations">
+            <span class="text-[12px] font-medium text-faint">Informations</span>
+            <a class="text-ink-2 hover:text-ink" href="/conditions">Conditions générales</a>
+            <a class="text-ink-2 hover:text-ink" href="/mentions-legales">Mentions légales</a>
+            <a class="text-ink-2 hover:text-ink" href="/confidentialite">Vie privée</a>
+          </nav>
+        </div>
+        <div class="border-t border-line">
+          <div class="container-x flex flex-wrap justify-between gap-2 py-5 text-[12.5px] text-faint">
+            <span>© {year} Opal Creation Studio · Bruxelles</span>
+            <span>Paiements sécurisés par Stripe · Carte et Bancontact</span>
+          </div>
+        </div>
+      </footer>
+    )}
+
+    <script is:inline>
+      // reveal on scroll: elements marked data-reveal settle in when they enter the screen
+      (function () {
+        var els = document.querySelectorAll('[data-reveal]');
+        if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+        var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+        els.forEach(function (e) { io.observe(e); });
+        addEventListener('beforeprint', function () { els.forEach(function (e) { e.classList.add('in'); }); });
+      })();
+    </script>
+  </body>
+</html>

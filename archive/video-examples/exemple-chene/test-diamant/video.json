@@ -1,0 +1,35 @@
+{
+  "$comment": "Vidéo test Diamant (Coulisses en carrousel 3D, 9:16, 15 s, ambiance énergique, voix off).",
+  "task_id": "test-diamant",
+  "project_id": "",
+  "client": "exemple-chene",
+  "lang": "fr",
+  "mood": "energique",
+  "caption": {
+    "text": "De la planche brute à la cuisine posée : une semaine dans notre atelier de Forest. Devis gratuit sous 48 h.",
+    "hashtags": ["menuiserie", "surmesure", "boismassif", "bruxelles"]
+  },
+  "voice": {
+    "on": true,
+    "scenes": ["ouverture (nom)", "carrousel 3D", "appel à l'action"],
+    "lines": [
+      "",
+      "On dessine, on assemble, on pose. Et vous, vous profitez d'une cuisine faite pour vous.",
+      "Votre devis gratuit en quarante-huit heures, chez Chêne Clair."
+    ]
+  },
+  "props": {
+    "level": "diamant",
+    "template": "coulisses",
+    "format": "9:16",
+    "seconds": 15,
+    "brand": { "name": "Chêne Clair", "tagline": "Menuiserie sur mesure", "contact": "+32 2 000 00 02" },
+    "look": { "accent": "#a2602a", "accentInk": "#ffffff", "accent2": "#d79a5b", "bg": "#f3f0e8", "ink": "#1c1d1b", "dark": "#1c1d1b", "darkInk": "#f3f0e8", "font": "archivo" },
+    "text": {
+      "headline": "Une semaine à l'atelier",
+      "lines": ["On dessine", "On assemble", "On pose", "Vous profitez"],
+      "cta": "Devis gratuit en 48 h"
+    },
+    "photos": ["photos/about.jpg", "photos/escalier.jpg", "photos/cuisine-claire.jpg", "photos/cuisine-ilot.jpg"]
+  }
+}

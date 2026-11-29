@@ -1,0 +1,94 @@
+{
+  "demoNotice": "Site de démonstration réalisé par Opal Creation Studio — « Atelier Chêne Clair » est une entreprise fictive.",
+  "meta": {
+    "title": "Atelier Chêne Clair — Menuisier sur mesure à Bruxelles",
+    "description": "Menuiserie sur mesure à Bruxelles : cuisines, escaliers, dressings et rangements en bois massif. Devis gratuit sous 48 h."
+  },
+  "brand": {
+    "name": "Chêne Clair",
+    "prefix": "Atelier",
+    "tagline": "Menuiserie sur mesure",
+    "phone": "+32 2 000 00 02",
+    "phoneHref": "tel:+3220000002",
+    "email": "devis@chene-clair.example",
+    "address": "Rue de l'Exemple 7, 1190 Forest (atelier)",
+    "companyNumber": "BE 0000.000.000 (démo)"
+  },
+  "nav": [
+    { "label": "Services", "href": "#services" },
+    { "label": "Réalisations", "href": "#realisations" },
+    { "label": "Méthode", "href": "#methode" },
+    { "label": "Zone", "href": "#zone" }
+  ],
+  "hero": {
+    "kicker": "Menuisier à Bruxelles",
+    "title": "Du bois massif, fait sur mesure pour votre maison.",
+    "text": "Cuisines, escaliers, dressings et bibliothèques fabriqués dans notre atelier à Forest, puis posés chez vous. Un seul interlocuteur du premier croquis à la pose.",
+    "primary": { "label": "Demander un devis gratuit", "href": "#devis" },
+    "secondary": { "label": "Voir nos réalisations", "href": "#realisations" },
+    "image": "/img/demos/artisan/hero.webp",
+    "imageAlt": "Cuisine en bois massif avec îlot central",
+    "badges": [
+      { "value": "48 h", "label": "pour recevoir votre devis" },
+      { "value": "Massif", "label": "chêne, noyer, frêne" },
+      { "value": "Pose", "label": "par l'atelier, sans sous-traitance" }
+    ]
+  },
+  "services": {
+    "title": "Ce que nous fabriquons",
+    "items": [
+      { "title": "Cuisines", "text": "Façades, plans de travail et îlots en bois massif, adaptés à votre pièce au centimètre près." },
+      { "title": "Escaliers", "text": "Escaliers droits, quart tournant ou suspendus, et rénovation de marches existantes." },
+      { "title": "Dressings & placards", "text": "Rangements sous pente, dressings et placards qui utilisent chaque recoin." },
+      { "title": "Bibliothèques", "text": "Bibliothèques murales et meubles TV intégrés, avec éclairage si vous le souhaitez." },
+      { "title": "Portes intérieures", "text": "Portes sur mesure, coulissantes ou à galandage, et restauration de portes anciennes." },
+      { "title": "Petites réparations", "text": "Tiroir qui coince, marche qui grince, porte qui frotte : on passe aussi pour les petits travaux." }
+    ]
+  },
+  "projects": {
+    "title": "Réalisations",
+    "intro": "Quelques exemples du type de travaux que nous réalisons.",
+    "items": [
+      { "src": "/img/demos/artisan/cuisine-claire.webp", "alt": "Cuisine en frêne clair avec îlot", "title": "Cuisine en frêne", "place": "Uccle" },
+      { "src": "/img/demos/artisan/escalier.webp", "alt": "Escalier en chêne massif", "title": "Marches en chêne", "place": "Ixelles" },
+      { "src": "/img/demos/artisan/escalier-suspendu.webp", "alt": "Escalier suspendu avec garde-corps en acier", "title": "Escalier suspendu", "place": "Woluwe" },
+      { "src": "/img/demos/artisan/cuisine-ilot.webp", "alt": "Grande cuisine lumineuse avec îlot", "title": "Cuisine ouverte", "place": "Forest" },
+      { "src": "/img/demos/artisan/cage-escalier.webp", "alt": "Cage d'escalier en bois", "title": "Rénovation d'escalier", "place": "Etterbeek" },
+      { "src": "/img/demos/artisan/cuisine-bois.webp", "alt": "Cuisine rustique en bois", "title": "Cuisine de caractère", "place": "Saint-Gilles" }
+    ]
+  },
+  "method": {
+    "title": "Notre méthode",
+    "image": "/img/demos/artisan/atelier.webp",
+    "imageAlt": "Outils de menuiserie accrochés au mur de l'atelier",
+    "steps": [
+      { "title": "Visite et mesures", "text": "Nous venons chez vous, gratuitement, pour prendre les mesures et comprendre votre besoin." },
+      { "title": "Plan et devis", "text": "Vous recevez un plan et un devis détaillé sous 48 h. Le prix ne bouge plus ensuite." },
+      { "title": "Fabrication", "text": "Tout est fabriqué dans notre atelier de Forest, avec du bois issu de forêts gérées durablement." },
+      { "title": "Pose et finitions", "text": "Notre équipe pose et nettoie le chantier. Vous n'avez rien à faire." }
+    ]
+  },
+  "zone": {
+    "title": "Zone d'intervention",
+    "text": "Les 19 communes de Bruxelles et le Brabant wallon et flamand proche (jusqu'à 30 km de l'atelier).",
+    "communes": ["Forest", "Uccle", "Ixelles", "Saint-Gilles", "Etterbeek", "Woluwe", "Schaerbeek", "Anderlecht", "Waterloo", "Rhode-Saint-Genèse", "Linkebeek", "Drogenbos"]
+  },
+  "quote": {
+    "title": "Demander un devis gratuit",
+    "text": "Décrivez votre projet en quelques lignes. Ajoutez des mesures approximatives si vous les avez : nous vous rappelons sous 48 h.",
+    "fields": {
+      "name": "Nom",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "commune": "Commune",
+      "type": "Type de projet",
+      "message": "Votre projet"
+    },
+    "types": ["Cuisine", "Escalier", "Dressing / placard", "Bibliothèque", "Porte", "Réparation", "Autre"],
+    "submit": "Envoyer ma demande",
+    "demoMessage": "Ceci est un site de démonstration : le formulaire n'envoie rien. Sur un vrai site, la demande arrive directement dans la boîte e-mail de l'artisan."
+  },
+  "footer": {
+    "credits": "Photos : Unsplash"
+  }
+}

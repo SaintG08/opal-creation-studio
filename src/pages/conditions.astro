@@ -1,0 +1,71 @@
+---
+import Site from '../layouts/Site.astro';
+import site from '../content/site.json';
+import { PLANS, SUBSCRIPTION, euro, EXTRA_CORRECTION } from '../lib/pricing';
+const b = site.brand;
+---
+<Site title={`Conditions générales de vente — ${b.name}`} description="Conditions générales de vente d'Opal Creation Studio : aperçu gratuit, packs en paiement unique, option Tranquillité, propriété du site.">
+  <article class="container-x py-16">
+    <div class="prose-legal">
+      <p class="todo mb-6 inline-block px-3 py-2">Projet de conditions générales, à faire relire par un professionnel du droit avant le premier client.</p>
+      <h1>Conditions générales de vente</h1>
+      <p class="text-muted">Version du 27 novembre 2026.</p>
+
+      <h2>1. Qui sommes-nous</h2>
+      <p>{b.name}, <span class="todo">{b.legalName}</span>, <span class="todo">{b.address}</span>, numéro d'entreprise <span class="todo">{b.companyNumber}</span>, joignable à <a href={`mailto:${b.email}`}>{b.email}</a> (ci-après « le studio »).</p>
+      <p>Ces conditions s'appliquent aux prestations du studio pour des professionnels (indépendants, entreprises, associations) : la création de sites web et l'option d'accompagnement Tranquillité. Elles sont acceptées par le client lorsqu'il paie l'acompte ou active Tranquillité.</p>
+
+      <h2>2. Les packs (paiement unique)</h2>
+      <ul>
+        {Object.values(PLANS).map((p) => <li><strong>{p.name} ({p.label}) — {euro(p.site)}</strong> : {p.features.join(', ').toLowerCase()}.</li>)}
+      </ul>
+      <p>Le prix du pack couvre la création du site. Il n'y a pas d'abonnement obligatoire.</p>
+
+      <h2>3. Aperçu gratuit et commande</h2>
+      <p>Le client choisit son pack en ligne et crée son espace client. Le studio réalise un <strong>aperçu gratuit d'une page</strong>, sans engagement ; le client peut demander deux ajustements de cet aperçu. L'aperçu reste la propriété du studio tant que la commande n'est pas passée.</p>
+      <p>La commande est ferme lorsque le client valide l'aperçu dans son espace et paie l'acompte, en acceptant les présentes conditions.</p>
+
+      <h2>4. Paiement</h2>
+      <ul>
+        <li><strong>50 % d'acompte</strong> à la validation de l'aperçu, <strong>50 % de solde</strong> lorsque le client valide le site finalisé, avant la mise en ligne.</li>
+        <li>Deux séries de corrections sont incluses ; chaque série supplémentaire est facturée {euro(EXTRA_CORRECTION)}.</li>
+        <li>Les paiements se font en ligne (Stripe : carte, Bancontact). Un reçu, puis une facture dès que le statut du studio le permet, est émis à chaque paiement.</li>
+      </ul>
+
+      <h2>5. Langues</h2>
+      <p>Le site peut être livré dans six langues (français, néerlandais, anglais, espagnol, portugais, italien), sans supplément. Les traductions sont réalisées par intelligence artificielle à partir des textes validés par le client, puis contrôlées par une seconde relecture automatique ; elles ne sont pas relues par un traducteur humain. Le client est invité à les relire avant la mise en ligne et reste responsable des informations publiées sur son site.</p>
+
+      <h2>6. Contenus fournis par le client</h2>
+      <p>Le client fournit les contenus nécessaires (logo, photos, informations, prix) via son espace client et garantit en détenir les droits. Le délai de création démarre à la réception complète des contenus. Après 30 jours sans contenus malgré trois rappels, le projet est mis en pause ; l'acompte reste acquis.</p>
+
+      <h2>7. Option Tranquillité ({euro(SUBSCRIPTION.monthly)} par mois)</h2>
+      <ul>
+        <li><strong>Comprend :</strong> {SUBSCRIPTION.features.join(', ').toLowerCase()}.</li>
+        <li><strong>Modifications illimitées :</strong> une demande est un changement sur une page existante (texte, photo, prix, horaires) ; elle est traitée sous 24 h (jours ouvrables), dans l'ordre d'arrivée. Une nouvelle page ou fonction fait l'objet d'un devis.</li>
+        <li><strong>Durée :</strong> mensuelle, sans engagement. Elle commence à la mise en ligne (ou à l'activation, si elle est activée plus tard) et se renouvelle chaque mois jusqu'à résiliation, avec effet à la fin du mois payé.</li>
+        <li><strong>Nom de domaine :</strong> il est enregistré au nom du client. Tant que Tranquillité est active, le studio en règle le renouvellement.</li>
+      </ul>
+
+      <h2>8. Sans Tranquillité</h2>
+      <p>Le site est remis au client sur son propre compte d'hébergement (Cloudflare, gratuit pour un site vitrine), avec un guide. Le client gère alors lui-même son nom de domaine et ses mises à jour ; les modifications sont chiffrées à la demande.</p>
+
+      <h2>9. Retard ou échec de paiement</h2>
+      <p>En cas d'échec d'un paiement de Tranquillité, il est retenté et un rappel est envoyé après 3 puis 10 jours. Sans régularisation après 15 jours, les modifications sont suspendues. Les sommes impayées peuvent porter des intérêts de retard conformément à la législation belge sur les retards de paiement dans les transactions commerciales. Le site du client reste en ligne.</p>
+
+      <h2>10. Propriété</h2>
+      <p>Après paiement complet du pack, le client devient propriétaire du site livré (textes, images fournies, design de son site), avec ou sans Tranquillité. Le studio conserve ses modèles, outils et méthodes et peut présenter le site dans ses réalisations, sauf refus écrit du client.</p>
+
+      <h2>11. Communication</h2>
+      <p>Les échanges se font par écrit (espace client, formulaires, e-mail). Un assistant IA peut aider à préparer les réponses et le travail ; il se présente comme tel, et toute décision importante (devis, mise en ligne, réclamation) est validée par une personne du studio.</p>
+
+      <h2>12. Responsabilité</h2>
+      <p>Le studio s'engage à réaliser ses prestations avec soin. Sa responsabilité est limitée au montant payé par le client pour la prestation concernée au cours des 12 derniers mois. Le studio ne garantit pas un classement précis dans les moteurs de recherche.</p>
+
+      <h2>13. Données personnelles</h2>
+      <p>Le traitement des données est décrit dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+
+      <h2>14. Droit applicable</h2>
+      <p>Ces conditions sont soumises au droit belge. En cas de désaccord, les parties cherchent d'abord une solution amiable ; à défaut, les tribunaux de Bruxelles sont compétents.</p>
+    </div>
+  </article>
+</Site>
