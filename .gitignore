@@ -14,3 +14,4 @@ scrollcraft/builds/*/lab/
 # rendered test videos (archived video kit)
 *.mp4
 *.mov
+scrollcraft/builds/*/build.log
