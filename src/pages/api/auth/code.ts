@@ -23,5 +23,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (code) { const m = mail.code(env, code); await sendEmail(env, email, m.subject, m.html); }
   }
   const dev = isDev(env) && code ? `&dev=${code}` : '';
-  return redirect(`/login/verifier?email=${encodeURIComponent(email)}${dev}`, 303);
+  const suite = String(f.get('suite') || '').slice(0, 300);
+  const next = suite ? `&suite=${encodeURIComponent(suite)}` : '';
+  return redirect(`/login/verifier?email=${encodeURIComponent(email)}${dev}${next}`, 303);
 };

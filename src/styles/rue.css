@@ -145,7 +145,7 @@ body:has([data-rue]) { background: var(--rue-night); color: var(--rue-ink); }
 .rue-plan::after { content: ""; position: absolute; left: 22px; right: 22px; top: -1px; height: 2px; border-radius: 2px; background: var(--neon); box-shadow: 0 0 14px 1px var(--neon); }
 .rue-plan__name { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--rue-soft); }
 .rue-plan__name small { font-size: 12px; padding: 2px 9px; border-radius: 999px; color: var(--rue-night); background: var(--neon); }
-.rue-plan__price { font-variant-numeric: lining-nums tabular-nums; font-family: var(--rue-display); font-size: clamp(40px, 3.6vw, 54px); font-weight: 600; line-height: 1; color: var(--rue-ink); font-variant-numeric: tabular-nums; }
+.rue-plan__price { font-variant-numeric: tabular-nums; font-family: "Geist Variable", Geist, system-ui, sans-serif; letter-spacing: -0.03em; font-size: clamp(36px, 3.2vw, 48px); font-weight: 600; line-height: 1; color: var(--rue-ink); font-variant-numeric: tabular-nums; }
 .rue-plan ul { display: grid; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--rue-soft); }
 .rue-plan li { padding-left: 16px; position: relative; }
 .rue-plan li::before { content: ""; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--neon); }
@@ -261,7 +261,7 @@ body:has([data-rue]) { background: var(--rue-night); color: var(--rue-ink); }
 .rue-table table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px; }
 .rue-table th, .rue-table td { padding: 10px 12px; border-bottom: 1px solid var(--rue-line); text-align: left; color: var(--rue-soft); }
 .rue-table th { color: var(--rue-ink); font-weight: 500; }
-.rue-table th b { font-variant-numeric: lining-nums; font-family: var(--rue-display); font-size: 22px; font-weight: 600; }
+.rue-table th b { font-family: "Geist Variable", Geist, system-ui, sans-serif; font-size: 18px; font-weight: 600; }
 .rue-table td:first-child { color: var(--rue-ink); }
 
 /* ── téléphone ────────────────────────────────────────────── */
