@@ -11,6 +11,8 @@ const wanted = Astro.url.searchParams.get('pack') || 'opale';
 // trade chosen on the home page ("Café, restaurant"…), a starting point the client completes with their commune
 const metierParam = (Astro.url.searchParams.get('metier') || '').slice(0, 60);
 const metier = metierParam ? `${metierParam} à ` : '';
+// le nom du commerce tapé dans la rue de l'accueil (?nom=)
+const companyParam = (Astro.url.searchParams.get('nom') || '').slice(0, 60);
 const chosen = isPlan(wanted) ? wanted : 'opale';
 const plans = Object.entries(PLANS) as [keyof typeof PLANS, (typeof PLANS)[keyof typeof PLANS]][];
 const THEME_LOOK: Record<string, { colors: string[]; sample: string; font: string }> = {
@@ -143,7 +145,7 @@ const num = 'grid size-6 place-items-center rounded-full border border-line bg-p
         <p class="mt-2 text-[13.5px] text-muted">Votre e-mail crée votre espace client : vous y recevez un code de connexion, puis votre aperçu. Aucune publicité, aucune revente.</p>
         <div class="mt-5 grid gap-4 sm:grid-cols-2">
           <div><label class="label" for="name">Votre nom *</label><input class="input" id="name" name="name" required autocomplete="name" /></div>
-          <div><label class="label" for="company">Nom de l'entreprise</label><input class="input" id="company" name="company" autocomplete="organization" /></div>
+          <div><label class="label" for="company">Nom de l'entreprise</label><input class="input" id="company" name="company" autocomplete="organization" value={companyParam} /></div>
           <div><label class="label" for="email">E-mail *</label><input class="input" id="email" name="email" type="email" required autocomplete="email" /></div>
           <div><label class="label" for="phone">Téléphone (facultatif)</label><input class="input" id="phone" name="phone" type="tel" autocomplete="tel" /><p class="hint">Seulement pour l'afficher sur votre site. Nous ne vous appellerons pas.</p></div>
         </div>
