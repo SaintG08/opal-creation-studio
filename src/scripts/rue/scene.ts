@@ -16,7 +16,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BufferGeometry } from 'three';
 
-export type TradeId = 'cafe' | 'coiffure' | 'artisan';
+import type { TradeId } from './constants';
+export type { TradeId };
 
 // Néons dans les couleurs de la marque (les cinq pastels de l'opale), poussés pour la nuit.
 export const NEON = { lilac: '#c9a8ff', pink: '#ff8fc8', sky: '#7fd8ff', mint: '#7ff0c0', honey: '#ffd27a', white: '#fff4e6' };
@@ -55,8 +56,8 @@ export const SHOPS: Shop[] = [
 ];
 
 export const VISITOR = SHOPS.find((s) => s.key === 'visitor')!;
-/** Vitrine du visiteur, en coordonnées monde : centre et taille (pour projeter la maquette HTML dessus). */
-export const VISITOR_WINDOW = { x: VISITOR.x - 0.75, y: 1.78, z: -0.04, w: 4.4, h: 2.56 };
+import { VISITOR_WINDOW } from './constants';
+export { VISITOR_WINDOW };
 /** Lampadaires des étapes, d'ouest en est. */
 export const STEP_LAMPS = [84.5, 91.25, 97.75, 104.25];
 

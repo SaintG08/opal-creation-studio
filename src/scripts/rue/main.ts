@@ -1,7 +1,8 @@
 // Accueil « La rue » : une seule scène fixe, un seul espaceur, des fenêtres de texte posées sur la rue.
 // Le défilement pilote la caméra (le long de la rue), l'opacité des textes, la maquette dans la vitrine,
 // les lampadaires des étapes et la carte de navigation. Rien d'autre ne bouge dans le document.
-import { VISITOR_WINDOW, type TradeId } from './scene';
+import { VISITOR_WINDOW, type TradeId } from './constants';
+import type { Street } from './scene';
 
 type Trade = {
   id: TradeId; metier: string; brand: string; domain: string; nav: [string, string, string]; kicker: string;
@@ -109,14 +110,8 @@ export async function mountRue() {
   } catch { /* stockage indisponible */ }
   nameInput.value = name;
 
-  // ── la scène 3D (chargée à la demande ; sans WebGL, les affiches prennent le relais)
-  let street: Awaited<ReturnType<typeof import('./scene').createStreet>> | null = null;
-  try {
-    const { createStreet } = await import('./scene');
-    street = createStreet(canvas, { mobile: mobileQ.matches, reduce });
-  } catch { street = null; }
-  root.classList.toggle('rue--3d', !!street);
-  root.classList.toggle('rue--flat', !street);
+  // la scène 3D arrive après (chargée en arrière-plan) : la page se lit et défile tout de suite
+  let street: Street | null = null;
 
   // ── mesures
   let vh = innerHeight, vw = innerWidth;
@@ -131,10 +126,21 @@ export async function mountRue() {
   layout();
   addEventListener('resize', layout);
   // la rue n'apparaît qu'une fois ses shaders compilés (le fond peint en CSS la remplace jusque-là)
-  if (street) {
+  async function loadStreet() {
+    let s: Street | null = null;
+    try {
+      const { createStreet } = await import('./scene');
+      s = createStreet(canvas, { mobile: mobileQ.matches, reduce });
+    } catch { s = null; }
+    if (!s) { root!.classList.add('rue--flat'); return; }
+    s.resize(vw, vh);
+    keys = fitPeak(mobileQ.matches ? KEYS_MOBILE : KEYS_DESKTOP, s.camera.fov, vw / vh, mobileQ.matches);
     const c = camAt(keys, scrollY / vh);
-    street.camera.position.set(...c.p); street.camera.lookAt(...c.l);
-    await street.ready;
+    s.camera.position.set(...c.p); s.camera.lookAt(...c.l);
+    s.setName(name.trim() || 'Votre nom ici'); s.setTrade(trade.id);
+    await s.ready;
+    street = s;
+    root!.classList.add('rue--3d');
   }
   addEventListener('load', layout);
   document.fonts?.ready.then(layout);
@@ -290,4 +296,5 @@ export async function mountRue() {
   }
   requestAnimationFrame(frame);
   root.classList.add('rue--ready');
+  loadStreet();
 }
