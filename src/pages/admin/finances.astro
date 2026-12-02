@@ -56,7 +56,7 @@ const range = 12;
           {ahead ? (
             <dd class="kpi-delta mt-1.5"><ArrowUpRight class="size-3" aria-hidden="true" />{ahead}<span class="sr-only"> par rapport à {prevMonth}</span></dd>
           ) : (
-            <dd class="mt-1.5 text-[12px] text-muted">{o.oneTime.lastMonth ? <>En {prevMonth} : <span class="num">{euroFull(o.oneTime.lastMonth)}</span></> : `Rien en ${prevMonth}`}</dd>
+            <dd class="mt-1.5 text-[12px] text-muted">{o.oneTime.lastMonth ? <>En {prevMonth}&nbsp;: <span class="num">{euroFull(o.oneTime.lastMonth)}</span></> : `Rien en ${prevMonth}`}</dd>
           )}
         </div>
         <div class="min-w-0">

@@ -53,6 +53,8 @@ const kindLabel = (k: string) => KIND_LABEL[k as AgentKind] || k;
 const who = (j: any) => j.company || j.name || 'Studio';
 const initial = (name: string) => (name.trim()[0] || 'A').toUpperCase();
 const s = (n: number) => (n > 1 ? 's' : '');
+// « de Iris » devient « d'Iris » : élision devant une voyelle ou un h muet.
+const deNom = (name: string) => (/^[aeiouyhàâäéèêëîïôöûüù]/i.test(name.trim()) ? `d’${name}` : `de ${name}`);
 ---
 <Console area="admin" title="Agents" heading="Agents" lead="Chaque agent a son nom, son rôle et son propre jeton. Confiez-leur des dossiers et suivez leur charge." wide>
   <a slot="actions" class="btn btn-primary btn-sm" href="#nouvel-agent"><UserRoundPlus class="size-4" aria-hidden="true" />Nouvel agent</a>
@@ -62,10 +64,10 @@ const s = (n: number) => (n > 1 ? 's' : '');
       <div class="flex flex-wrap items-start gap-4">
         <span class="grid grid-cols-1 size-11 shrink-0 place-items-center rounded-2xl bg-lavender-soft text-lavender-ink"><KeyRound class="size-5" aria-hidden="true" /></span>
         <div class="min-w-0 flex-1">
-          <h2 id="jeton-title" class="font-display text-[26px] leading-tight font-medium">Jeton de {fresh.name}</h2>
+          <h2 id="jeton-title" class="font-display text-[26px] leading-tight font-medium">Jeton {deNom(fresh.name)}</h2>
           <p class="mt-1 text-[14px] text-ink-2">Il ne sera plus jamais affiché : nous n'en gardons qu'une empreinte. Copiez-le maintenant dans la configuration de l'agent.</p>
           <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-            <label class="sr-only" for="agent-token">Jeton de {fresh.name}</label>
+            <label class="sr-only" for="agent-token">Jeton {deNom(fresh.name)}</label>
             <input id="agent-token" class="input font-mono text-[13.5px]" readonly value={fresh.token} spellcheck="false" autocomplete="off" />
             <button type="button" class="btn btn-primary shrink-0" data-copy="#agent-token"><Copy class="size-4" aria-hidden="true" /><span data-copy-label>Copier le jeton</span></button>
           </div>

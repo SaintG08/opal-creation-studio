@@ -104,8 +104,8 @@ const confirmed = rows.filter((p) => p.status !== 'brouillon').length;
         <thead>
           <tr>
             <th scope="col">Client</th><th scope="col" class="hidden sm:table-cell">Niveau</th><th scope="col" class="hidden sm:table-cell">Statut</th>
-            <th scope="col" class="num">Montant</th><th scope="col" class="hidden lg:table-cell">Agent</th>
-            <th scope="col" class="hidden md:table-cell">Tranquillité</th><th scope="col" class="hidden xl:table-cell">Date</th>
+            <th scope="col" class="num">Montant</th><th scope="col" class="hidden xl:table-cell">Agent</th>
+            <th scope="col" class="hidden xl:table-cell">Tranquillité</th><th scope="col" class="hidden 2xl:table-cell">Date</th>
           </tr>
         </thead>
         <tbody>
@@ -124,13 +124,13 @@ const confirmed = rows.filter((p) => p.status !== 'brouillon').length;
                   <span class="font-medium">{euro(p.site_price || 0)}</span>
                   <span class="block text-[12px] text-muted">{pct}&nbsp;% réglé</span>
                 </td>
-                <td class="hidden lg:table-cell">{p.agent_name ? <span class="text-ink-2">{p.agent_name}</span> : <span class="text-muted">—</span>}</td>
-                <td class="hidden md:table-cell">
+                <td class="hidden xl:table-cell">{p.agent_name ? <span class="text-ink-2">{p.agent_name}</span> : <span class="text-muted">—</span>}</td>
+                <td class="hidden xl:table-cell">
                   {subActive(p.sub_status) || (p.sub_status && p.sub_status !== 'aucun')
                     ? <StatusBadge kind="sub" value={p.sub_status} />
                     : p.sub_wanted ? <span class="badge badge-progress">Choisie</span> : <span class="text-muted">—</span>}
                 </td>
-                <td class="hidden whitespace-nowrap xl:table-cell">
+                <td class="hidden whitespace-nowrap 2xl:table-cell">
                   <span class="block text-[13px]">{dateFr(p.created_at)}</span>
                   <span class="block text-[12px] text-muted">mise à jour {ago(p.updated_at)}</span>
                 </td>
