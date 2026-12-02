@@ -17,7 +17,8 @@ export const GET: APIRoute = async ({ params, locals }) => {
   return new Response(obj.body, {
     headers: {
       'Content-Type': file.type || 'application/octet-stream',
-      'Content-Disposition': `inline; filename="${encodeURIComponent(file.name)}"`,
+      // an SVG can carry scripts: it is only ever downloaded, never opened as a page (an <img> still shows it)
+      'Content-Disposition': `${file.type === 'image/svg+xml' ? 'attachment' : 'inline'}; filename="${encodeURIComponent(file.name)}"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",

@@ -1,4 +1,5 @@
-// Everything a logged-in client can do from their dashboard.
+// Everything a logged-in client can do from their dashboard. Each action answers with a redirect to the
+// page it came from (field "back", always a /dashboard page) carrying ?ok= or ?erreur= for the flash message.
 import type { APIRoute } from 'astro';
 import { getEnv, isDev, siteUrl } from '../../../lib/env';
 import { one, run, now } from '../../../lib/db';
@@ -6,12 +7,16 @@ import { createCheckout, createSubscriptionCheckout, stripeEnabled } from '../..
 import { euro, SUBSCRIPTION } from '../../../lib/pricing';
 import {
   approvePreview, requestPreviewChange, approveFinal, requestFinalCorrection, paymentPaid,
-  clientRequest, clientUrgent, logEvent, wantSubscription,
+  clientRequest, clientUrgent, logEvent, wantSubscription, requestSubscriptionCancel, undoSubscriptionCancel,
 } from '../../../lib/workflow';
 
 export const prerender = false;
 
+const NB = ' ';
 const txt = (v: FormDataEntryValue | null, max = 2000) => String(v ?? '').trim().slice(0, max);
+const dayFr = (ms: number) => new Date(ms).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+/** Only the client space's own pages are valid return addresses. */
+const BACK = /^\/dashboard(\/(projet|demandes|factures|site))?$/;
 
 export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const env = getEnv(locals);
@@ -21,10 +26,11 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const action = txt(f.get('action'), 40);
   const p = await one<any>(env, 'SELECT * FROM projects WHERE id = ? AND client_id = ?', txt(f.get('project'), 60), session.client_id);
   const client = await one<any>(env, 'SELECT * FROM clients WHERE id = ?', session.client_id);
-  const page = txt(f.get('back'), 60).startsWith('/dashboard') ? txt(f.get('back'), 60) : '/dashboard';
+  const back = txt(f.get('back'), 60);
+  const page = BACK.test(back) ? back : '/dashboard';
   const done = (msg: string) => redirect(`${page}?ok=${encodeURIComponent(msg)}`, 303);
   const fail = (msg: string) => redirect(`${page}?erreur=${encodeURIComponent(msg)}`, 303);
-  if (!p) return fail('Projet introuvable.');
+  if (!p || !client) return fail('Projet introuvable.');
 
   /** Sends the client to Stripe for a pending payment (or simulates it in test mode). */
   const checkout = async (pay: any) => {
@@ -33,41 +39,41 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       const url = pay.kind === 'abonnement'
         ? await createSubscriptionCheckout(env, {
           amount: pay.amount, label: `Opal Creation Studio — ${SUBSCRIPTION.name} (${who})`, paymentId: pay.id, projectId: p.id, email: client.email,
-          successUrl: `${siteUrl(env)}/dashboard/factures?ok=${encodeURIComponent(`${SUBSCRIPTION.name} activée, merci !`)}`, cancelUrl: `${siteUrl(env)}/dashboard/factures`,
+          successUrl: `${siteUrl(env)}/dashboard/factures?ok=${encodeURIComponent(`${SUBSCRIPTION.name} est activée, merci${NB}!`)}`, cancelUrl: `${siteUrl(env)}/dashboard/factures`,
         })
         : await createCheckout(env, {
-          amount: pay.amount, label: `Opal Creation Studio — ${pay.kind === 'acompte' ? 'Acompte 50 %' : pay.kind === 'solde' ? 'Solde 50 %' : 'Corrections'} (${who})`,
+          amount: pay.amount, label: `Opal Creation Studio — ${pay.kind === 'acompte' ? `Acompte 50${NB}%` : pay.kind === 'solde' ? `Solde 50${NB}%` : 'Corrections'} (${who})`,
           paymentId: pay.id, email: client.email,
-          successUrl: `${siteUrl(env)}/dashboard?ok=${encodeURIComponent('Paiement reçu, merci !')}`, cancelUrl: `${siteUrl(env)}/dashboard`,
+          successUrl: `${siteUrl(env)}${page}?ok=${encodeURIComponent(`Paiement reçu, merci${NB}!`)}`, cancelUrl: `${siteUrl(env)}${page}`,
         });
       return redirect(url, 303);
     }
     if (isDev(env)) {
       await paymentPaid(env, pay.id, 'test');
-      return done(`Mode test : paiement de ${euro(pay.amount)} simulé.`);
+      return done(`Mode test${NB}: paiement de ${euro(pay.amount)} simulé.`);
     }
-    return fail('Le paiement en ligne n\'est pas encore activé. Écrivez-nous.');
+    return fail(`Le paiement en ligne n'est pas encore activé. Écrivez-nous${NB}: nous vous envoyons les coordonnées bancaires.`);
   };
 
   try {
     switch (action) {
       case 'approve_preview':
         await approvePreview(env, p);
-        return done('Merci ! Réglez l\'acompte de 50 % pour lancer la création.');
+        return done(`Merci${NB}! Réglez l'acompte de 50${NB}% pour lancer la création.`);
       case 'change_preview': {
         const t = txt(f.get('text'));
         if (!t) return fail('Décrivez le changement souhaité.');
         await requestPreviewChange(env, p, t);
-        return done('Demande envoyée : votre aperçu ajusté arrive bientôt.');
+        return done(`Demande envoyée${NB}: votre aperçu ajusté arrive bientôt.`);
       }
       case 'approve_final':
         await approveFinal(env, p);
-        return done('Merci ! Réglez le solde : votre site sera ensuite mis en ligne.');
+        return done(`Merci${NB}! Réglez le solde${NB}: votre site sera ensuite mis en ligne.`);
       case 'correct_final': {
         const t = txt(f.get('text'));
         if (!t) return fail('Listez vos corrections.');
         await requestFinalCorrection(env, p, t);
-        return done('Corrections envoyées : la nouvelle version arrive bientôt.');
+        return done(`Corrections envoyées${NB}: la nouvelle version arrive bientôt.`);
       }
       case 'pay': {
         if (!f.get('cgv')) return fail('Merci d\'accepter les conditions générales de vente.');
@@ -78,15 +84,34 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       }
       case 'subscription': {
         const on = f.get('on') === '1';
-        if (on && p.status === 'livre' && !f.get('cgv')) return fail('Merci d\'accepter les conditions générales de vente.');
+        if (on && p.status === 'livre' && p.sub_status !== 'resiliation_prevue' && !f.get('cgv')) return fail('Merci d\'accepter les conditions générales de vente.');
+        const before = p.sub_status;
         const pay = await wantSubscription(env, p, on);
         if (pay) return checkout(pay);
-        return done(on ? `${SUBSCRIPTION.name} sera activée à la mise en ligne de votre site.` : `Option ${SUBSCRIPTION.name} retirée.`);
+        if (p.status !== 'livre') return done(on ? `${SUBSCRIPTION.name} démarrera à la mise en ligne de votre site.` : `Option ${SUBSCRIPTION.name} retirée.`);
+        if (on && before === 'resiliation_prevue') return done(`Résiliation annulée${NB}: ${SUBSCRIPTION.name} continue comme avant.`);
+        return done(on ? `${SUBSCRIPTION.name} est active.` : `Votre demande d'arrêt de ${SUBSCRIPTION.name} est enregistrée.`);
       }
-      case 'domain':
-        await run(env, 'UPDATE projects SET domain = ?, updated_at = ? WHERE id = ?', txt(f.get('domain'), 120), now(), p.id);
-        await logEvent(env, p.id, 'client', `Nom de domaine indiqué : ${txt(f.get('domain'), 120)}`);
-        return done('Nom de domaine enregistré.');
+      case 'cancel_subscription': {
+        // the confirmation box (or the checkbox without JavaScript) sends confirm=1
+        if (f.get('confirm') !== '1') return fail('Confirmez la résiliation pour l\'enregistrer.');
+        const r = await requestSubscriptionCancel(env, p.id, 'client');
+        if (r.status === 'resiliation_prevue') {
+          return done(`Résiliation enregistrée. ${SUBSCRIPTION.name} reste active jusqu'au ${dayFr(r.endsAt || now())}, sans autre prélèvement.`);
+        }
+        if (r.status === 'resilie') return done(`${SUBSCRIPTION.name} est arrêtée. Aucun prélèvement ne sera retenté.`);
+        return done(`Option ${SUBSCRIPTION.name} retirée.`);
+      }
+      case 'resume_subscription':
+        await undoSubscriptionCancel(env, p.id, 'client');
+        return done(`Résiliation annulée${NB}: ${SUBSCRIPTION.name} continue comme avant.`);
+      case 'domain': {
+        const d = txt(f.get('domain'), 120).replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+        if (d && !/^[a-z0-9à-ÿ-]+(\.[a-z0-9à-ÿ-]+)+$/i.test(d)) return fail(`Ce nom de domaine ne semble pas valide. Exemple${NB}: monentreprise.be`);
+        await run(env, 'UPDATE projects SET domain = ?, updated_at = ? WHERE id = ?', d, now(), p.id);
+        await logEvent(env, p.id, 'client', d ? `Nom de domaine indiqué${NB}: ${d}` : 'Nom de domaine retiré');
+        return done(d ? 'Nom de domaine enregistré.' : 'Nom de domaine retiré.');
+      }
       case 'urgent': {
         const t = txt(f.get('text'));
         if (!t) return fail('Décrivez le problème.');
@@ -98,7 +123,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         if (!d) return fail('Décrivez le changement.');
         await clientRequest(env, p, `${txt(f.get('type'), 40) || 'Modification'} — ${txt(f.get('page'), 60) || 'site'}`,
           { Page: txt(f.get('page'), 60), Type: txt(f.get('type'), 40), Changement: d });
-        return done('Demande envoyée : elle est traitée sous 24 h.');
+        return done(`Demande envoyée${NB}: elle est traitée sous 24${NB}h.`);
       }
       default:
         return fail('Action inconnue.');

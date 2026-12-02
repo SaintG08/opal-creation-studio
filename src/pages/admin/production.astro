@@ -1,72 +1,100 @@
 ---
-// Production: everything that waits for the founder's click (validate / correct / later), and the work in progress.
+// Production: what waits for the founder's click (validate / correct / later / reply), then the work at the
+// agents, each job with the agent in charge and a switch to give it to another one or to the shared queue.
 import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv } from '../../lib/env';
 import { all, parseObj } from '../../lib/db';
-import { PLANS, isPlan } from '../../lib/pricing';
 import { ON_VALIDATE } from '../../lib/insights';
+import { KIND_LABEL, parseKinds, type AgentKind } from '../../lib/agents';
 import { ago } from '../../lib/clientData';
-import { ExternalLink, Check, Clock, Wand, Hammer, CircleCheck } from '@lucide/astro';
+import { ExternalLink, Check, Clock, Wand, Hammer, CircleCheck, Bot, Send, FileText } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
-const q = `SELECT tasks.*, projects.plan, projects.id AS pid, clients.company, clients.name FROM tasks
-  LEFT JOIN projects ON projects.id = tasks.project_id LEFT JOIN clients ON clients.id = projects.client_id`;
-const [toValidate, atWork] = await Promise.all([
+const q = `SELECT tasks.*, projects.plan, projects.id AS pid, clients.company, clients.name, agents.name AS agent_name FROM tasks
+  LEFT JOIN projects ON projects.id = tasks.project_id LEFT JOIN clients ON clients.id = projects.client_id
+  LEFT JOIN agents ON agents.id = tasks.agent_id`;
+const [toValidate, atWork, agentRows] = await Promise.all([
   all<any>(env, `${q} WHERE tasks.stage = 'validation' AND tasks.status IN ('en_attente', 'plus_tard') AND tasks.kind != 'modification'
     ORDER BY CASE tasks.lane WHEN 'urgent' THEN 0 ELSE 1 END, CASE tasks.status WHEN 'plus_tard' THEN 1 ELSE 0 END, tasks.created_at`),
   all<any>(env, `${q} WHERE tasks.stage = 'agents' AND tasks.kind != 'modification' ORDER BY tasks.created_at`),
+  all<any>(env, 'SELECT id, name, kinds FROM agents WHERE active = 1 ORDER BY name COLLATE NOCASE'),
 ]);
+const agents = agentRows.map((a) => ({ id: a.id as string, name: a.name as string, kinds: parseKinds(a.kinds) }));
 const KIND: Record<string, [string, string]> = {
-  urgent: ['Problème signalé', 'badge-pink'], demande: ['Nouvelle demande', 'badge-butter'], apercu: ['Aperçu', 'badge-lavender'],
-  final: ['Site complet', 'badge-sky'], livraison: ['Mise en ligne', 'badge-mint'],
+  urgent: ['Problème signalé', 'badge-alert'], demande: ['Nouvelle demande', 'badge-wait'], apercu: ['Aperçu', 'badge-progress'],
+  final: ['Site complet', 'badge-info'], livraison: ['Mise en ligne', 'badge-ok'],
 };
-const VALIDATE: Record<string, string> = { demande: 'Accepter, lancer l\'aperçu', apercu: 'Valider, envoyer au client', final: 'Valider, montrer au client', livraison: 'Confirmer la mise en ligne' };
+const VALIDATE: Record<string, string> = {
+  demande: 'Accepter et lancer l\'aperçu', apercu: 'Valider et envoyer au client', final: 'Valider et montrer au client', livraison: 'Confirmer la mise en ligne',
+};
 const who = (t: any) => t.company || t.name || 'Client';
+const urgent = toValidate.filter((t) => t.lane === 'urgent').length;
 ---
-<Console area="admin" title="Production" heading="Production" lead="Ce qui attend ta validation, puis le travail en cours. Les demandes de modification ont leur propre file.">
-  <section>
-    <h2 class="mb-3 flex items-center gap-2 text-[15px] font-semibold"><CircleCheck class="size-4" />À valider <span class="badge badge-neutral">{toValidate.length}</span></h2>
-    {toValidate.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Rien à valider. Tout avance.</div>}
-    <div class="grid gap-3">
+<Console area="admin" title="Production" heading="Production" lead="Ce qui attend votre validation, puis le travail en cours chez les agents. Les demandes de modification ont leur propre file." wide>
+  <a slot="actions" class="btn btn-secondary btn-sm" href="/admin/agents"><Bot class="size-4" aria-hidden="true" />Agents</a>
+
+  <section aria-labelledby="validate-title">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h2 id="validate-title" class="flex items-center gap-2 text-[15px] font-semibold"><CircleCheck class="size-4" aria-hidden="true" />À valider</h2>
+      <span class="badge badge-neutral num">{toValidate.length}</span>
+      {urgent > 0 && <span class="badge badge-alert"><span class="badge-dot" aria-hidden="true"></span>{urgent} urgent{urgent > 1 ? 's' : ''}</span>}
+    </div>
+    {toValidate.length === 0 && (
+      <div class="card-muted empty">
+        <span class="empty-icon"><CircleCheck class="size-6" aria-hidden="true" /></span>
+        <p class="empty-title">Rien à valider</p>
+        <p class="empty-text">Les travaux rendus par les agents arriveront ici avant de partir chez le client.</p>
+      </div>
+    )}
+    <div class="grid grid-cols-1 gap-3">
       {toValidate.map((t) => {
-        const plan = isPlan(t.plan) ? PLANS[t.plan].name : '';
         const payload = parseObj(t.payload);
         return (
-          <article class="card p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class={`badge ${KIND[t.kind]?.[1] || 'badge-neutral'}`}>{KIND[t.kind]?.[0] || t.kind}</span>
-                  {plan && <span class="badge badge-neutral">{plan}</span>}
-                  {t.status === 'plus_tard' && <span class="badge badge-neutral"><Clock class="size-3" />Plus tard</span>}
-                  <span class="text-[12px] text-faint">{ago(t.created_at)}</span>
+          <article class:list={['card', { 'border-pink': t.lane === 'urgent' }]} aria-labelledby={`v-${t.id}`}>
+            <div class="card-body">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 basis-64">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class={`badge ${KIND[t.kind]?.[1] || 'badge-neutral'}`}>{KIND[t.kind]?.[0] || t.kind}</span>
+                    {t.plan && <StatusBadge kind="plan" value={t.plan} />}
+                    {t.status === 'plus_tard' && <span class="badge badge-off"><Clock class="size-3" aria-hidden="true" />Mis de côté</span>}
+                    <span class="text-[12px] text-muted">{ago(t.created_at)}</span>
+                  </div>
+                  <h3 id={`v-${t.id}`} class="mt-2 text-[15px] font-semibold">
+                    {t.pid ? <a class="hover:underline" href={`/admin/clients/${t.pid}`}>{who(t)}</a> : who(t)}
+                    <span class="font-normal text-ink-2"> · {t.title}</span>
+                  </h3>
+                  {t.summary && <p class="mt-1 text-[13.5px] text-muted">{t.summary}</p>}
+                  {t.agent_name && <p class="mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] text-ink-2"><Bot class="size-3.5" aria-hidden="true" />Rendu par {t.agent_name}</p>}
+                  {payload.instruction && <p class="note mt-3">Demandé : {payload.instruction}</p>}
                 </div>
-                <h3 class="mt-2 text-[15px] font-semibold">{t.pid ? <a class="hover:underline" href={`/admin/clients/${t.pid}`}>{who(t)}</a> : who(t)} · <span class="font-normal text-ink-2">{t.title}</span></h3>
-                {t.summary && <p class="mt-1 text-[13.5px] text-muted">{t.summary}</p>}
-                {payload.instruction && <p class="mt-2 rounded-lg border border-line bg-paper px-3 py-2 text-[13px]">Demandé : {payload.instruction}</p>}
+                {t.result_url && <a href={t.result_url} target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><ExternalLink class="size-3.5" aria-hidden="true" />Ouvrir le résultat</a>}
               </div>
-              {t.result_url && <a href={t.result_url} target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><ExternalLink class="size-3.5" />Ouvrir le résultat</a>}
             </div>
             {t.kind === 'urgent' ? (
-              <form method="POST" action="/api/admin/task" class="mt-4 grid gap-2">
+              <form method="POST" action="/api/admin/task" class="card-foot grid grid-cols-1 justify-stretch gap-2">
                 <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="repondre" />
-                <textarea class="textarea" name="text" required placeholder="Ta réponse au client (envoyée par e-mail)"></textarea>
-                <button class="btn btn-primary btn-sm w-fit" type="submit">Envoyer la réponse</button>
+                <label class="sr-only" for={`reply-${t.id}`}>Votre réponse au client</label>
+                <textarea class="textarea" id={`reply-${t.id}`} name="text" required placeholder="Votre réponse au client, envoyée par e-mail"></textarea>
+                <button class="btn btn-primary btn-sm w-fit" type="submit"><Send class="size-3.5" aria-hidden="true" />Envoyer la réponse</button>
               </form>
             ) : (
-              <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line-2 pt-4">
-                <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="valider" /><button class="btn btn-primary btn-sm" type="submit"><Check class="size-3.5" />{VALIDATE[t.kind] || 'Valider'}</button></form>
+              <div class="card-foot justify-start">
+                <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="valider" /><button class="btn btn-primary btn-sm" type="submit"><Check class="size-3.5" aria-hidden="true" />{VALIDATE[t.kind] || 'Valider'}</button></form>
                 {t.status !== 'plus_tard' && <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="plus_tard" /><button class="btn btn-ghost btn-sm" type="submit">Plus tard</button></form>}
                 <details class="w-full">
-                  <summary class="cursor-pointer text-[13px] text-ink-2">{t.kind === 'demande' ? 'Accepter avec une consigne' : 'Corriger : renvoyer au travail'}</summary>
-                  <form method="POST" action="/api/admin/task" class="mt-2 flex gap-2">
+                  <summary class="inline-flex min-h-11 items-center text-[13px] font-medium text-ink-2 hover:text-ink">{t.kind === 'demande' ? 'Accepter avec une consigne' : 'Corriger et renvoyer au travail'}</summary>
+                  <form method="POST" action="/api/admin/task" class="flex flex-col gap-2 sm:flex-row">
                     <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="corriger" />
-                    <input class="input" name="text" required placeholder={t.kind === 'demande' ? 'Ex : mettre la vitrine en avant' : 'Ta correction en une phrase'} />
-                    <button class="btn btn-secondary" type="submit">Envoyer</button>
+                    <label class="sr-only" for={`fix-${t.id}`}>{t.kind === 'demande' ? 'Consigne' : 'Correction'}</label>
+                    <input class="input" id={`fix-${t.id}`} name="text" required placeholder={t.kind === 'demande' ? 'Ex. : mettre la vitrine en avant' : 'La correction, en une phrase'} />
+                    <button class="btn btn-secondary shrink-0" type="submit">Envoyer</button>
                   </form>
                 </details>
-                <p class="w-full text-[12px] text-faint">Si tu valides : {ON_VALIDATE[t.kind] || 'la fiche est classée.'}</p>
+                <p class="w-full text-[12.5px] text-muted">Après validation : {ON_VALIDATE[t.kind] ? ON_VALIDATE[t.kind].charAt(0).toLowerCase() + ON_VALIDATE[t.kind].slice(1) : 'la fiche est classée.'}</p>
               </div>
             )}
           </article>
@@ -75,30 +103,61 @@ const who = (t: any) => t.company || t.name || 'Client';
     </div>
   </section>
 
-  <section class="mt-10">
-    <h2 class="mb-3 flex items-center gap-2 text-[15px] font-semibold"><Hammer class="size-4" />En fabrication <span class="badge badge-neutral">{atWork.length}</span></h2>
-    {atWork.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Aucun travail en cours.</div>}
-    <div class="grid gap-3">
+  <section class="mt-10" aria-labelledby="work-title">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h2 id="work-title" class="flex items-center gap-2 text-[15px] font-semibold"><Hammer class="size-4" aria-hidden="true" />En fabrication</h2>
+      <span class="badge badge-neutral num">{atWork.length}</span>
+    </div>
+    {atWork.length === 0 && (
+      <div class="card-muted empty">
+        <span class="empty-icon"><Hammer class="size-6" aria-hidden="true" /></span>
+        <p class="empty-title">Aucun travail en cours</p>
+        <p class="empty-text">Une demande acceptée ou un acompte payé crée la tâche suivante pour les agents.</p>
+      </div>
+    )}
+    <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {atWork.map((t) => (
-        <article class="card-flat p-5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class={`badge ${KIND[t.kind]?.[1] || 'badge-neutral'}`}>{KIND[t.kind]?.[0] || t.kind}</span>
-            <span class="badge badge-neutral">{t.status === 'en_cours' ? 'En cours' : 'À faire'}</span>
-            <span class="text-[12px] text-faint">{ago(t.created_at)}</span>
+        <article class="card-flat flex flex-col" aria-labelledby={`w-${t.id}`}>
+          <div class="card-body flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class={`badge ${KIND[t.kind]?.[1] || 'badge-neutral'}`}>{KIND[t.kind]?.[0] || t.kind}</span>
+              {t.status === 'en_cours'
+                ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>En cours</span>
+                : <span class="badge badge-wait"><span class="badge-dot" aria-hidden="true"></span>À faire</span>}
+              <span class="text-[12px] text-muted">{ago(t.created_at)}</span>
+            </div>
+            <h3 id={`w-${t.id}`} class="mt-2 text-[15px] font-semibold">
+              {t.pid ? <a class="hover:underline" href={`/admin/clients/${t.pid}`}>{who(t)}</a> : who(t)}
+              <span class="font-normal text-ink-2"> · {t.title}</span>
+            </h3>
+
+            <form method="POST" action="/api/admin/agents" class="mt-4 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="action" value="assign_task" /><input type="hidden" name="task" value={t.id} />
+              <div class="field min-w-0 flex-1 basis-48">
+                <label class="label" for={`ag-${t.id}`}>Agent</label>
+                <select class="select select-sm" id={`ag-${t.id}`} name="agent">
+                  <option value="" selected={!t.agent_id}>File commune</option>
+                  {agents.map((a) => <option value={a.id} selected={a.id === t.agent_id}>{a.name}{a.kinds.includes(t.kind as AgentKind) ? '' : ' (autre type)'}</option>)}
+                  {t.agent_id && !agents.some((a) => a.id === t.agent_id) && <option value={t.agent_id} selected disabled>{t.agent_name || 'Agent désactivé'}</option>}
+                </select>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="submit">Attribuer</button>
+            </form>
+            {agents.length === 0 && <p class="hint">Aucun agent nommé : <a class="link" href="/admin/agents#nouvel-agent">créer un agent</a>.</p>}
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              {t.kind === 'apercu' && <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="auto_apercu" /><button class="btn btn-secondary btn-sm" type="submit"><Wand class="size-3.5" aria-hidden="true" />Générer la planche d'aperçu</button></form>}
+              {t.kind === 'final' && t.pid && <a class="btn btn-secondary btn-sm" href={`/admin/clients/${t.pid}#brief`}><FileText class="size-3.5" aria-hidden="true" />Brief de production</a>}
+              {t.kind === 'final' && <code class="kbd">npm run site -- init {t.id}</code>}
+            </div>
           </div>
-          <h3 class="mt-2 text-[15px] font-semibold">{t.pid ? <a class="hover:underline" href={`/admin/clients/${t.pid}`}>{who(t)}</a> : who(t)} · <span class="font-normal text-ink-2">{t.title}</span></h3>
-          <div class="mt-3 flex flex-wrap items-center gap-2">
-            {t.kind === 'apercu' && <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="auto_apercu" /><button class="btn btn-secondary btn-sm" type="submit"><Wand class="size-3.5" />Générer la planche d'aperçu</button></form>}
-            {t.kind === 'final' && t.pid && <a class="btn btn-secondary btn-sm" href={`/admin/clients/${t.pid}#brief`}>Brief de production</a>}
-            {t.kind === 'final' && <code class="kbd">npm run site -- init {t.id}</code>}
-          </div>
-          <details class="mt-3">
-            <summary class="cursor-pointer text-[13px] text-ink-2">Rendre le résultat à la main</summary>
-            <form method="POST" action="/api/admin/result" class="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <details class="card-foot block">
+            <summary class="inline-flex min-h-11 items-center text-[13px] font-medium text-ink-2 hover:text-ink">Rendre le résultat à la main</summary>
+            <form method="POST" action="/api/admin/result" class="mt-2 grid grid-cols-1 gap-2 pb-1 sm:grid-cols-2">
               <input type="hidden" name="id" value={t.id} />
-              <input class="input" type="url" name="url" required placeholder="https://… (aperçu, site)" />
-              <input class="input" name="summary" placeholder="Résumé en une phrase" />
-              <button class="btn btn-secondary" type="submit">Envoyer en validation</button>
+              <div class="field"><label class="label" for={`url-${t.id}`}>Lien</label><input class="input" type="url" id={`url-${t.id}`} name="url" required placeholder="https://" /></div>
+              <div class="field"><label class="label" for={`sum-${t.id}`}>Résumé <span class="label-opt">(facultatif)</span></label><input class="input" id={`sum-${t.id}`} name="summary" placeholder="Une phrase" /></div>
+              <button class="btn btn-secondary btn-sm w-fit sm:col-span-2" type="submit">Envoyer en validation</button>
             </form>
           </details>
         </article>

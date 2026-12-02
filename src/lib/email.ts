@@ -126,6 +126,12 @@ export const mail = {
     subject: 'Votre message est transmis en priorité',
     html: layout('Message transmis en priorité', p('Votre message est transmis en priorité à l\'équipe. Vous recevez une réponse très rapidement.'), env),
   }),
+  /** Tranquillité cancelled (planned at period end, or immediate): one paragraph per line */
+  subscriptionCancel: (env: Env, lines: string[]) => ({
+    subject: 'Tranquillité : résiliation enregistrée',
+    html: layout('Résiliation de Tranquillité', lines.map((l) => p(esc(l))).join('') +
+      button(`${siteUrl(env)}/dashboard/factures`, 'Voir mon abonnement'), env),
+  }),
   reply: (env: Env, text: string) => ({
     subject: 'Réponse d\'Opal Creation Studio',
     html: layout('Notre réponse', esc(text).split(/\n+/).map((l) => p(l)).join(''), env),

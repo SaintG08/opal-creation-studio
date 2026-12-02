@@ -1,0 +1,223 @@
+---
+// Finances of the studio: one-time sales and Tranquillité, always apart, then the subscription rate.
+// Every figure comes from src/lib/finance.ts; this page only runs the queries and draws.
+import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
+import FinanceChart from './_components/FinanceChart.astro';
+import TierChart from './_components/TierChart.astro';
+import { getEnv } from '../../lib/env';
+import { all } from '../../lib/db';
+import { financeOverview, monthKey, monthLabel, shiftMonth, monthlySeries, subscriptionRateSeries, tierBreakdown, type PaymentRow, type ProjectRow } from '../../lib/finance';
+import { expireSubscriptions, PAY_LABEL } from '../../lib/workflow';
+import { SUBSCRIPTION } from '../../lib/pricing';
+import { mergeSeries, euroFull, percent, COLORS } from './_lib/charts';
+import { dateFr } from '../../lib/clientData';
+import { TrendingUp, Repeat, Gauge, ArrowUpRight, ReceiptText } from '@lucide/astro';
+export const prerender = false;
+
+const env = getEnv(Astro.locals);
+await expireSubscriptions(env);
+const nowMs = Date.now();
+const [payments, projects, recent] = await Promise.all([
+  all<PaymentRow>(env, 'SELECT project_id, kind, amount, status, created_at, paid_at FROM payments'),
+  all<ProjectRow>(env, `SELECT id, plan, status, site_price, monthly_price, sub_status, sub_started_at, sub_ended_at, delivered_at, created_at, updated_at
+    FROM projects WHERE status != 'brouillon'`),
+  all<any>(env, `SELECT payments.id, payments.kind, payments.amount, payments.paid_at, payments.receipt_no, projects.id AS pid, clients.company, clients.name
+    FROM payments JOIN projects ON projects.id = payments.project_id JOIN clients ON clients.id = projects.client_id
+    WHERE payments.status = 'paye' ORDER BY payments.paid_at DESC LIMIT 8`),
+]);
+const o = financeOverview(projects, payments, nowMs);
+const rows = mergeSeries(monthlySeries(payments, 24, nowMs), subscriptionRateSeries(projects, 24, nowMs));
+const tiers = tierBreakdown(projects, payments);
+
+// a month still running is only compared when it already beats the previous one; otherwise the previous month is shown as is
+const prevMonth = monthLabel(shiftMonth(monthKey(nowMs), -1)).longLabel.split(" ")[0];
+const ahead = o.oneTime.lastMonth > 0 && o.oneTime.thisMonth > o.oneTime.lastMonth
+  ? `+${Math.round(((o.oneTime.thisMonth - o.oneTime.lastMonth) / o.oneTime.lastMonth) * 100)} %` : null;
+const paymentsWord = (n: number) => `${n} paiement${n > 1 ? 's' : ''}`;
+const RANGES = [6, 12, 24];
+const range = 12;
+---
+<Console area="admin" title="Finances" heading="Finances" lead="Les sites se paient une fois, Tranquillité chaque mois. Les deux revenus restent séparés, du chiffre clé jusqu'au graphique." wide>
+  <a slot="actions" class="btn btn-secondary btn-sm" href="/admin/factures"><ReceiptText class="size-4" aria-hidden="true" />Toutes les factures</a>
+
+  <!-- key figures, in three separate blocks -->
+  <section aria-labelledby="kpi-title" class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <h2 id="kpi-title" class="sr-only">Chiffres clés</h2>
+
+    <article class="card kpi-accent relative p-5 sm:p-6">
+      <p class="kpi-label"><span class="kpi-icon" style="color:#5b469c;background:#f1ecfd"><TrendingUp aria-hidden="true" /></span>Ventes uniques</p>
+      <p class="mt-4 text-[13px] text-muted">Encaissé depuis le début</p>
+      <p class="num mt-1 text-[clamp(1.75rem,1.4rem+1vw,2.25rem)] leading-none font-semibold tracking-[-0.035em]">{euroFull(o.oneTime.paid)}</p>
+      <dl class="mt-5 grid grid-cols-2 gap-4 border-t border-line-2 pt-4">
+        <div class="min-w-0">
+          <dt class="text-[12.5px] text-muted">Ce mois-ci</dt>
+          <dd class="num mt-1 text-[17px] font-semibold">{euroFull(o.oneTime.thisMonth)}</dd>
+          {ahead ? (
+            <dd class="kpi-delta mt-1.5"><ArrowUpRight class="size-3" aria-hidden="true" />{ahead}<span class="sr-only"> par rapport à {prevMonth}</span></dd>
+          ) : (
+            <dd class="mt-1.5 text-[12px] text-muted">{o.oneTime.lastMonth ? <>En {prevMonth} : <span class="num">{euroFull(o.oneTime.lastMonth)}</span></> : `Rien en ${prevMonth}`}</dd>
+          )}
+        </div>
+        <div class="min-w-0">
+          <dt class="text-[12.5px] text-muted">En attente</dt>
+          <dd class="num mt-1 text-[17px] font-semibold">{euroFull(o.oneTime.pending)}</dd>
+          <dd class="mt-1.5 text-[12px] text-muted">{o.oneTime.pendingCount ? paymentsWord(o.oneTime.pendingCount) : 'Aucun paiement'}</dd>
+        </div>
+      </dl>
+    </article>
+
+    <article class="card relative p-5 sm:p-6">
+      <p class="kpi-label"><span class="kpi-icon"><Repeat aria-hidden="true" /></span>Revenu récurrent · {SUBSCRIPTION.name}</p>
+      <p class="mt-4 text-[13px] text-muted">Revenu mensuel récurrent</p>
+      <p class="num mt-1 text-[clamp(1.75rem,1.4rem+1vw,2.25rem)] leading-none font-semibold tracking-[-0.035em]">{euroFull(o.recurring.mrr)}<span class="ml-1 text-[15px] font-medium tracking-normal text-muted">/mois</span></p>
+      <dl class="mt-5 grid grid-cols-2 gap-4 border-t border-line-2 pt-4">
+        <div class="min-w-0">
+          <dt class="text-[12.5px] text-muted">Sur un an</dt>
+          <dd class="num mt-1 text-[17px] font-semibold">{euroFull(o.recurring.arr)}</dd>
+          <dd class="mt-1.5 text-[12px] text-muted">si rien ne change</dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-[12.5px] text-muted">Encaissé</dt>
+          <dd class="num mt-1 text-[17px] font-semibold">{euroFull(o.recurring.collected)}</dd>
+          <dd class="mt-1.5 text-[12px] text-muted">dont {euroFull(o.recurring.collectedThisMonth)} ce mois-ci</dd>
+        </div>
+      </dl>
+    </article>
+
+    <article class="card relative p-5 sm:p-6">
+      <p class="kpi-label"><span class="kpi-icon" style="color:#1f6683;background:#e6f5f9"><Gauge aria-hidden="true" /></span>Taux d'abonnement actif</p>
+      <p class="mt-4 text-[13px] text-muted">Abonnés parmi les sites livrés</p>
+      <p class="num mt-1 text-[clamp(1.75rem,1.4rem+1vw,2.25rem)] leading-none font-semibold tracking-[-0.035em]">{percent(o.rate.rate)}</p>
+      <div class="progress progress-leaf mt-3" role="progressbar" aria-label="Taux d'abonnement actif" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((o.rate.rate ?? 0) * 100)}>
+        <div class="progress-bar" style={`transform:scaleX(${o.rate.rate ?? 0})`}></div>
+      </div>
+      <dl class="mt-4 grid grid-cols-2 gap-4 border-t border-line-2 pt-4">
+        <div class="min-w-0">
+          <dt class="text-[12.5px] text-muted">Abonnés actifs</dt>
+          <dd class="num mt-1 text-[17px] font-semibold">{o.rate.active} <span class="text-[13px] font-normal text-muted">sur {o.rate.delivered}</span></dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-[12.5px] text-muted">À surveiller</dt>
+          <dd class="mt-1 text-[13px] leading-snug">
+            {o.recurring.cancelling || o.recurring.unpaid ? (
+              <span class="block">{o.recurring.cancelling} résiliation{o.recurring.cancelling > 1 ? 's' : ''} prévue{o.recurring.cancelling > 1 ? 's' : ''}</span>
+              <span class="block">{o.recurring.unpaid} paiement{o.recurring.unpaid > 1 ? 's' : ''} en échec</span>
+            ) : <span class="text-muted">Rien à signaler</span>}
+          </dd>
+        </div>
+      </dl>
+    </article>
+  </section>
+
+  <!-- period: one row above the charts it scopes -->
+  <div class="mt-9 mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="section-title text-[1.75rem]">Évolution</h2>
+      <p class="mt-1 text-[13.5px] text-muted">Montants encaissés, mois par mois, sur les <span data-fin-range-label>{range} derniers mois</span>.</p>
+    </div>
+    <div class="tabs tabs-sm fin-js-only" role="group" aria-label="Période des graphiques" data-fin-range-group>
+      {RANGES.map((m) => <button type="button" class="tab" data-fin-range={m} aria-pressed={m === range ? 'true' : 'false'}>{m} mois</button>)}
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <section class="card lg:col-span-2" aria-labelledby="c-revenue">
+      <div class="card-head">
+        <h3 id="c-revenue" class="card-title">Évolution des revenus</h3>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-item"><span class="legend-swatch fin-swatch-line" style={`--swatch:${COLORS.oneTime}`}></span>Ventes uniques</span>
+          <span class="legend-item"><span class="legend-swatch fin-swatch-line" style={`--swatch:${COLORS.recurring}`}></span>{SUBSCRIPTION.name}</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <FinanceChart kind="revenue" rows={rows} range={range} follow table label="Évolution des revenus, ventes uniques et abonnements Tranquillité" height={280} heightSm={230} />
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="c-stack">
+      <div class="card-head">
+        <h3 id="c-stack" class="card-title">Ventes uniques et abonnements</h3>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-item"><span class="legend-swatch" style={`--swatch:${COLORS.oneTime}`}></span>Ventes</span>
+          <span class="legend-item"><span class="legend-swatch" style={`--swatch:${COLORS.recurring}`}></span>{SUBSCRIPTION.name}</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <FinanceChart kind="stack" rows={rows} range={range} follow table label="Encaissé par mois, barres empilées : ventes uniques puis Tranquillité" height={250} heightSm={220} />
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="c-rate">
+      <div class="card-head">
+        <h3 id="c-rate" class="card-title">Taux d'abonnement actif</h3>
+        <p class="text-[12.5px] text-muted">Abonnés ÷ sites en ligne, en fin de mois</p>
+      </div>
+      <div class="card-body">
+        <FinanceChart kind="rate" rows={rows} range={range} follow table label="Taux d'abonnement actif en fin de mois" height={250} heightSm={220} />
+      </div>
+    </section>
+
+    <section class="card lg:col-span-2" aria-labelledby="c-tiers">
+      <div class="card-head">
+        <h3 id="c-tiers" class="card-title">Répartition par niveau</h3>
+        <p class="text-[12.5px] text-muted">Depuis le début · commandes confirmées</p>
+      </div>
+      <div class="card-body">
+        <TierChart tiers={tiers} />
+        <details class="fin-data">
+          <summary class="fin-data-summary">Voir les chiffres en tableau</summary>
+          <div class="table-wrap mt-3 shadow-none">
+            <table class="table table-compact">
+              <caption class="sr-only">Répartition par niveau</caption>
+              <thead><tr><th scope="col">Niveau</th><th scope="col" class="num">Ventes uniques</th><th scope="col" class="num">Part</th><th scope="col" class="num">Projets</th><th scope="col" class="num">En ligne</th><th scope="col" class="num">{SUBSCRIPTION.name}</th></tr></thead>
+              <tbody>
+                {tiers.map((t) => (
+                  <tr><th scope="row" class="font-medium">{t.name}</th><td class="num">{euroFull(t.revenue)}</td><td class="num">{percent(t.share)}</td><td class="num">{t.count}</td><td class="num">{t.delivered}</td><td class="num">{euroFull(t.recurring)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <section class="mt-9" aria-labelledby="recent-title">
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <h2 id="recent-title" class="section-title text-[1.75rem]">Derniers encaissements</h2>
+      <a class="link inline-flex min-h-11 items-center text-[13.5px]" href="/admin/factures">Voir toutes les factures</a>
+    </div>
+    {recent.length === 0 ? (
+      <div class="card-muted empty">
+        <p class="empty-title">Aucun encaissement</p>
+        <p class="empty-text">Les acomptes, soldes et mois de {SUBSCRIPTION.name} apparaîtront ici dès le premier paiement.</p>
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Client</th><th scope="col" class="hidden sm:table-cell">Type</th><th scope="col" class="hidden md:table-cell">Reçu</th><th scope="col" class="hidden lg:table-cell">Date</th><th scope="col" class="num">Montant</th></tr></thead>
+          <tbody>
+            {recent.map((x) => (
+              <tr>
+                <td class="max-w-[14rem]">
+                  <a class="row-link block truncate font-medium hover:underline" href={`/admin/clients/${x.pid}`}>{x.company || x.name}</a>
+                  <span class="block truncate text-[12px] text-muted sm:hidden">{PAY_LABEL[x.kind] || x.kind}{x.paid_at ? ` · ${dateFr(x.paid_at)}` : ""}</span>
+                </td>
+                <td class="hidden sm:table-cell">
+                  <span class="inline-flex items-center gap-2 whitespace-nowrap">
+                    <span class="size-2 shrink-0 rounded-full" style={`background:${x.kind === 'abonnement' ? COLORS.recurring : COLORS.oneTime}`} aria-hidden="true"></span>
+                    {PAY_LABEL[x.kind] || x.kind}
+                  </span>
+                </td>
+                <td class="hidden font-mono text-[12.5px] text-muted md:table-cell">{x.receipt_no || '—'}</td>
+                <td class="hidden text-muted lg:table-cell">{x.paid_at ? dateFr(x.paid_at) : '—'}</td>
+                <td class="num font-medium">{euroFull(x.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+</Console>

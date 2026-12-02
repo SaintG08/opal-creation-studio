@@ -1,0 +1,217 @@
+---
+// Shared behaviours, loaded once by Site.astro and Console.astro. Pages only write markup:
+//
+// Tabs (WAI-ARIA, arrows / Home / End; without JS every panel stays visible):
+//   <div data-tabs>
+//     <div class="tabs" role="tablist" aria-label="…">
+//       <button class="tab" role="tab" id="t-a" aria-controls="p-a" aria-selected="true">A</button> …
+//     </div>
+//     <div class="tab-panel is-active" role="tabpanel" id="p-a" aria-labelledby="t-a">…</div> …
+//   </div>
+//   events on the [data-tabs] element: listen to "tabs:change" ({ tab, panel, value }),
+//   dispatch "tabs:select" ({ value } = a tab's data-value or id) to select one from a script.
+//
+// Dialogs: <button data-dialog-open="faq">  ·  <dialog class="dialog" id="faq"> … <button data-dialog-close>
+//   (Esc and a click outside close it; focus comes back to the opener.)
+// Confirmation before a form is sent:
+//   <form data-confirm="Résilier Tranquillité ?" data-confirm-text="…" data-confirm-ok="Résilier" data-confirm-tone="danger">
+// Copy to the clipboard: <button data-copy="#token">…<span data-copy-label>Copier</span></button>  (or data-copy="text")
+// Reveal on scroll: data-reveal (with style="--d:1" for a stagger).
+---
+<p id="ui-live" class="sr-only" aria-live="polite"></p>
+
+<script>
+  const live = document.getElementById('ui-live');
+  const announce = (text: string) => {
+    if (!live) return;
+    live.textContent = '';
+    window.setTimeout(() => { live.textContent = text; }, 30);
+  };
+
+  /* ── tabs ─────────────────────────────────────────────── */
+  function initTabs(root: HTMLElement) {
+    if (root.dataset.tabsReady) return;
+    const list = root.querySelector<HTMLElement>('[role="tablist"]');
+    if (!list) return;
+    root.dataset.tabsReady = '1';
+    const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const panelOf = (t: HTMLElement) => {
+      const id = t.getAttribute('aria-controls');
+      return id ? document.getElementById(id) : null;
+    };
+    const select = (tab: HTMLElement, opts: { focus?: boolean; emit?: boolean } = {}) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const p = panelOf(t);
+        if (p) {
+          p.classList.toggle('is-active', on);
+          p.hidden = !on;
+        }
+      });
+      if (opts.focus) tab.focus();
+      if (opts.emit !== false) {
+        root.dispatchEvent(new CustomEvent('tabs:change', { bubbles: true, detail: { tab, panel: panelOf(tab), value: tab.dataset.value ?? tab.id } }));
+      }
+    };
+    tabs.forEach((t) => {
+      const p = panelOf(t);
+      if (p && !p.hasAttribute('tabindex')) p.tabIndex = 0;
+      t.addEventListener('click', (e) => {
+        if (t instanceof HTMLAnchorElement) e.preventDefault();
+        select(t);
+      });
+    });
+    list.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(document.activeElement as HTMLElement);
+      if (i < 0) return;
+      const vertical = list.getAttribute('aria-orientation') === 'vertical';
+      let j = -1;
+      if (e.key === (vertical ? 'ArrowDown' : 'ArrowRight')) j = (i + 1) % tabs.length;
+      else if (e.key === (vertical ? 'ArrowUp' : 'ArrowLeft')) j = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = tabs.length - 1;
+      if (j < 0) return;
+      e.preventDefault();
+      select(tabs[j], { focus: true });
+    });
+    root.addEventListener('tabs:select', ((e: CustomEvent<{ value?: string }>) => {
+      const v = e.detail?.value;
+      const tab = tabs.find((t) => (t.dataset.value ?? t.id) === v);
+      if (tab) select(tab);
+    }) as EventListener);
+    select(tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0], { emit: false });
+  }
+  document.querySelectorAll<HTMLElement>('[data-tabs]').forEach(initTabs);
+
+  /* ── dialogs ──────────────────────────────────────────── */
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element | null;
+    if (!target) return;
+    const opener = target.closest<HTMLElement>('[data-dialog-open]');
+    if (opener) {
+      const d = document.getElementById(opener.dataset.dialogOpen || '');
+      if (d instanceof HTMLDialogElement && typeof d.showModal === 'function') {
+        e.preventDefault();
+        if (!d.open) d.showModal();
+      }
+      return;
+    }
+    const closer = target.closest<HTMLElement>('[data-dialog-close]');
+    if (closer) {
+      const d = closer.closest('dialog');
+      if (d) {
+        e.preventDefault();
+        d.close(closer.dataset.dialogClose || '');
+      }
+      return;
+    }
+    // a click on the backdrop (outside the box) closes a .dialog
+    if (target instanceof HTMLDialogElement && target.open && target.classList.contains('dialog') && (e.clientX || e.clientY)) {
+      const r = target.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) target.close();
+    }
+    // a link inside a popover menu (site menu, console drawer) closes it
+    const link = target.closest('a[href]');
+    const pop = link?.closest<HTMLElement>('[popover]');
+    if (pop && typeof pop.hidePopover === 'function') {
+      try { pop.hidePopover(); } catch { /* already closed */ }
+    }
+  });
+
+  /* ── confirmation before sending a form ───────────────── */
+  let confirmBox: HTMLDialogElement | null = null;
+  const confirmDialog = () => {
+    if (confirmBox) return confirmBox;
+    const d = document.createElement('dialog');
+    d.className = 'dialog dialog-sm';
+    d.setAttribute('aria-labelledby', 'ui-confirm-title');
+    d.setAttribute('aria-describedby', 'ui-confirm-text');
+    d.innerHTML =
+      '<form method="dialog">' +
+      '<div class="dialog-head"><h2 class="dialog-title" id="ui-confirm-title"></h2></div>' +
+      '<div class="dialog-body"><p id="ui-confirm-text"></p></div>' +
+      '<div class="dialog-foot"><button class="btn btn-secondary" value="cancel" autofocus>Annuler</button><button class="btn btn-primary" value="ok" data-ok></button></div>' +
+      '</form>';
+    document.body.append(d);
+    confirmBox = d;
+    return d;
+  };
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+    if (form.dataset.confirmed === '1') {
+      delete form.dataset.confirmed;
+      return;
+    }
+    const d = confirmDialog();
+    if (typeof d.showModal !== 'function') return;
+    e.preventDefault();
+    const submitter = (e as SubmitEvent).submitter;
+    d.querySelector('#ui-confirm-title')!.textContent = form.dataset.confirm;
+    const text = d.querySelector<HTMLElement>('#ui-confirm-text')!;
+    text.textContent = form.dataset.confirmText || '';
+    text.hidden = !form.dataset.confirmText;
+    const ok = d.querySelector<HTMLButtonElement>('[data-ok]')!;
+    ok.textContent = form.dataset.confirmOk || 'Confirmer';
+    ok.className = `btn ${form.dataset.confirmTone === 'danger' ? 'btn-danger' : 'btn-primary'}`;
+    d.returnValue = '';
+    d.addEventListener('close', () => {
+      if (d.returnValue !== 'ok') return;
+      form.dataset.confirmed = '1';
+      if (submitter instanceof HTMLButtonElement && submitter.form === form) form.requestSubmit(submitter);
+      else form.requestSubmit();
+    }, { once: true });
+    d.showModal();
+  });
+
+  /* ── copy to the clipboard ────────────────────────────── */
+  document.addEventListener('click', async (e) => {
+    const b = (e.target as Element | null)?.closest<HTMLElement>('[data-copy]');
+    if (!b) return;
+    const spec = b.dataset.copy || '';
+    const src = spec.startsWith('#') ? document.querySelector<HTMLElement>(spec) : null;
+    const field = src instanceof HTMLInputElement || src instanceof HTMLTextAreaElement ? src : null;
+    const text = (field ? field.value : src ? src.textContent || '' : spec).trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      const label = b.querySelector<HTMLElement>('[data-copy-label]');
+      if (label) {
+        const before = label.dataset.copyLabel || label.textContent || '';
+        label.dataset.copyLabel = before;
+        label.textContent = 'Copié';
+        window.setTimeout(() => { label.textContent = before; }, 1600);
+      }
+      b.classList.add('is-copied');
+      window.setTimeout(() => b.classList.remove('is-copied'), 1600);
+      announce('Copié dans le presse-papiers');
+    } catch {
+      if (field) {
+        field.focus();
+        field.select();
+        announce('Texte sélectionné, copiez-le avec Ctrl + C');
+      }
+    }
+  });
+
+  /* ── reveal on scroll ─────────────────────────────────── */
+  const reveal = document.querySelectorAll('[data-reveal]');
+  if (reveal.length) {
+    if (!('IntersectionObserver' in window)) reveal.forEach((el) => el.classList.add('in'));
+    else {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add('in');
+            io.unobserve(en.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -8% 0px' });
+      reveal.forEach((el) => io.observe(el));
+      addEventListener('beforeprint', () => reveal.forEach((el) => el.classList.add('in')));
+    }
+  }
+</script>

@@ -1,11 +1,15 @@
 ---
-// All payments: one-time sales and Tranquillité, paid or waiting. Validate a bank transfer, remind a client.
+// Every payment, one-time sales and Tranquillité kept apart: confirm a bank transfer, remind a client, open a receipt.
 import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv } from '../../lib/env';
 import { all } from '../../lib/db';
-import { euro } from '../../lib/pricing';
+import { euro, SUBSCRIPTION } from '../../lib/pricing';
 import { PAY_LABEL } from '../../lib/workflow';
 import { dateFr } from '../../lib/clientData';
+import { COLORS } from './_lib/charts';
+import { ChartLine, ReceiptText } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
@@ -16,50 +20,82 @@ const rows = await all<any>(env, `SELECT payments.*, clients.company, clients.na
 const FILTERS: [string, string, (x: any) => boolean][] = [
   ['tous', 'Tous', () => true],
   ['attente', 'En attente', (x) => x.status === 'en_attente'],
-  ['ventes', 'Ventes', (x) => x.status === 'paye' && x.kind !== 'abonnement'],
-  ['abonnements', 'Tranquillité', (x) => x.status === 'paye' && x.kind === 'abonnement'],
+  ['ventes', 'Ventes uniques', (x) => x.status === 'paye' && x.kind !== 'abonnement'],
+  ['abonnements', SUBSCRIPTION.name, (x) => x.status === 'paye' && x.kind === 'abonnement'],
 ];
 const filter = FILTERS.find((x) => x[0] === f) || FILTERS[0];
 const list = rows.filter(filter[2]);
 const sum = (xs: any[]) => xs.reduce((n, x) => n + x.amount, 0);
-const totals = [
-  ['Ventes encaissées', sum(rows.filter((x) => x.status === 'paye' && x.kind !== 'abonnement'))],
-  ['Tranquillité encaissée', sum(rows.filter((x) => x.status === 'paye' && x.kind === 'abonnement'))],
-  ['En attente', sum(rows.filter((x) => x.status === 'en_attente'))],
-] as [string, number][];
+const totals: { label: string; value: number; color?: string; href: string }[] = [
+  { label: 'Ventes uniques encaissées', value: sum(rows.filter((x) => x.status === 'paye' && x.kind !== 'abonnement')), color: COLORS.oneTime, href: '?f=ventes' },
+  { label: `${SUBSCRIPTION.name} encaissée`, value: sum(rows.filter((x) => x.status === 'paye' && x.kind === 'abonnement')), color: COLORS.recurring, href: '?f=abonnements' },
+  { label: 'En attente de paiement', value: sum(rows.filter((x) => x.status === 'en_attente')), href: '?f=attente' },
+];
 ---
-<Console area="admin" title="Factures" heading="Factures" lead="Reçus numérotés (OCS-année-n), qui deviennent des factures dès que ton numéro d'entreprise est renseigné.">
-  <div class="mb-5 grid gap-4 sm:grid-cols-3">
-    {totals.map(([l, v]) => <div class="card p-5"><p class="text-[12.5px] font-medium text-muted">{l}</p><p class="mt-2 text-[24px] font-semibold tabular-nums">{euro(v)}</p></div>)}
+<Console area="admin" title="Factures" heading="Factures" lead="Reçus numérotés (OCS-année-numéro). Ils deviennent des factures dès que le numéro d'entreprise est renseigné." wide>
+  <a slot="actions" class="btn btn-secondary btn-sm" href="/admin/finances"><ChartLine class="size-4" aria-hidden="true" />Finances</a>
+
+  <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+    {totals.map((t, i) => (
+      <a href={t.href} class:list={['kpi card-link', { 'col-span-2 sm:col-span-1': i === totals.length - 1 }]}>
+        <p class="kpi-label">{t.color && <span class="size-2.5 shrink-0 rounded-sm" style={`background:${t.color}`} aria-hidden="true"></span>}{t.label}</p>
+        <p class="kpi-value">{euro(t.value)}</p>
+      </a>
+    ))}
   </div>
-  <nav class="mb-4 flex flex-wrap gap-1.5" aria-label="Filtres">
+
+  <nav class="chip-group mb-4" aria-label="Filtres">
     {FILTERS.map(([k, label, fn]) => (
-      <a href={`?f=${k}`} class:list={['inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]', k === filter[0] ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-2 hover:border-stone']}>{label}<span class="tabular-nums opacity-70">{rows.filter(fn).length}</span></a>
+      <a href={`?f=${k}`} class="chip" aria-current={k === filter[0] ? 'page' : undefined}>{label}<span class="chip-count">{rows.filter(fn).length}</span></a>
     ))}
   </nav>
-  <div class="card overflow-x-auto">
-    <table class="table min-w-[720px]">
-      <thead><tr><th>N°</th><th>Client</th><th>Paiement</th><th>Montant</th><th>Statut</th><th class="text-right">Actions</th></tr></thead>
-      <tbody>
-        {list.length === 0 && <tr><td colspan="6" class="py-8 text-center text-muted">Aucun paiement.</td></tr>}
-        {list.map((x) => (
-          <tr>
-            <td class="font-mono text-[12.5px] text-muted">{x.receipt_no || '—'}</td>
-            <td><a class="font-medium hover:underline" href={`/admin/clients/${x.pid}`}>{x.company || x.name}</a></td>
-            <td>{PAY_LABEL[x.kind] || x.kind}<span class="block text-[12px] text-muted">{dateFr(x.paid_at || x.created_at)}</span></td>
-            <td class="tabular-nums">{euro(x.amount)}</td>
-            <td>{x.status === 'paye' ? <span class="badge badge-mint">Payé</span> : <span class="badge badge-butter">En attente</span>}</td>
-            <td class="text-right">
-              {x.status === 'paye' ? <a class="text-[12.5px] link" href={`/recu/${x.id}`} target="_blank">Reçu</a> : (
-                <div class="flex justify-end gap-1.5">
-                  <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-ghost btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
-                  <form method="POST" action="/api/admin/payment" onsubmit="return confirm('Confirmer que ce paiement a bien été reçu ?')"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="mark_paid" type="submit">Marquer payé</button></form>
-                </div>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+
+  {list.length === 0 ? (
+    <div class="card-muted empty">
+      <span class="empty-icon"><ReceiptText class="size-6" aria-hidden="true" /></span>
+      <p class="empty-title">Aucun paiement</p>
+      <p class="empty-text">Les acomptes, soldes et mois de {SUBSCRIPTION.name} apparaissent ici dès qu'ils sont demandés.</p>
+    </div>
+  ) : (
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">Paiements, filtre {filter[1]}</caption>
+        <thead><tr><th scope="col" class="hidden md:table-cell">N°</th><th scope="col">Client</th><th scope="col" class="hidden sm:table-cell">Paiement</th><th scope="col" class="num">Montant</th><th scope="col" class="hidden sm:table-cell">Statut</th><th scope="col" class="hidden text-right sm:table-cell">Actions</th></tr></thead>
+        <tbody>
+          {list.map((x) => (
+            <tr>
+              <td class="hidden font-mono text-[12.5px] text-muted md:table-cell">{x.receipt_no || '—'}</td>
+              <td class="max-w-[14rem] max-sm:w-full max-sm:max-w-0">
+                <a class="row-link block truncate font-medium hover:underline" href={`/admin/clients/${x.pid}`}>{x.company || x.name}</a>
+                <span class="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-2 sm:hidden"><span class="size-2 shrink-0 rounded-full" style={`background:${x.kind === 'abonnement' ? COLORS.recurring : COLORS.oneTime}`} aria-hidden="true"></span><span class="truncate">{PAY_LABEL[x.kind] || x.kind}</span></span>
+                <span class="block text-[12px] text-muted sm:hidden">{dateFr(x.paid_at || x.created_at)}{x.status === 'en_attente' ? ' · en attente' : x.status === 'annule' ? ' · annulé' : ''}</span>
+                {x.status === 'paye' && <a class="link mt-1 inline-flex min-h-11 items-center text-[12.5px] sm:hidden" href={`/recu/${x.id}`} target="_blank">Voir le reçu<span class="sr-only"> {x.receipt_no || ''}</span></a>}
+                {x.status === 'en_attente' && (
+                  <div class="mt-2 flex flex-wrap gap-2 sm:hidden">
+                    <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
+                    <form method="POST" action="/api/admin/payment" data-confirm="Confirmer ce paiement ?" data-confirm-text="À utiliser pour un virement ou des espèces bien reçus. La suite du parcours démarre aussitôt." data-confirm-ok="Marquer payé"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="mark_paid" type="submit">Marquer payé</button></form>
+                  </div>
+                )}
+              </td>
+              <td class="hidden sm:table-cell">
+                <span class="inline-flex items-center gap-2 whitespace-nowrap"><span class="size-2 shrink-0 rounded-full" style={`background:${x.kind === 'abonnement' ? COLORS.recurring : COLORS.oneTime}`} aria-hidden="true"></span>{PAY_LABEL[x.kind] || x.kind}</span>
+                <span class="block text-[12px] text-muted">{dateFr(x.paid_at || x.created_at)}</span>
+              </td>
+              <td class="num font-medium whitespace-nowrap">{euro(x.amount)}</td>
+              <td class="hidden sm:table-cell">{x.status === 'annule' ? <span class="badge badge-off">Annulé</span> : <StatusBadge kind="payment" value={x.status} />}</td>
+              <td class="hidden text-right sm:table-cell">
+                {x.status === 'paye' && <a class="link inline-flex min-h-11 items-center text-[12.5px]" href={`/recu/${x.id}`} target="_blank">Reçu<span class="sr-only"> {x.receipt_no || ''}</span></a>}
+                {x.status === 'en_attente' && (
+                  <div class="flex flex-wrap justify-end gap-1.5">
+                    <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-ghost btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
+                    <form method="POST" action="/api/admin/payment" data-confirm="Confirmer ce paiement ?" data-confirm-text="À utiliser pour un virement ou des espèces bien reçus. La suite du parcours démarre aussitôt." data-confirm-ok="Marquer payé"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="mark_paid" type="submit">Marquer payé</button></form>
+                  </div>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
 </Console>

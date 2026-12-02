@@ -1,43 +1,83 @@
 ---
-// The client dashboard and the admin space: sidebar, page header, flash message. Never indexed.
+// The client space (/dashboard) and the studio's admin (/admin): fast, no 3D, built for daily work.
+// Sidebar with live counters on a computer, a drawer on a phone, the page title in Cormorant, then the flash message.
+// Props: area, title, heading, lead, back ({ href, label } above the title), wide (tables: up to 1440 px).
+// Slots: default, "actions" (buttons right of the title), "meta" (badges under the lead).
 import '../styles/ui.css';
 import Logo from '../components/ui/Logo.astro';
 import Flash from '../components/ui/Flash.astro';
-import { LayoutDashboard, Layers, MessageSquareText, ReceiptText, Hammer, Users, Inbox, Mail, LogOut, Menu, ExternalLink } from '@lucide/astro';
+import ConsoleNav from '../components/ui/ConsoleNav.astro';
+import UiScripts from '../components/ui/UiScripts.astro';
+import {
+  LayoutDashboard, AppWindow, MessageSquareText, ReceiptText, Hammer, Users, Inbox, Mail, Bot, ChartLine, Menu, X, ArrowLeft,
+} from '@lucide/astro';
 import { one } from '../lib/db';
+import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+import cormorantLatin from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2?url';
 
-interface Props { area: 'client' | 'admin'; title: string; heading?: string; lead?: string }
-const { area, title, heading, lead } = Astro.props;
+interface Props {
+  area: 'client' | 'admin';
+  title: string;
+  heading?: string;
+  lead?: string;
+  back?: { href: string; label: string };
+  wide?: boolean;
+}
+const { area, title, heading, lead, back, wide = false } = Astro.props;
 const session = (Astro.locals as any).session;
 const env = (Astro.locals as any).runtime?.env;
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const home = area === 'admin' ? '/admin' : '/dashboard';
 
-// live counters of the admin menu (one small query each)
+// live counters of the menu (one small query each); a missing table never breaks the page
 let counts: Record<string, number> = {};
-if (area === 'admin' && env?.DB) {
-  const [v, t, m] = await Promise.all([
-    one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE stage = 'validation' AND status = 'en_attente'"),
-    one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE kind = 'modification' AND stage IN ('agents', 'validation')"),
-    one<any>(env, "SELECT COUNT(*) AS n FROM messages WHERE status = 'nouveau' AND category IN ('question', 'plainte')"),
-  ]);
-  counts = { production: v?.n || 0, demandes: t?.n || 0, messages: m?.n || 0 };
+if (env?.DB) {
+  try {
+    if (area === 'admin') {
+      const [v, t, m] = await Promise.all([
+        one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE stage = 'validation' AND status = 'en_attente'"),
+        one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE kind = 'modification' AND stage IN ('agents', 'validation')"),
+        one<any>(env, "SELECT COUNT(*) AS n FROM messages WHERE status = 'nouveau' AND category IN ('question', 'plainte')"),
+      ]);
+      counts = { production: v?.n || 0, demandes: t?.n || 0, messages: m?.n || 0 };
+    } else if (session?.client_id) {
+      const f = await one<any>(env, "SELECT COUNT(*) AS n FROM payments JOIN projects ON projects.id = payments.project_id WHERE projects.client_id = ? AND payments.status = 'en_attente'", session.client_id);
+      counts = { factures: f?.n || 0 };
+    }
+  } catch {
+    counts = {};
+  }
 }
-const NAV = area === 'admin'
+const pending = Object.values(counts).reduce((a, b) => a + b, 0);
+
+type NavGroup = { label?: string; items: { href: string; label: string; icon: any; n?: number; alert?: boolean; match?: string[] }[] };
+const groups: NavGroup[] = area === 'admin'
   ? [
-    { href: '/admin', label: 'Vue d\'ensemble', icon: LayoutDashboard },
-    { href: '/admin/production', label: 'Production', icon: Hammer, n: counts.production },
-    { href: '/admin/clients', label: 'Clients et projets', icon: Users },
-    { href: '/admin/demandes', label: 'Demandes', icon: Inbox, n: counts.demandes },
-    { href: '/admin/factures', label: 'Factures', icon: ReceiptText },
-    { href: '/admin/messages', label: 'Messages', icon: Mail, n: counts.messages },
+    { label: 'Pilotage', items: [
+      { href: '/admin', label: 'Vue d\'ensemble', icon: LayoutDashboard },
+      { href: '/admin/finances', label: 'Finances', icon: ChartLine },
+    ] },
+    { label: 'Atelier', items: [
+      { href: '/admin/production', label: 'Production', icon: Hammer, n: counts.production, alert: true },
+      { href: '/admin/clients', label: 'Commandes', icon: Users },
+      { href: '/admin/agents', label: 'Agents', icon: Bot },
+      { href: '/admin/demandes', label: 'Demandes', icon: Inbox, n: counts.demandes },
+    ] },
+    { label: 'Relation client', items: [
+      { href: '/admin/messages', label: 'Messages', icon: Mail, n: counts.messages },
+      { href: '/admin/factures', label: 'Factures', icon: ReceiptText },
+    ] },
   ]
   : [
-    { href: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard },
-    { href: '/dashboard/projet', label: 'Mon projet', icon: Layers },
-    { href: '/dashboard/demandes', label: 'Demandes de modification', icon: MessageSquareText },
-    { href: '/dashboard/factures', label: 'Factures et abonnement', icon: ReceiptText },
+    { items: [
+      { href: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard },
+      { href: '/dashboard/projet', label: 'Mon site', icon: AppWindow, match: ['/dashboard/site'] },
+      { href: '/dashboard/demandes', label: 'Demandes', icon: MessageSquareText },
+      { href: '/dashboard/factures', label: 'Factures et options', icon: ReceiptText, n: counts.factures, alert: true },
+    ] },
   ];
-const isOn = (href: string) => path === href || (href !== '/admin' && href !== '/dashboard' && path.startsWith(href));
+const areaLabel = area === 'admin' ? 'Studio' : 'Espace client';
+const current = groups.flatMap((g) => g.items).find((it) => [it.href, ...(it.match || [])].some((h) => path === h || (h !== home && path.startsWith(`${h}/`))));
 ---
 <!doctype html>
 <html lang="fr">
@@ -45,69 +85,72 @@ const isOn = (href: string) => path === href || (href !== '/admin' && href !== '
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>{title} · {area === 'admin' ? 'Admin' : 'Espace client'} · Opal Creation Studio</title>
+    <title>{title} · {area === 'admin' ? 'Studio' : 'Espace client'} · Opal Creation Studio</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#f7f8f6" />
+    <meta name="color-scheme" content="light" />
+    <link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={cormorantLatin} as="font" type="font/woff2" crossorigin />
     <script is:inline>document.documentElement.classList.add('js')</script>
   </head>
   <body class="min-h-dvh bg-paper">
+    <a class="skip-link" href="#contenu">Aller au contenu</a>
     <div class="opal-line fixed inset-x-0 top-0 z-50" aria-hidden="true"></div>
     <div class="flex min-h-dvh">
-      <!-- sidebar (computer): a stone ground, the current page raised like a chip -->
-      <aside class="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-[#fbfbfc] lg:flex">
-        <div class="flex h-16 items-center px-4"><a href={area === 'admin' ? '/admin' : '/dashboard'}><Logo height={44} /></a></div>
-        <div class="px-5 pt-4 pb-2 text-[11.5px] font-medium tracking-wide text-faint uppercase">{area === 'admin' ? 'Espace studio' : 'Espace client'}</div>
-        <nav class="grid gap-0.5 px-3" aria-label="Navigation de l'espace">
-          {NAV.map((n) => (
-            <a href={n.href} aria-current={isOn(n.href) ? 'page' : undefined}
-              class:list={['relative flex h-9 items-center gap-2.5 rounded-lg border px-2.5 text-[13.5px] transition-[background-color,border-color,color,box-shadow] duration-150', isOn(n.href) ? 'border-line bg-white font-medium text-ink shadow-[var(--shadow-raised)]' : 'border-transparent text-ink-2 hover:bg-white/70 hover:text-ink']}>
-              <n.icon class:list={['size-4', isOn(n.href) ? 'text-ink' : 'text-muted']} />
-              <span class="flex-1">{n.label}</span>
-              {!!n.n && <span class="rounded-full bg-lavender-soft px-1.5 text-[11.5px] font-medium text-lavender-ink tabular-nums">{n.n}</span>}
-              {isOn(n.href) && <span class="opal-fill absolute inset-y-2 -left-3 w-[3px] rounded-r-full" aria-hidden="true"></span>}
-            </a>
-          ))}
-        </nav>
-        <div class="mt-auto border-t border-line p-3">
-          {area === 'admin' && <a href="/" class="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-ink-2 hover:bg-paper"><ExternalLink class="size-4 text-muted" />Voir le site</a>}
-          <div class="truncate px-2.5 py-1.5 text-[12px] text-faint" title={session?.email}>{session?.email}</div>
-          <form method="POST" action="/api/auth/logout">
-            <button class="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-ink-2 hover:bg-paper" type="submit"><LogOut class="size-4 text-muted" />Déconnexion</button>
-          </form>
+      <!-- sidebar (computer) -->
+      <aside class="console-side sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col lg:flex">
+        <div class="flex h-[72px] shrink-0 items-center justify-between gap-2 px-4 pt-1">
+          <a href={home} class="inline-flex h-11 items-center rounded-xl" aria-label={`Opal Creation Studio, ${areaLabel.toLowerCase()}`}><Logo height={40} alt="" /></a>
+          <span class="badge badge-off">{areaLabel}</span>
         </div>
+        <ConsoleNav groups={groups} path={path} area={area} email={session?.email} />
       </aside>
 
-      <div class="flex min-w-0 flex-1 flex-col">
+      <div class="relative isolate flex min-w-0 flex-1 flex-col">
+        <div class="console-wash" aria-hidden="true"></div>
         <!-- top bar (phone, tablet) -->
-        <header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-white px-4 lg:hidden">
-          <a href={area === 'admin' ? '/admin' : '/dashboard'}><Logo height={38} /></a>
-          <details class="relative">
-            <summary class="btn btn-secondary btn-sm list-none" aria-label="Menu"><Menu class="size-4" /> Menu</summary>
-            <div class="card absolute right-0 mt-2 grid w-64 gap-0.5 p-2" style="box-shadow:var(--shadow-float)">
-              {NAV.map((n) => (
-                <a href={n.href} class:list={['flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14px]', isOn(n.href) ? 'bg-paper font-medium' : 'text-ink-2']}>
-                  <n.icon class="size-4 text-muted" /><span class="flex-1">{n.label}</span>{!!n.n && <span class="badge badge-lavender">{n.n}</span>}
-                </a>
-              ))}
-              <form method="POST" action="/api/auth/logout" class="border-t border-line pt-1"><button class="flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-ink-2" type="submit"><LogOut class="size-4 text-muted" />Déconnexion</button></form>
-            </div>
-          </details>
+        <header class="console-top lg:hidden">
+          <a href={home} class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl" aria-label={`Opal Creation Studio, ${areaLabel.toLowerCase()}`}><Logo mark height={30} alt="" /></a>
+          <p class="min-w-0 flex-1 truncate text-[14.5px] font-medium">{current?.label || title}</p>
+          <button type="button" class="btn btn-ghost btn-icon relative" popovertarget="console-drawer" aria-label={pending ? `Ouvrir le menu, ${pending} en attente` : 'Ouvrir le menu'}>
+            <Menu class="size-5" aria-hidden="true" />
+            {pending > 0 && <span class="absolute top-2.5 right-2.5 size-2 rounded-full bg-lavender-ink ring-2 ring-pearl" aria-hidden="true"></span>}
+          </button>
         </header>
 
-        <main class="console-main mx-auto w-full max-w-[1120px] flex-1 px-4 py-8 sm:px-8 lg:py-11">
+        <main id="contenu" tabindex="-1" class:list={['console-main mx-auto w-full flex-1 px-4 pt-6 pb-16 focus:outline-none sm:px-6 lg:px-10 lg:pt-10', wide ? 'max-w-[1440px]' : 'max-w-[1180px]']}>
+          {back && (
+            <a href={back.href} class="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-[13.5px] font-medium text-muted transition-colors hover:text-ink">
+              <ArrowLeft class="size-4" aria-hidden="true" />{back.label}
+            </a>
+          )}
           {heading && (
-            <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h1 class="text-[30px] leading-tight font-semibold tracking-[-0.03em]">{heading}</h1>
-                {lead && <p class="mt-1.5 max-w-2xl text-[14.5px] text-muted">{lead}</p>}
+            <div class="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+              <div class="min-w-0">
+                <h1 class="console-title">{heading}</h1>
+                {lead && <p class="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-muted">{lead}</p>}
+                {Astro.slots.has('meta') && <div class="mt-3 flex flex-wrap items-center gap-2"><slot name="meta" /></div>}
               </div>
-              <slot name="actions" />
+              {Astro.slots.has('actions') && <div class="flex flex-wrap items-center gap-2"><slot name="actions" /></div>}
             </div>
           )}
-          <div class="mb-6 grid gap-3 empty:hidden"><Flash /></div>
+          <div class="mb-6 grid gap-3 [&:not(:has(.flash))]:hidden"><Flash /></div>
           <slot />
         </main>
       </div>
     </div>
+
+    <!-- drawer (phone, tablet) -->
+    <div id="console-drawer" popover class="drawer" role="dialog" aria-label="Menu">
+      <div class="flex h-full flex-col">
+        <div class="flex h-16 shrink-0 items-center justify-between gap-2 pr-2 pl-4">
+          <a href={home} class="inline-flex h-11 items-center rounded-xl" aria-label={`Opal Creation Studio, ${areaLabel.toLowerCase()}`}><Logo height={36} alt="" /></a>
+          <button type="button" class="btn btn-ghost btn-icon" popovertarget="console-drawer" popovertargetaction="hide" aria-label="Fermer le menu"><X class="size-5" aria-hidden="true" /></button>
+        </div>
+        <ConsoleNav groups={groups} path={path} area={area} email={session?.email} />
+      </div>
+    </div>
+
+    <UiScripts />
   </body>
 </html>

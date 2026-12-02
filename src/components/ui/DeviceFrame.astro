@@ -1,0 +1,148 @@
+---
+// A live site in a browser frame, with an ordinateur / tablette / mobile switch and an "open" link.
+// The site is rendered at the real width of the device (1280, 834 or 390 px) and scaled down to fit.
+// Without JavaScript the iframe simply fills the frame.
+//   <DeviceFrame src={p.preview_url} title="Aperçu de votre site" />
+// To load another site in the same frame from a script:
+//   frame.dispatchEvent(new CustomEvent('device:src', { detail: { src, label } }))
+import { Lock, ExternalLink, Monitor, Tablet, Smartphone } from '@lucide/astro';
+
+type View = 'desktop' | 'tablet' | 'mobile';
+interface Props {
+  src: string;
+  /** accessible name of the iframe, e.g. "Aperçu du site Maison Lumen" */
+  title: string;
+  /** address shown in the bar (default: taken from src) */
+  label?: string;
+  view?: View;
+  /** on a narrow frame (< 560 px), start on the mobile view */
+  auto?: boolean;
+  /** height of the visible area: a number (px) or a CSS length ("70vh") */
+  height?: number | string;
+  open?: boolean;
+  openLabel?: string;
+  lazy?: boolean;
+  id?: string;
+  class?: string;
+}
+const {
+  src, title, label, view = 'desktop', auto = true, height = 600, open = true,
+  openLabel = 'Ouvrir en plein écran', lazy = true, id, class: cls = '',
+} = Astro.props;
+
+let shown = label;
+if (!shown) {
+  try {
+    const u = new URL(src, Astro.site || 'https://opalcreationstudio.com');
+    shown = `${u.host}${u.pathname}`.replace(/\/$/, '');
+  } catch {
+    shown = src;
+  }
+}
+const h = typeof height === 'number' ? `${height}px` : height;
+const VIEWS = [
+  { id: 'desktop', label: 'Ordinateur', icon: Monitor },
+  { id: 'tablet', label: 'Tablette', icon: Tablet },
+  { id: 'mobile', label: 'Mobile', icon: Smartphone },
+] as const;
+---
+<figure class:list={['device-frame', cls]} id={id} data-device-frame data-view={view} data-view-auto={auto ? '' : undefined} style={`--device-h:${h}`}>
+  <div class="device-bar">
+    <span class="device-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="device-url"><Lock class="size-3.5" aria-hidden="true" /><span data-device-url>{shown}</span></span>
+    <div class="tabs tabs-sm device-toggles" role="group" aria-label="Taille de l'aperçu">
+      {VIEWS.map((v) => (
+        <button type="button" class="tab" data-device={v.id} aria-pressed={v.id === view ? 'true' : 'false'} title={v.label}>
+          <v.icon class="size-4" aria-hidden="true" /><span class="sr-only">{v.label}</span>
+        </button>
+      ))}
+    </div>
+    {open && (
+      <a class="btn btn-ghost btn-sm btn-icon md:w-auto md:px-3" href={src} target="_blank" rel="noopener" data-device-open title={openLabel}>
+        <ExternalLink class="size-4" aria-hidden="true" /><span class="sr-only md:not-sr-only">{openLabel}</span>
+      </a>
+    )}
+  </div>
+  <div class="device-stage">
+    <div class="device-screen">
+      <p class="device-loading">Chargement de l'aperçu…</p>
+      <iframe
+        src={src}
+        title={title}
+        loading={lazy ? 'lazy' : 'eager'}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+        referrerpolicy="strict-origin-when-cross-origin"
+      ></iframe>
+    </div>
+  </div>
+</figure>
+
+<script>
+  const WIDTH = { desktop: 1280, tablet: 834, mobile: 390 } as const;
+  type View = keyof typeof WIDTH;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function setup(frame: HTMLElement) {
+    if (frame.dataset.ready) return;
+    frame.dataset.ready = '1';
+    const stage = frame.querySelector<HTMLElement>('.device-stage');
+    const iframe = frame.querySelector<HTMLIFrameElement>('iframe');
+    const url = frame.querySelector<HTMLElement>('[data-device-url]');
+    const openLink = frame.querySelector<HTMLAnchorElement>('[data-device-open]');
+    const buttons = [...frame.querySelectorAll<HTMLButtonElement>('[data-device]')];
+    if (!stage || !iframe) return;
+
+    // scale the screen so the device width fits the stage (tablet and mobile keep a margin around the bezel)
+    const fit = () => {
+      const view = (frame.dataset.view || 'desktop') as View;
+      const width = stage.clientWidth;
+      if (!width) return;
+      const room = view === 'desktop' ? width : width - 48;
+      const s = Math.max(0.2, Math.min(1, room / WIDTH[view]));
+      frame.style.setProperty('--s', s.toFixed(4));
+    };
+
+    const show = (view: View, animate = true) => {
+      if (!(view in WIDTH)) return;
+      const apply = () => {
+        frame.dataset.view = view;
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.device === view)));
+        fit();
+      };
+      if (frame.dataset.view === view) return apply();
+      if (!animate || reduce.matches) return apply();
+      frame.classList.add('is-switching');
+      window.setTimeout(() => {
+        apply();
+        requestAnimationFrame(() => frame.classList.remove('is-switching'));
+      }, 200);
+    };
+
+    buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.device as View)));
+    if (frame.hasAttribute('data-view-auto') && stage.clientWidth && stage.clientWidth < 560) show('mobile', false);
+    else fit();
+    new ResizeObserver(fit).observe(stage);
+
+    const loaded = () => frame.classList.add('is-loaded');
+    iframe.addEventListener('load', loaded);
+    // the iframe may have finished before this script ran: never leave the loading text forever
+    window.setTimeout(loaded, 6000);
+
+    frame.addEventListener('device:src', ((e: CustomEvent<{ src: string; label?: string }>) => {
+      const { src, label } = e.detail || ({} as { src: string; label?: string });
+      if (!src) return;
+      frame.classList.remove('is-loaded');
+      iframe.src = src;
+      if (openLink) openLink.href = src;
+      if (url) {
+        let text = label;
+        if (!text) {
+          try { const u = new URL(src, location.href); text = `${u.host}${u.pathname}`.replace(/\/$/, ''); } catch { text = src; }
+        }
+        url.textContent = text;
+      }
+    }) as EventListener);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-device-frame]').forEach(setup);
+</script>

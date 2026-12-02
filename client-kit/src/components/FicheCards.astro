@@ -1,0 +1,30 @@
+---
+// Cards of the service sheets: photo, name, one sentence, price; the whole card opens the sheet's page.
+import Img from './Img.astro';
+import { t, href, img, type Fiche } from '../lib/site';
+import { UI, type Lang } from '../lib/i18n';
+interface Props { list: Fiche[]; lang: Lang; level?: 'h2' | 'h3' | 'h4' }
+const { list, lang, level = 'h3' } = Astro.props;
+const H = level;
+---
+{list.length > 0 && (
+  <div class="fiche-grid">
+    {list.map((f, i) => {
+      const pic = img(f.item.image);
+      const meta = [t(f.item.price, lang), t(f.item.time, lang)].filter(Boolean).join(' · ');
+      return (
+        <div class="fiche-cell" data-r style={`--i:${i}`}>
+          <article class:list={['fiche-card', { 'no-pic': !pic }]}>
+            {pic && <div class="pic"><Img name={f.item.image} alt="" sizes="(max-width: 700px) 100vw, 380px" /></div>}
+            <div class="body">
+              <H><a href={href(`s:${f.key}`, lang)}>{t(f.item.name, lang)}</a></H>
+              {f.item.desc && <p>{t(f.item.desc, lang)}</p>}
+              {meta && <p class="meta">{meta}</p>}
+              <span class="go" aria-hidden="true">{UI.readMore[lang]} →</span>
+            </div>
+          </article>
+        </div>
+      );
+    })}
+  </div>
+)}

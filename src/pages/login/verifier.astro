@@ -15,7 +15,7 @@ if (!email) return Astro.redirect('/login');
     <div class="w-full max-w-sm">
       <h1 class="text-[28px] font-semibold">{nouveau ? 'Confirmez votre e-mail' : 'Entrez votre code'}</h1>
       <p class="mt-2 text-[14.5px] text-muted">Nous avons envoyé un code à 6 chiffres à <strong class="font-medium text-ink">{email}</strong>. Il est valable 10 minutes.</p>
-      <div class="mt-6 grid gap-3 empty:hidden"><Flash /></div>
+      <div class="mt-6 grid gap-3 [&:not(:has(.flash))]:hidden"><Flash /></div>
       {dev && <div class="mt-6 rounded-xl border border-butter bg-butter-soft px-4 py-3 text-[13.5px] text-butter-ink">Mode test : votre code est <strong class="font-mono text-[15px] tracking-widest">{dev}</strong></div>}
       <form method="POST" action="/api/auth/verify" class="mt-6 grid gap-4">
         <input type="hidden" name="email" value={email} />

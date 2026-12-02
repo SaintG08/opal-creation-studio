@@ -1,60 +1,84 @@
 ---
-// Accueil « La rue » (scroll-craft, grammaire monde continu) : voir scrollcraft/builds/opal-rue/BRIEF.md.
-// Une rue de Bruxelles la nuit, en 3D (src/scripts/rue/scene.ts), que la caméra parcourt au défilement
-// (src/scripts/rue/main.ts). Tout le texte est du HTML réel, dans une couche fixe au-dessus de la rue.
-// Le visiteur tape le nom de son commerce : il s'allume sur l'enseigne, puis son site se construit dans la vitrine.
+// Accueil « Cité d'opale » : une cité éco-futuriste de jour en 3D (src/scripts/cite/scene.ts) et cinq scènes
+// en panneaux (src/scripts/cite/main.ts) : Accueil, Concepts, Réalisations, Offres, Composer.
+// Au premier affichage de la session, la caméra avance dans la brume (shared/mist-intro.ts), puis l'interface apparaît.
+// Sans JavaScript, les scènes s'affichent l'une sous l'autre sur l'image fixe de la cité.
+// Tous les prix viennent de src/lib/pricing.ts.
 import Site from '../layouts/Site.astro';
-import { PLANS, SUBSCRIPTION, euro } from '../lib/pricing';
-import { TRADES } from '../data/home-trades';
-import '@fontsource/cormorant-garamond/600.css';
-import '@fontsource/fraunces/600.css';
-import '@fontsource/archivo/800.css';
-import '../styles/rue.css';
+import Logo from '../components/ui/Logo.astro';
+import DeviceFrame from '../components/ui/DeviceFrame.astro';
+import { PLANS, SUBSCRIPTION, THEMES, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES, euro, deposit, balance, type PlanId } from '../lib/pricing';
+import { mistVeilCss } from '../../shared/mist-intro';
+import {
+  ArrowRight, Menu, X, Eye, Layers, Languages, Check, Smartphone, Sparkles, Palette, Mail, RotateCcw, UserRound,
+  CircleHelp, Gem, Leaf, Minus,
+} from '@lucide/astro';
+import '../styles/cite.css';
 
-const session = (Astro.locals as any).session;
-const cta = 'Mon aperçu gratuit';
-const plans = Object.entries(PLANS) as [keyof typeof PLANS, (typeof PLANS)[keyof typeof PLANS]][];
-const planNeon = { quartz: 'sky', opale: 'pink', diamant: 'honey' } as const;
-const planShort = {
-  quartz: ['1 à 3 pages', 'Formulaire de contact', 'Référencement Google de base'],
-  opale: ['Jusqu\'à 7 pages, design sur mesure', 'Rendez-vous en ligne et WhatsApp', 'Espace d\'administration simple'],
-  diamant: ['Jusqu\'à 15 pages', 'Textes de vente rédigés pour vous', 'Animations au défilement et 3D, boutique'],
-};
-const map = [
-  ['rue', 'La rue'],
-  ['enseigne', 'Votre enseigne'],
-  ['vitrine', 'Votre vitrine'],
-  ['vitrines', 'Nos vitrines'],
-  ['prix', 'Les prix'],
-  ['etapes', 'Les étapes'],
-  ['ouvert', 'Ouvert'],
+// espaces insécables avant ? ! : ; % € » et entre un nombre et h / min
+const nb = (s: string) => s
+  .replace(/ ([?!:;%€»])/g, ' $1')
+  .replace(/« /g, '« ')
+  .replace(/(\d) (h|min)\b/g, '$1 $2');
+const words = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six'];
+const inWords = (n: number) => words[n] ?? String(n);
+
+const SCENES = [
+  { id: 'accueil', label: 'Accueil' },
+  { id: 'concepts', label: 'Concepts' },
+  { id: 'realisations', label: 'Réalisations' },
+  { id: 'offres', label: 'Offres' },
+  { id: 'composer', label: 'Composer' },
+] as const;
+
+const plans = Object.entries(PLANS) as [PlanId, (typeof PLANS)[PlanId]][];
+const fromPrice = euro(Math.min(...plans.map(([, p]) => p.site)));
+const recommended = (plans.find(([, p]) => p.recommended) ?? plans[0])[0];
+const OPAL = ['#c9b8f2', '#f3b9d8', '#a9ddf0', '#b5ebcf', '#f4df92'];
+const veilBg = mistVeilCss(OPAL);
+const monthly = euro(SUBSCRIPTION.monthly);
+
+const concepts = [
+  { icon: Palette, title: 'Sur mesure', text: 'Vos couleurs, votre logo et vos textes. Nous ne recopions jamais le site d\'un autre client.' },
+  { icon: Layers, title: 'Complet et multi-pages', text: 'Accueil, services, galerie, avis, contact : chaque page est écrite, reliée aux autres et traduite.' },
+  { icon: Smartphone, title: 'Pensé pour mobile et rapide', text: 'Dessiné d\'abord pour le téléphone, puis contrôlé sur PageSpeed avant la livraison.' },
+  { icon: Sparkles, title: 'Entrée 3D signature', text: 'Une ouverture en brume et en lumière, aux couleurs de votre marque, comme sur cette page.', badge: 'Diamant' },
 ];
-const stages = ['Le plan', 'Vos textes', 'Vos photos', 'Vos couleurs', 'Six langues', 'En ligne'];
+const path = [
+  { title: 'Aperçu gratuit', text: 'Sous 48 h, dans votre espace client.' },
+  { title: 'Acompte de 50 %', text: 'Seulement si l\'aperçu vous plaît.' },
+  { title: 'Site final', text: 'Toutes les pages, dans vos langues.' },
+  { title: 'Solde et mise en ligne', text: 'Le site et le domaine à votre nom.' },
+];
+
 const demos = [
-  { href: '/demos/cafe', name: 'Maison Lumen', what: 'Café et brunch, Ixelles', neon: 'honey' },
-  { href: '/demos/coiffure', name: 'Atelier Nacre', what: 'Salon de coiffure, Saint-Gilles', neon: 'pink' },
-  { href: '/demos/artisan', name: 'Chêne Clair', what: 'Menuiserie, Forest', neon: 'mint' },
-];
-const steps = [
-  ['Votre maquette, gratuite', 'Vous commandez en 5 minutes. Sous 48 h, vous voyez votre page d\'accueil dans votre espace client.'],
-  ['L\'acompte, si elle vous plaît', 'Vous réglez 50 % en ligne, par carte ou Bancontact. Sinon, vous arrêtez sans rien payer.'],
-  ['La création', 'Toutes vos pages, dans les six langues, en 1 à 4 semaines. Deux séries de corrections sont incluses.'],
-  ['Le solde, puis la mise en ligne', 'Votre site est publié à votre adresse. Le site et le nom de domaine sont à votre nom.'],
-];
-const faq = [
-  ['Est-ce que je paie avant de voir quelque chose ?', 'Non. Vous recevez d\'abord la maquette de votre page d\'accueil, gratuitement. Vous ne payez l\'acompte de 50 % que si elle vous plaît. Sinon, vous avez deux ajustements gratuits, ou vous arrêtez sans rien payer.'],
-  ['Le site m\'appartient-il vraiment ?', 'Oui. Une fois le pack payé, le site est à vous, avec ou sans abonnement. Le nom de domaine est enregistré à votre nom.'],
-  ['Tranquillité est-elle obligatoire ?', `Non. Sans Tranquillité, nous vous remettons le site sur votre propre hébergement (gratuit pour un site vitrine), avec un guide. Avec Tranquillité (${euro(SUBSCRIPTION.monthly)} par mois, sans engagement), nous gérons l'hébergement, le domaine, les sauvegardes, les mises à jour et vos modifications sous 24 h.`],
-  ['Que veut dire « modifications illimitées sous 24 h » ?', 'Autant de demandes que vous voulez, traitées dans l\'ordre, chacune sous 24 h (jours ouvrables) : un texte, une photo, un prix, des horaires. Une nouvelle page ou une nouvelle fonction fait l\'objet d\'un devis.'],
-  ['Les six langues sont vraiment incluses ?', 'Oui, dans les trois packs : français, néerlandais, anglais, espagnol, portugais et italien. Les traductions sont faites avec l\'IA à partir de vos textes, puis relues automatiquement. Vous pouvez les relire avant la mise en ligne.'],
-  ['Comment se passe le paiement ?', 'En ligne et sécurisé par Stripe (carte, Bancontact) : 50 % quand la maquette vous plaît, 50 % avant la mise en ligne. Tranquillité est prélevée chaque mois, résiliable à tout moment.'],
-  ['Qui écrit les textes ?', 'Vous nous donnez l\'essentiel dans le formulaire : vos services, vos prix, ce qui vous rend différent. Nous le mettons en forme pour vos clients. En Diamant, nous rédigeons des textes de vente complets, page par page.'],
-  ['Je n\'ai pas de photos professionnelles. C\'est un problème ?', 'Non. Les photos de votre téléphone suffisent souvent : nous les recadrons et les optimisons. Sinon, nous choisissons des photos libres de droits adaptées à votre métier.'],
-];
+  {
+    plan: 'quartz' as PlanId, slug: 'exemple-lumen', name: 'Maison Lumen', what: 'Café et brunch à Ixelles', shot: '/img/realisations/cafe-full.webp',
+    brings: `Jusqu'à ${PLANS.quartz.maxPages} pages nettes et rapides, un formulaire de contact et vos six langues.`,
+  },
+  {
+    plan: 'opale' as PlanId, slug: 'exemple-nacre', name: 'Atelier Nacre', what: 'Coiffure et couleur à Saint-Gilles', shot: '/img/realisations/coiffure-full.webp',
+    brings: `Un design sur mesure jusqu'à ${PLANS.opale.maxPages} pages, la prise de rendez-vous et WhatsApp.`,
+  },
+  {
+    plan: 'diamant' as PlanId, slug: 'exemple-chene', name: 'Chêne Clair', what: 'Menuiserie sur mesure à Forest', shot: '/img/realisations/artisan-full.webp',
+    brings: `Jusqu'à ${PLANS.diamant.maxPages} pages rédigées pour vendre, des animations au défilement et l'entrée en brume.`,
+  },
+].map((d) => ({ ...d, src: `/realisations/${d.slug}/`, label: `opalcreationstudio.com/realisations/${d.slug}` }));
+
+const planNote: Record<PlanId, string> = { quartz: '', opale: 'Le plus choisi', diamant: 'Entrée 3D signature' };
+const swatch: Record<string, string> = {
+  lumen: 'linear-gradient(135deg, #f7efe3 0 45%, #c8794a 45% 100%)',
+  nacre: 'linear-gradient(135deg, #fbf2f4 0 45%, #b98b9a 45% 100%)',
+  chene: 'linear-gradient(135deg, #f0eadf 0 45%, #6f5a43 45% 100%)',
+  canopee: 'linear-gradient(135deg, #f3f7f2 0 45%, #3f7d5c 45% 75%, #a9ddf0 75% 100%)',
+};
+
 const compare: [string, (string | boolean)[]][] = [
-  ['Nombre de pages', ['1 à 3', 'jusqu\'à 7', 'jusqu\'à 15']],
-  ['Maquette gratuite avant de payer', [true, true, true]],
-  ['Design', ['modèle soigné à vos couleurs', 'sur mesure', 'sur mesure, animé']],
+  ['Prix du site, payé une fois', plans.map(([, p]) => euro(p.site))],
+  ['Nombre de pages', [`1 à ${PLANS.quartz.maxPages}`, `jusqu'à ${PLANS.opale.maxPages}`, `jusqu'à ${PLANS.diamant.maxPages}`]],
+  ['Aperçu gratuit avant de payer', [true, true, true]],
+  ['Design', ['modèle soigné à vos couleurs', 'sur mesure', 'sur mesure et animé']],
   ['Six langues', [true, true, true]],
   ['Parfait sur téléphone et tablette', [true, true, true]],
   ['Formulaire de contact', [true, true, true]],
@@ -62,178 +86,526 @@ const compare: [string, (string | boolean)[]][] = [
   ['Espace d\'administration', [false, 'simple', 'complet']],
   ['Référencement Google', ['technique', 'technique et local', 'local poussé']],
   ['Textes de vente rédigés pour vous', [false, false, true]],
-  ['Animations au défilement et 3D', [false, 'douces', 'avancées']],
+  ['Animations au défilement', [false, 'douces', 'avancées']],
+  ['Entrée 3D signature en brume', [false, false, true]],
   ['Boutique en ligne', [false, false, true]],
-  ['Corrections incluses', ['2 séries', '2 séries', '2 séries']],
+  ['Séries de corrections incluses', plans.map(() => String(FREE_CORRECTIONS))],
   ['Le site et le domaine à votre nom', [true, true, true]],
 ];
-const login = session ? (session.role === 'admin' ? '/admin' : '/dashboard') : '/login';
+
+// L'image fixe de la cité (mode léger, mouvement réduit, sans JS) : un dessin SVG généré ici, sans aucune image.
+// L'horizon est vers y = 612 ; la rivière s'élargit vers le bas ; tout est rangé du plus loin au plus proche.
+const picRand = ((seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; })(20261130);
+const riverAt = (y: number): [number, number] => { const k = (y - 612) / 288; return [776 - 216 * k, 822 + 298 * k]; };
+const r1 = (n: number) => Math.round(n * 10) / 10;
+// tours lointaines, dans la brume
+const picFar = Array.from({ length: 18 }, (_, i) => {
+  const x = 30 + i * 92 + picRand() * 40, h = 70 + picRand() * 150, w = 14 + picRand() * 14;
+  return { d: `M${r1(x - w / 2)} 614C${r1(x - w / 2 + 2)} ${r1(614 - h * 0.5)} ${r1(x - w * 0.2)} ${r1(614 - h * 0.85)} ${r1(x)} ${r1(614 - h)}C${r1(x + w * 0.2)} ${r1(614 - h * 0.85)} ${r1(x + w / 2 - 2)} ${r1(614 - h * 0.5)} ${r1(x + w / 2)} 614Z`, tint: picRand() < 0.25 };
+});
+// tours blanches : silhouette effilée, terrasses plantées, parfois une voile de verre
+const picTowers = [
+  { x: 150, w: 46, h: 300, base: 646 }, { x: 322, w: 44, h: 236, base: 642 }, { x: 468, w: 34, h: 180, base: 628 },
+  { x: 900, w: 38, h: 236, base: 632 }, { x: 970, w: 82, h: 410, base: 646, sail: true }, { x: 1190, w: 60, h: 318, base: 644 },
+  { x: 1318, w: 56, h: 336, base: 642, sail: true }, { x: 1452, w: 48, h: 262, base: 638 }, { x: 1548, w: 56, h: 366, base: 652 },
+].map((t) => {
+  const half = (f: number) => (t.w / 2) * Math.pow(1 - f, 0.8) + 2;
+  const top = t.base - t.h;
+  const terraces = [];
+  for (let f = 0.12; f < 0.86; f += t.h > 300 ? 0.085 : 0.11) terraces.push({ y: r1(t.base - t.h * f), rx: r1(half(f) + 5) });
+  return {
+    ...t, top, terraces,
+    d: `M${t.x - t.w / 2} ${t.base}C${t.x - t.w / 2 + 2} ${r1(t.base - t.h * 0.4)} ${r1(t.x - t.w * 0.3)} ${r1(t.base - t.h * 0.75)} ${t.x} ${top}C${r1(t.x + t.w * 0.3)} ${r1(t.base - t.h * 0.75)} ${t.x + t.w / 2 - 2} ${r1(t.base - t.h * 0.4)} ${t.x + t.w / 2} ${t.base}Z`,
+    sailD: `M${r1(t.x - 4)} ${r1(top + t.h * 0.06)}C${r1(t.x + t.w * 0.42)} ${r1(top + t.h * 0.3)} ${r1(t.x + t.w * 0.58)} ${r1(top + t.h * 0.7)} ${r1(t.x + t.w * 0.56)} ${r1(t.base - 6)}`,
+  };
+});
+// arbres : rangées de plus en plus proches et grandes, la rivière reste libre
+const TREE_GREENS = ['t-a', 't-b', 't-c', 't-a', 't-b'];
+const treeKind = () => { const r = picRand(); return r < 0.05 ? 't-p' : r < 0.1 ? 't-l' : TREE_GREENS[Math.floor(picRand() * TREE_GREENS.length)]; };
+const picTrees: { id: string; x: number; y: number; s: number; far: boolean }[] = [];
+for (let y = 628; y < 920; y += 23) {
+  const s = 11 + (y - 615) * 0.25;
+  for (let x = -s + picRand() * s; x < 1600 + s; x += s * (1.55 + picRand() * 0.5)) {
+    const [L, R] = riverAt(Math.min(y, 900));
+    if (x > L - s * 0.55 && x < R + s * 0.55) continue;
+    if (y < 650 && x > 440 && x < 800) continue; // le dôme reste dégagé
+    const yy = y + (picRand() - 0.5) * 8;
+    picTrees.push({ id: treeKind(), x: r1(x), y: r1(yy), s: r1(s * (0.85 + picRand() * 0.3)), far: y < 700 });
+  }
+}
+
+const faq: [string, string][] = [
+  ['Est-ce que je paie avant de voir quelque chose ?', `Non. Nous préparons d'abord un aperçu gratuit de votre site. Vous ne réglez l'acompte de 50 % que s'il vous plaît. Sinon, vous avez droit à ${inWords(FREE_PREVIEW_CHANGES)} ajustements gratuits, ou vous arrêtez sans rien payer.`],
+  ['Combien de temps faut-il ?', 'L\'aperçu arrive sous 48 h. Le site complet demande ensuite une à quatre semaines, selon le nombre de pages et de langues.'],
+  ['Le site m\'appartient-il vraiment ?', 'Oui. Une fois le site payé, il est à vous, avec ou sans abonnement. Le nom de domaine est enregistré à votre nom.'],
+  ['Tranquillité est-elle obligatoire ?', `Non. Sans Tranquillité, nous vous remettons le site sur votre propre hébergement, avec un guide. Avec Tranquillité (${monthly} par mois, sans engagement), nous gérons l'hébergement, le domaine, les sauvegardes, les mises à jour et vos modifications sous 24 h.`],
+  ['Puis-je arrêter Tranquillité ?', 'Oui, à tout moment et sans frais, depuis votre espace client. L\'abonnement reste actif jusqu\'à la fin du mois déjà payé, puis il s\'arrête.'],
+  ['Que veut dire « modifications illimitées sous 24 h » ?', 'Autant de demandes que vous voulez, traitées dans l\'ordre, chacune sous 24 h ouvrables : un texte, une photo, un prix, des horaires. Une nouvelle page ou une nouvelle fonction fait l\'objet d\'un devis.'],
+  ['Les six langues sont vraiment incluses ?', 'Oui, à tous les niveaux : français, néerlandais, anglais, espagnol, portugais et italien. Vous relisez les traductions avant la mise en ligne.'],
+  ['Comment se passe le paiement ?', 'En ligne, par carte ou Bancontact, sécurisé par Stripe : 50 % quand l\'aperçu vous plaît, 50 % à la livraison. Tranquillité est prélevée chaque mois.'],
+  ['Qui écrit les textes ?', 'Vous nous donnez l\'essentiel dans le configurateur : vos services, vos prix, ce qui vous distingue. Nous le mettons en forme pour vos clients. En Diamant, nous rédigeons des textes de vente complets, page par page.'],
+  ['Je n\'ai pas de photos professionnelles. C\'est un problème ?', 'Non. Les photos de votre téléphone suffisent souvent : nous les recadrons et les allégeons. Sinon, nous choisissons des photos libres de droits adaptées à votre métier.'],
+];
 ---
-<Site bare description="Le site de votre commerce, en six langues, payé une fois, dès 490 €. Vous voyez la maquette gratuitement avant de payer. Studio web à Bruxelles.">
+<Site bare bodyClass="cite-body" description={nb(`Votre site web sur mesure, complet et en six langues, payé une fois, dès ${fromPrice}. Vous voyez un aperçu gratuit avant de payer. Studio web à Bruxelles.`)}>
   <Fragment slot="head">
-    <meta name="theme-color" content="#07080f" />
+    <script is:inline>
+      (function () {
+        var d = document.documentElement, h = (location.hash || '').slice(1);
+        var S = ['accueil', 'concepts', 'realisations', 'offres', 'composer'], D = ['faq', 'contact', 'comparer'];
+        d.setAttribute('data-scene', S.indexOf(h) > -1 ? h : 'accueil');
+        var c = navigator.connection, rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var lite = rm || !!(c && c.saveData);
+        if (lite) d.classList.add('cite-lite');
+        var seen = '1';
+        try { seen = sessionStorage.getItem('opal-cite-entree'); } catch (e) {}
+        if (!lite && !seen && D.indexOf(h) < 0) d.classList.add('cite-entering');
+      })();
+    </script>
   </Fragment>
 
-  <!-- la barre : le logo, la carte de la rue (navigation), et l'action -->
-  <header slot="header" class="rue-bar">
-    <a href="/" class="rue-bar__logo" aria-label="Opal Creation Studio, accueil"><img src="/brand/logo-nom-nuit.svg" alt="Opal Creation Studio" width="99" height="40" /></a>
-    <nav class="rue-map" aria-label="La rue">
-      <span class="rue-map__line" aria-hidden="true"><i data-map-dot></i></span>
-      {map.map(([id, label]) => <a href={`#${id}`} data-wp={id}><span class="rue-map__pin" aria-hidden="true"></span><span>{label}</span></a>)}
-    </nav>
-    <div class="rue-bar__actions">
-      <button type="button" class="rue-link" data-open="faq">Questions</button>
-      <a href={login} class="rue-link">{session ? 'Mon espace' : 'Connexion'}</a>
-      <a href="/commander" class="rue-btn rue-btn--sm" data-cta>{cta}</a>
-      <details class="rue-menu" data-menu>
-        <summary aria-label="Menu">Menu</summary>
-        <div class="rue-menu__panel">
-          {map.map(([id, label]) => <a href={`#${id}`} data-wp={id}>{label}</a>)}
-          <button type="button" data-open="faq">Questions fréquentes</button>
-          <a href={login}>{session ? 'Mon espace' : 'Connexion'}</a>
-        </div>
-      </details>
+  <!-- la barre : logo, scènes, espace client, composer -->
+  <header slot="header" class="cite-bar" data-cite-bar>
+    <div class="cite-bar-row">
+      <a href="/" class="cite-logo" data-scene-link aria-label="Opal Creation Studio, accueil"><Logo height={40} alt="" /></a>
+      <nav class="cite-nav" aria-label="Scènes de l'accueil" data-cite-nav>
+        <ul class="cite-nav-list" role="list" data-cite-strip>
+          {SCENES.map((s) => <li><a class="cite-nav-link" href={`#${s.id}`} data-scene-link>{s.label}</a></li>)}
+        </ul>
+      </nav>
+      <div class="cite-actions">
+        <a class="btn btn-ghost cite-only-wide" href="#faq">Questions</a>
+        <a href="/login" class="btn btn-ghost cite-only-desk">Espace client</a>
+        <a href="/commander" class="btn btn-primary cite-cta">
+          <span>Composer<span class="cite-cta-more"> mon site</span></span>
+          <ArrowRight class="size-4" aria-hidden="true" />
+        </a>
+        <button type="button" class="btn btn-ghost btn-icon cite-only-mobile" popovertarget="cite-menu" aria-label="Ouvrir le menu">
+          <Menu class="size-5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   </header>
 
-  <div class="rue" data-rue>
-    <!-- la rue : une seule scène fixe pour toute la page -->
-    <div class="rue-stage" aria-hidden="true">
-      <canvas data-rue-canvas></canvas>
-      <div class="rue-flat"><i></i><i></i><i></i><i></i></div>
-      <div class="rue-grade"></div>
+  <div id="cite-menu" popover class="sheet" role="dialog" aria-label="Menu">
+    <div class="container-x flex h-16 items-center justify-between">
+      <a href="/" class="site-logo" data-scene-link aria-label="Opal Creation Studio, accueil"><Logo height={38} alt="" /></a>
+      <button type="button" class="btn btn-ghost btn-icon" popovertarget="cite-menu" popovertargetaction="hide" aria-label="Fermer le menu">
+        <X class="size-5" aria-hidden="true" />
+      </button>
     </div>
-
-    <!-- les textes, posés sur la rue à chaque étape -->
-    <div class="rue-copy">
-      <section id="rue" class="rue-block rue-block--hero" data-win="0 1.0">
-        <p class="rue-kicker">Studio web à Bruxelles</p>
-        <h1>Le soir, votre vitrine s'éteint. Votre site, lui, reste ouvert.</h1>
-        <p class="rue-lead">Nous créons le site de votre commerce, en six langues, dès 490 €. Vous voyez la maquette de votre page d'accueil avant de payer quoi que ce soit.</p>
-        <div class="rue-actions">
-          <a href="/commander" class="rue-btn" data-cta>{cta}</a>
-          <a href="#enseigne" class="rue-btn rue-btn--ghost" data-goto="enseigne">Voir comment</a>
-        </div>
-      </section>
-
-      <section id="enseigne" class="rue-block rue-block--sign" data-win="1.55 3.15">
-        <h2>Comment s'appelle votre commerce ?</h2>
-        <label class="rue-field">
-          <span>Le nom de votre commerce</span>
-          <input type="text" data-name maxlength="28" autocomplete="organization" placeholder="Ex. Boulangerie Delvaux" enterkeyhint="go" />
-        </label>
-        <p class="rue-hint">Il s'allume sur l'enseigne, en direct.</p>
-        <div class="rue-trades" role="group" aria-label="Votre métier">
-          {TRADES.map((t) => <button type="button" data-trade={t.id} aria-pressed="false">{t.label}</button>)}
-        </div>
-      </section>
-
-      <section id="vitrine" class="rue-block rue-block--stages" data-win="3.45 5.25" aria-label="Votre site se construit">
-        <p class="rue-stages__title">Votre site se construit dans la vitrine.</p>
-        <ol class="rue-stages">
-          {stages.map((s) => <li data-stage>{s}</li>)}
-        </ol>
-      </section>
-
-      <section id="vitrines" class="rue-block rue-block--demos" data-win="5.85 7.55">
-        <h2>Trois vitrines déjà allumées.</h2>
-        <p class="rue-lead">Un café à Ixelles, un salon de coiffure à Saint-Gilles, une menuiserie à Forest. Les commerces sont imaginés pour l'exemple, les sites sont complets : visitez-les.</p>
-        <div class="rue-demos">
-          {demos.map((d) => <a href={d.href} class={`rue-demo rue-neon--${d.neon}`}><b>{d.name}</b><span>{d.what}</span><em>Visiter le site</em></a>)}
-        </div>
-      </section>
-
-      <section id="prix" class="rue-block rue-block--prices" data-win="7.6 9.0">
-        <h2>Un prix clair, payé une fois.</h2>
-        <div class="rue-plans">
-          {plans.map(([id, p]) => (
-            <a href={`/commander?pack=${id}`} class={`rue-plan rue-neon--${planNeon[id]}`} data-plan={id}>
-              <span class="rue-plan__name">{p.name}{p.recommended && <small>Notre conseil</small>}</span>
-              <b class="rue-plan__price">{euro(p.site)}</b>
-              <ul>{planShort[id].map((f) => <li>{f}</li>)}</ul>
-            </a>
-          ))}
-        </div>
-        <p class="rue-note">Paiement en deux fois : 50 % quand la maquette vous plaît, 50 % à la mise en ligne. <b>Tranquillité</b>, si vous voulez : {euro(SUBSCRIPTION.monthly)} par mois, sans engagement, pour l'hébergement, le domaine, les sauvegardes et vos modifications sous 24 h. <button type="button" class="rue-inline" data-open="compare">Comparer les packs en détail</button></p>
-      </section>
-
-      <section id="etapes" class="rue-block rue-block--steps" data-win="9.05 10.55">
-        <h2>Quatre étapes, et vous voyez tout avant de payer.</h2>
-        <ol class="rue-steps">
-          {steps.map(([t, d]) => <li data-lamp><b>{t}</b><span>{d}</span></li>)}
-        </ol>
-      </section>
-
-      <section id="ouvert" class="rue-block rue-block--finale" data-win="10.6 11.8">
-        <h2><span data-name-slot="Votre commerce">Votre commerce</span>, c'est ouvert.</h2>
-        <p class="rue-lead">Demandez votre aperçu gratuit : la maquette de votre page d'accueil, sous 48 h, sans engagement.</p>
-        <div class="rue-actions">
-          <a href="/commander" class="rue-btn rue-btn--lg" data-cta>{cta}</a>
-          <button type="button" class="rue-btn rue-btn--ghost" data-open="faq">Questions fréquentes</button>
-        </div>
-        <p class="rue-legal">
-          <span>Opal Creation Studio · Bruxelles · <a href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a></span>
-          <span><a href="/conditions">Conditions générales</a> · <a href="/mentions-legales">Mentions légales</a> · <a href="/confidentialite">Vie privée</a></span>
-        </p>
-      </section>
-    </div>
-
-    <!-- la maquette du visiteur, posée dans sa vitrine pendant le pic -->
-    <div class="rue-mock" data-mock data-stage="-1" aria-label="Aperçu de votre site en construction">
-      <div class="mk-bar"><i></i><i></i><i></i>
-        <span class="mk-url"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6" /><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor" /></svg><span data-m-url></span></span>
-        <span class="mk-live">En ligne</span>
+    <nav class="container-x pt-1 pb-7" aria-label="Menu">
+      {SCENES.map((s) => <a href={`#${s.id}`} class="site-sheet-link">{s.label}<ArrowRight class="size-5" aria-hidden="true" /></a>)}
+      <a href="/login" class="site-sheet-link">Espace client<UserRound class="size-5" aria-hidden="true" /></a>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <a class="btn btn-secondary" href="#faq"><CircleHelp class="size-4" aria-hidden="true" />Questions</a>
+        <a class="btn btn-secondary" href="#contact"><Mail class="size-4" aria-hidden="true" />Nous écrire</a>
       </div>
-      <div class="mk-site">
-        <div class="mk-nav"><b data-m-brand></b><span class="mk-links" data-m-nav></span><span class="mk-langs" data-m-langs></span></div>
-        <div class="mk-hero">
-          <div class="mk-copy"><span class="mk-kicker" data-m-kicker></span><p class="mk-title" data-m-title></p><p class="mk-text" data-m-text></p><span class="mk-btn" data-m-button></span></div>
-          <div class="mk-photo"><img data-m-img alt="" loading="lazy" decoding="async" /></div>
-        </div>
-        <div class="mk-items" data-m-items></div>
-      </div>
-    </div>
-
-    <div data-rue-spacer aria-hidden="true"></div>
+      <p class="mt-5 flex flex-wrap gap-x-4 text-[13px] text-muted">
+        <a class="link inline-flex min-h-11 items-center" href="/conditions">Conditions</a>
+        <a class="link inline-flex min-h-11 items-center" href="/mentions-legales">Mentions légales</a>
+        <a class="link inline-flex min-h-11 items-center" href="/confidentialite">Vie privée</a>
+      </p>
+    </nav>
   </div>
 
-  <dialog id="faq" class="rue-dialog" aria-labelledby="faq-title">
-    <form method="dialog"><button class="rue-dialog__close" aria-label="Fermer">×</button></form>
-    <h2 id="faq-title">Vos questions</h2>
-    <div class="rue-faq">
-      {faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+  <!-- la cité : 3D (canvas), son image fixe (mode léger, sans JS), le voile de brume de l'entrée -->
+  <div class="cite-stage" data-cite-stage aria-hidden="true">
+    <div class="cite-picture">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" focusable="false">
+        <defs>
+          <linearGradient id="cp-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7fb5dc" /><stop offset=".38" stop-color="#bcdaea" /><stop offset=".67" stop-color="#eaf1ef" />
+          </linearGradient>
+          <radialGradient id="cp-sun" cx="1230" cy="140" r="560" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fffaf0" stop-opacity=".95" /><stop offset=".28" stop-color="#fbe8d0" stop-opacity=".45" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="cp-band" x1="0" x2="1">
+            <stop offset="0" stop-color="#e3d9f7" /><stop offset=".5" stop-color="#f6dcea" /><stop offset="1" stop-color="#d9f0e4" />
+          </linearGradient>
+          <linearGradient id="cp-water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d6eaf2" /><stop offset=".45" stop-color="#94cadb" /><stop offset="1" stop-color="#5aa6bf" />
+          </linearGradient>
+          <linearGradient id="cp-ground" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#cfe2c4" /><stop offset=".3" stop-color="#b3d3a2" /><stop offset="1" stop-color="#8fbd82" />
+          </linearGradient>
+          <linearGradient id="cp-haze" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#eaf1ef" stop-opacity=".75" /><stop offset="1" stop-color="#eaf1ef" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="cp-tower" x1="0" x2="1">
+            <stop offset="0" stop-color="#ffffff" /><stop offset=".55" stop-color="#f3f4f0" /><stop offset="1" stop-color="#d5ddd8" />
+          </linearGradient>
+          <linearGradient id="cp-sail" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#c9b8f2" /><stop offset=".5" stop-color="#a9ddf0" /><stop offset="1" stop-color="#b5ebcf" />
+          </linearGradient>
+          <linearGradient id="cp-glass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#dcecf6" stop-opacity=".95" /><stop offset=".5" stop-color="#e6dcf8" stop-opacity=".85" /><stop offset="1" stop-color="#d6efe2" stop-opacity=".9" />
+          </linearGradient>
+          <!-- un arbre : trois masses de feuillage sur un tronc (unité : le rayon) -->
+          <g id="t-trunk"><path d="M-.07 .62L-.05 -.1H.05L.07 .62Z" fill="#7d6f60" /></g>
+          <g id="t-a"><use href="#t-trunk" /><circle cy="-.5" r=".62" fill="#3f7c4f" /><circle cx="-.42" cy="-.22" r=".48" fill="#4c8a57" /><circle cx=".4" cy="-.26" r=".5" fill="#4c8a57" /><circle cx="-.1" cy="-.66" r=".4" fill="#6ea86a" /></g>
+          <g id="t-b"><use href="#t-trunk" /><circle cy="-.5" r=".62" fill="#4c8a57" /><circle cx="-.42" cy="-.22" r=".48" fill="#5c9a62" /><circle cx=".4" cy="-.26" r=".5" fill="#5c9a62" /><circle cx="-.1" cy="-.66" r=".4" fill="#82b878" /></g>
+          <g id="t-c"><use href="#t-trunk" /><circle cy="-.5" r=".62" fill="#356c45" /><circle cx="-.42" cy="-.22" r=".48" fill="#457f51" /><circle cx=".4" cy="-.26" r=".5" fill="#457f51" /><circle cx="-.1" cy="-.66" r=".4" fill="#5c9a62" /></g>
+          <g id="t-p"><use href="#t-trunk" /><circle cy="-.5" r=".62" fill="#dc9cc1" /><circle cx="-.42" cy="-.22" r=".48" fill="#eba6cb" /><circle cx=".4" cy="-.26" r=".5" fill="#eba6cb" /><circle cx="-.1" cy="-.66" r=".4" fill="#f7cde2" /></g>
+          <g id="t-l"><use href="#t-trunk" /><circle cy="-.5" r=".62" fill="#a68fdc" /><circle cx="-.42" cy="-.22" r=".48" fill="#b8a2ea" /><circle cx=".4" cy="-.26" r=".5" fill="#b8a2ea" /><circle cx="-.1" cy="-.66" r=".4" fill="#dcd0f8" /></g>
+        </defs>
+        <rect width="1600" height="900" fill="url(#cp-sky)" />
+        <rect width="1600" height="900" fill="url(#cp-sun)" />
+        <g fill="#ffffff">
+          <ellipse cx="300" cy="200" rx="160" ry="30" opacity=".75" /><ellipse cx="390" cy="184" rx="96" ry="30" opacity=".75" />
+          <ellipse cx="960" cy="120" rx="180" ry="28" opacity=".7" /><ellipse cx="1050" cy="104" rx="86" ry="26" opacity=".7" />
+          <ellipse cx="1430" cy="300" rx="130" ry="22" opacity=".6" /><ellipse cx="640" cy="320" rx="110" ry="16" opacity=".5" />
+        </g>
+        <rect y="540" width="1600" height="80" fill="url(#cp-band)" opacity=".55" />
+        {picFar.map((t) => <path d={t.d} fill={t.tint ? '#e4def2' : '#dfe8e4'} />)}
+        <path d="M0 606C260 596 520 612 800 604S1340 596 1600 608V900H0Z" fill="url(#cp-ground)" />
+        <g>
+          <path d="M430 612A190 170 0 0 1 810 612Z" fill="url(#cp-glass)" stroke="#cddfe8" stroke-width="1.5" />
+          <g fill="none" stroke="#c4d8e2" stroke-width="1.2">
+            <path d="M620 442C560 470 520 540 512 612" /><path d="M620 442C588 480 570 548 566 612" /><path d="M620 442V612" />
+            <path d="M620 442C652 480 670 548 674 612" /><path d="M620 442C680 470 720 540 728 612" />
+            <path d="M444 566Q620 540 796 566" /><path d="M478 512Q620 488 762 512" /><path d="M532 468Q620 452 708 468" />
+          </g>
+          <ellipse cx="620" cy="614" rx="200" ry="8" fill="#8fbd82" />
+          <use href="#t-l" transform="translate(560 600) scale(22)" /><use href="#t-p" transform="translate(694 604) scale(18)" /><use href="#t-b" transform="translate(624 598) scale(26)" />
+        </g>
+        {picTowers.map((t) => (
+          <g>
+            <path d={t.d} fill="url(#cp-tower)" stroke="#cbd7d0" stroke-width="1.2" />
+            <path d={`M${t.x} ${t.top}V${t.top - 34}`} stroke="#e2e8e4" stroke-width="2" />
+            {t.terraces.map((r) => (
+              <g>
+                <ellipse cx={t.x} cy={r.y + 2} rx={r.rx} ry={r.rx * 0.15 + 1.5} fill="#3f7c4f" />
+                <ellipse cx={t.x} cy={r.y} rx={r.rx} ry={r.rx * 0.13 + 1.5} fill="#6ea86a" />
+              </g>
+            ))}
+            {t.sail && <path d={t.sailD} fill="none" stroke="url(#cp-sail)" stroke-width="7" stroke-linecap="round" opacity=".85" />}
+          </g>
+        ))}
+        <g stroke="#cbd7d0" stroke-width="1.2">
+          <path d="M1078 650C1080 600 1082 560 1083 520C1090 510 1100 500 1130 494H1046C1070 500 1078 512 1083 520" fill="#f6f7f4" />
+          <ellipse cx="1088" cy="492" rx="58" ry="10" fill="#f6f7f4" />
+          <ellipse cx="1088" cy="485" rx="50" ry="8" fill="#5c9a62" stroke="none" />
+          <path d="M196 656C198 620 200 594 201 572H211C212 594 214 620 216 656Z" fill="#f6f7f4" />
+          <ellipse cx="206" cy="570" rx="46" ry="8" fill="#f6f7f4" />
+          <ellipse cx="206" cy="564" rx="38" ry="7" fill="#5c9a62" stroke="none" />
+        </g>
+        <use href="#t-a" transform="translate(1068 482) scale(13)" /><use href="#t-l" transform="translate(1102 480) scale(15)" /><use href="#t-b" transform="translate(1086 486) scale(11)" />
+        <use href="#t-b" transform="translate(196 562) scale(12)" /><use href="#t-p" transform="translate(220 562) scale(10)" />
+        <path d="M776 612C770 640 742 670 724 700C690 760 640 830 560 900H1120C1010 830 900 760 860 700C842 670 826 640 822 612Z" fill="url(#cp-water)" />
+        <path d="M790 640C786 660 776 690 770 720M812 650C816 690 830 730 846 760" fill="none" stroke="#f2fafc" stroke-width="2" opacity=".7" />
+        <g fill="none" stroke="#f6f7f4" stroke-linecap="round">
+          <path d="M700 664Q800 610 900 664" stroke-width="7" />
+          <path d="M700 659Q800 605 900 659" stroke="#5c9a62" stroke-width="2" />
+        </g>
+        {picTrees.filter((t) => t.far).map((t) => <use href={`#${t.id}`} transform={`translate(${t.x} ${t.y}) scale(${t.s})`} />)}
+        <rect y="600" width="1600" height="110" fill="url(#cp-haze)" />
+        <g fill="none" stroke="#f6f7f4" stroke-linecap="round">
+          <path d="M610 760Q810 680 1010 760" stroke-width="10" />
+          <path d="M610 754Q810 674 1010 754" stroke="#5c9a62" stroke-width="2.5" />
+        </g>
+        {picTrees.filter((t) => !t.far).map((t) => <use href={`#${t.id}`} transform={`translate(${t.x} ${t.y}) scale(${t.s})`} />)}
+      </svg>
     </div>
-    <p class="rue-dialog__more">Une autre question ? <a href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a></p>
-  </dialog>
+    <canvas class="cite-canvas"></canvas>
+    <div class="cite-veil" data-cite-veil style={`background:${veilBg}`}>
+      <img class="cite-veil-mark" src="/brand/icone.svg" alt="" width="72" height="72" decoding="async" />
+    </div>
+  </div>
+  <button type="button" class="btn btn-secondary cite-skip" data-cite-skip>Passer l'introduction</button>
 
-  <dialog id="compare" class="rue-dialog rue-dialog--wide" aria-labelledby="compare-title">
-    <form method="dialog"><button class="rue-dialog__close" aria-label="Fermer">×</button></form>
-    <h2 id="compare-title">Les trois packs en détail</h2>
-    <div class="rue-table">
-      <table>
-        <thead><tr><th></th>{plans.map(([, p]) => <th>{p.name}<br /><b>{euro(p.site)}</b></th>)}</tr></thead>
-        <tbody>
-          {compare.map(([label, vals]) => (
-            <tr><td>{label}</td>{vals.map((v) => <td>{v === true ? 'Oui' : v === false ? '·' : v}</td>)}</tr>
+  <!-- ───────────── Accueil ───────────── -->
+  <section id="accueil" class="cite-scene cite-scene-hero" data-scene-label="Accueil" aria-labelledby="accueil-title">
+    <div class="cite-hero" data-cite-panel data-cite-scroll>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Studio web à Bruxelles</p>
+      <h1 id="accueil-title" class="cite-hero-title" tabindex="-1" data-scene-title>Votre site sur mesure, <em>vu avant d'être payé.</em></h1>
+      <p class="cite-hero-lead">{nb('Nous concevons des sites complets, rapides et traduits en six langues pour les indépendants et les petites entreprises. Vous recevez d\'abord un aperçu gratuit, puis vous décidez.')}</p>
+      <div class="cite-hero-actions">
+        <a href="/commander" class="btn btn-primary btn-lg">Composer mon site <ArrowRight class="size-4" aria-hidden="true" /></a>
+        <a href="#realisations" class="btn btn-secondary btn-lg">Voir les réalisations</a>
+      </div>
+      <ul class="cite-marks" role="list">
+        <li><Eye class="size-4" aria-hidden="true" />Aperçu gratuit avant de payer</li>
+        <li><Layers class="size-4" aria-hidden="true" />Sites complets, multi-pages</li>
+        <li><Languages class="size-4" aria-hidden="true" />6&nbsp;langues incluses</li>
+      </ul>
+      <p class="cite-hero-price">Dès <strong class="num">{fromPrice}</strong>, en paiement unique. Tranquillité en option.</p>
+      <p class="cite-legal">
+        <a class="cite-legal-link" href="#faq">Questions fréquentes</a>
+        <a class="cite-legal-link" href="#contact">Nous écrire</a>
+        <a class="cite-legal-link" href="/conditions">Conditions</a>
+        <a class="cite-legal-link" href="/mentions-legales">Mentions légales</a>
+        <a class="cite-legal-link" href="/confidentialite">Vie privée</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- ───────────── Concepts ───────────── -->
+  <section id="concepts" class="cite-scene" data-scene-label="Concepts" aria-labelledby="concepts-title">
+    <div class="cite-panel glass cite-w-md" data-cite-panel data-cite-scroll>
+      <div class="cite-head">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Concepts</p>
+        <h2 id="concepts-title" class="cite-title" tabindex="-1" data-scene-title>Construit pour vous, <em>page après page.</em></h2>
+      </div>
+      <ul class="cite-concepts" role="list">
+        {concepts.map((c) => (
+          <li class="cite-concept">
+            <span class="cite-concept-icon"><c.icon class="size-[18px]" aria-hidden="true" /></span>
+            <div>
+              <h3 class="cite-concept-title">{c.title}{c.badge && <span class="badge badge-diamant">{c.badge}</span>}</h3>
+              <p class="cite-concept-text">{nb(c.text)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div class="cite-path-wrap">
+        <h3 class="cite-sub">Le parcours, du premier aperçu à la mise en ligne</h3>
+        <ol class="cite-path">
+          {path.map((s, i) => (
+            <li class="cite-path-step">
+              <span class="cite-path-dot" aria-hidden="true">{i + 1}</span>
+              <span class="cite-path-title">{nb(s.title)}</span>
+              <span class="cite-path-text">{nb(s.text)}</span>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ol>
+      </div>
+      <a class="cite-next" href="#realisations">Voir les réalisations <ArrowRight class="size-4" aria-hidden="true" /></a>
     </div>
-    <a href="/commander" class="rue-btn" data-cta>{cta}</a>
+  </section>
+
+  <!-- ───────────── Réalisations ───────────── -->
+  <section id="realisations" class="cite-scene" data-side="right" data-scene-label="Réalisations" aria-labelledby="realisations-title">
+    <div class="cite-panel glass cite-w-lg" data-cite-panel data-cite-scroll>
+      <div class="cite-demos" data-tabs data-cite-demos>
+        <div class="cite-head cite-head-row">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Réalisations</p>
+            <h2 id="realisations-title" class="cite-title" tabindex="-1" data-scene-title>Trois démos, <em>à visiter.</em></h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Niveau de la démonstration">
+            {demos.map((d, i) => (
+              <button
+                type="button" class="tab" role="tab" id={`demo-tab-${d.plan}`} aria-controls={`demo-${d.plan}`}
+                aria-selected={i === 0 ? 'true' : 'false'} data-value={d.plan} data-src={d.src} data-label={d.label}
+                data-shot={d.shot} data-name={d.name}
+              >{PLANS[d.plan].name}</button>
+            ))}
+          </div>
+        </div>
+        {demos.map((d, i) => (
+          <div class:list={['cite-demo-info', i === 0 && 'is-active']} role="tabpanel" id={`demo-${d.plan}`} aria-labelledby={`demo-tab-${d.plan}`}>
+            <p class="cite-demo-name"><strong>{d.name}</strong><span>{d.what}</span><span class="cite-demo-price num">{PLANS[d.plan].name} · {euro(PLANS[d.plan].site)}</span></p>
+            <p class="cite-demo-brings">
+              {nb(d.brings)}
+              {d.plan === 'diamant' && (
+                <button type="button" class="cite-replay" data-demo-replay><RotateCcw class="size-3.5" aria-hidden="true" />Revoir l'entrée en brume</button>
+              )}
+            </p>
+          </div>
+        ))}
+        <div class="cite-demo">
+          <DeviceFrame src={demos[0].src} title={`Démonstration en direct, site ${demos[0].name}`} label={demos[0].label} height="clamp(15rem, 100svh - 25.5rem, 36rem)" />
+          <div class="cite-demo-fallback" data-demo-fallback hidden>
+            <div class="cite-demo-shot"><img src={demos[0].shot} alt={`Capture de la page d'accueil de ${demos[0].name}`} loading="lazy" decoding="async" /></div>
+            <div class="cite-demo-card">
+              <Eye class="size-5" aria-hidden="true" />
+              <p><strong>La démo de <span data-demo-name>{demos[0].name}</span> est en cours de mise à jour.</strong> Voici sa page d'accueil en image, en attendant.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <a class="cite-next" href="#offres">Voir les offres <ArrowRight class="size-4" aria-hidden="true" /></a>
+    </div>
+  </section>
+
+  <!-- ───────────── Offres ───────────── -->
+  <section id="offres" class="cite-scene" data-scene-label="Offres" aria-labelledby="offres-title">
+    <div class="cite-panel cite-stack cite-w-xl" data-cite-panel data-cite-scroll>
+      <div class="glass cite-block">
+        <div class="cite-head cite-head-row">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Offres · votre site</p>
+            <h2 id="offres-title" class="cite-title" tabindex="-1" data-scene-title>Votre site, <em>en paiement unique.</em></h2>
+          </div>
+          <div class="cite-head-side">
+            <p class="cite-head-note">{nb('50 % à l\'aperçu validé, 50 % à la livraison. Ensuite, le site est à vous.')}</p>
+            <a class="cite-compare-btn" href="#comparer">Comparer les niveaux en détail <ArrowRight class="size-4" aria-hidden="true" /></a>
+          </div>
+        </div>
+        <ul class="cite-plans" role="list">
+          {plans.map(([id, p]) => (
+            <li class:list={['cite-plan', p.recommended && 'is-recommended']}>
+              <div class="cite-plan-top">
+                <h3 class="cite-plan-name">{p.name}<span>{p.label}</span></h3>
+                {planNote[id] && <span class:list={['badge cite-plan-note', id === 'diamant' ? 'badge-diamant' : 'badge-opale']}>{id === 'diamant' && <Gem class="size-3.5" aria-hidden="true" />}{planNote[id]}</span>}
+              </div>
+              <p class="cite-plan-price price num">{euro(p.site)}</p>
+              <p class="cite-plan-split num">{euro(deposit(p.site))} à l'aperçu validé, {euro(balance(p.site))} à la livraison</p>
+              <ul class="cite-plan-features" role="list">
+                {p.features.slice(0, 4).map((f) => <li><Check class="size-4" aria-hidden="true" />{nb(f)}</li>)}
+              </ul>
+              <a class:list={['btn btn-wrap w-full', p.recommended ? 'btn-primary' : 'btn-secondary']} href={`/commander?pack=${id}`}>Choisir {p.name}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="glass cite-block cite-tranquille">
+        <div class="cite-tranquille-main">
+          <p class="cite-tranquille-kicker"><Leaf class="size-4" aria-hidden="true" />Abonnement mensuel, facultatif</p>
+          <h3 class="cite-tranquille-title">{SUBSCRIPTION.name}</h3>
+          <p class="cite-tranquille-price"><span class="price num">{monthly}</span><span>par mois, sans engagement</span></p>
+          <p class="cite-tranquille-text">Vous l'ajoutez à la commande ou plus tard, depuis votre espace client. Elle démarre à la mise en ligne.</p>
+          <a class="cite-next" href="#composer">Composer mon site <ArrowRight class="size-4" aria-hidden="true" /></a>
+        </div>
+        <ul class="cite-tranquille-list" role="list">
+          {SUBSCRIPTION.features.map((f) => <li><Check class="size-4" aria-hidden="true" />{nb(f)}</li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── Composer ───────────── -->
+  <section id="composer" class="cite-scene" data-scene-label="Composer" aria-labelledby="composer-title">
+    <form class="cite-panel glass cite-w-sm" action="/commander" method="get" data-cite-panel data-cite-scroll data-compose>
+      <div class="cite-head">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Composer</p>
+        <h2 id="composer-title" class="cite-title" tabindex="-1" data-scene-title>Commencez par <em>deux choix.</em></h2>
+        <p class="cite-lead">{nb('Le niveau et l\'ambiance. Le reste se règle dans le configurateur, en quelques minutes.')}</p>
+      </div>
+      <fieldset class="cite-fieldset">
+        <legend class="cite-legend">Le niveau</legend>
+        <div class="cite-choices cite-choices-3">
+          {plans.map(([id, p]) => (
+            <label class="choice cite-choice">
+              <input type="radio" name="pack" value={id} class="sr-only" checked={id === recommended} data-name={p.name} data-price={euro(p.site)} />
+              <span class="choice-mark" aria-hidden="true"></span>
+              <span class="cite-choice-name">{p.name}</span>
+              <span class="cite-choice-meta num">{euro(p.site)}</span>
+              <span class="cite-choice-sub">{nb(`jusqu'à ${p.maxPages} pages`)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset class="cite-fieldset">
+        <legend class="cite-legend">L'ambiance</legend>
+        <div class="cite-choices">
+          {THEMES.map((t, i) => (
+            <label class="choice cite-choice cite-choice-theme">
+              <input type="radio" name="theme" value={t.id} class="sr-only" checked={i === 0} data-name={t.name} />
+              <span class="choice-mark" aria-hidden="true"></span>
+              <span class="cite-swatch" style={`background:${swatch[t.id] ?? 'var(--opal-diagonal)'}`} aria-hidden="true"></span>
+              <span class="cite-choice-name">{t.name}</span>
+              <span class="cite-choice-sub">{t.mood} · {t.for}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div class="cite-compose-foot">
+        <p class="cite-compose-summary" data-compose-summary aria-live="polite"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-wrap w-full">Continuer dans le configurateur <ArrowRight class="size-4" aria-hidden="true" /></button>
+        <p class="cite-compose-note">Rien à payer aujourd'hui. Une question&nbsp;? <a class="link cite-inline-btn" href="#contact">Écrivez-nous</a></p>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────────── Dialogues ───────────── -->
+  <dialog id="faq" class="dialog dialog-lg cite-dialog" aria-labelledby="faq-title">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="faq-title">Questions fréquentes</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="Fermer"><X class="size-5" aria-hidden="true" /></button>
+    </div>
+    <div class="dialog-body">
+      <div class="cite-faq">
+        {faq.map(([q, a]) => (
+          <details class="cite-faq-item">
+            <summary>{nb(q)}<span class="cite-faq-sign" aria-hidden="true"></span></summary>
+            <p>{nb(a)}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-secondary" data-dialog-open="contact">Poser une autre question</button>
+      <a href="/commander" class="btn btn-primary">Composer mon site</a>
+    </div>
   </dialog>
 
-  <script type="application/json" id="trades-data" set:html={JSON.stringify(TRADES)} />
+  <dialog id="contact" class="dialog cite-dialog" aria-labelledby="contact-title">
+    <form action="/api/contact" method="post">
+      <div class="dialog-head">
+        <h2 class="dialog-title" id="contact-title">Nous écrire</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="Fermer"><X class="size-5" aria-hidden="true" /></button>
+      </div>
+      <div class="dialog-body grid gap-4">
+        <p>{nb('Une question sur votre projet, un délai, un niveau ? Nous répondons sous un jour ouvrable.')}</p>
+        <input type="hidden" name="subject" value="Question depuis l'accueil" />
+        <div class="cite-hp" aria-hidden="true"><label>Ne pas remplir <input type="text" name="botcheck" tabindex="-1" autocomplete="off" /></label></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="field">
+            <label class="label" for="ct-name">Votre nom</label>
+            <input class="input" id="ct-name" name="name" required maxlength="120" autocomplete="name" />
+          </div>
+          <div class="field">
+            <label class="label" for="ct-email">Votre e-mail</label>
+            <input class="input" id="ct-email" name="email" type="email" required autocomplete="email" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="ct-company">Entreprise <span class="label-opt">(facultatif)</span></label>
+          <input class="input" id="ct-company" name="company" maxlength="120" autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label class="label" for="ct-message">Votre message</label>
+          <textarea class="textarea" id="ct-message" name="message" required maxlength="2000" rows="4"></textarea>
+        </div>
+        <p class="hint">Votre adresse sert uniquement à vous répondre. <a class="link" href="/confidentialite">Vie privée</a></p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-secondary" data-dialog-close>Annuler</button>
+        <button type="submit" class="btn btn-primary">Envoyer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="comparer" class="dialog dialog-lg cite-dialog" aria-labelledby="comparer-title">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="comparer-title">Les trois niveaux en détail</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="Fermer"><X class="size-5" aria-hidden="true" /></button>
+    </div>
+    <div class="dialog-body">
+      <div class="table-wrap cite-compare">
+        <table class="table">
+          <caption class="sr-only">Comparaison des niveaux Quartz, Opale et Diamant</caption>
+          <thead>
+            <tr><th scope="col"><span class="sr-only">Critère</span></th>{plans.map(([, p]) => <th scope="col">{p.name}</th>)}</tr>
+          </thead>
+          <tbody>
+            {compare.map(([label, vals]) => (
+              <tr>
+                <th scope="row">{nb(label)}</th>
+                {vals.map((v) => (
+                  <td>{v === true
+                    ? <span class="cite-yes"><Check class="size-4" aria-hidden="true" /><span class="sr-only">Oui</span></span>
+                    : v === false
+                      ? <span class="cite-no"><Minus class="size-4" aria-hidden="true" /><span class="sr-only">Non</span></span>
+                      : nb(v)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 text-[14px]">{nb(`${SUBSCRIPTION.name}, en option à tous les niveaux : ${monthly} par mois, sans engagement. Elle démarre à la mise en ligne.`)}</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-secondary" data-dialog-close>Fermer</button>
+      <a href="/commander" class="btn btn-primary">Composer mon site</a>
+    </div>
+  </dialog>
+
   <script>
-    import { mountRue } from '../scripts/rue/main';
-    mountRue();
-    document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) =>
-      b.addEventListener('click', () => {
-        document.querySelector('[data-menu]')?.removeAttribute('open');
-        (document.getElementById(b.dataset.open!) as HTMLDialogElement | null)?.showModal();
-      }),
-    );
-    document.querySelectorAll<HTMLDialogElement>('dialog.rue-dialog').forEach((d) =>
-      d.addEventListener('click', (e) => { if (e.target === d) d.close(); }),
-    );
+    import { mountCite } from '../scripts/cite/main';
+    mountCite();
   </script>
 </Site>

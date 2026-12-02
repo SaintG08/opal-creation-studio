@@ -1,16 +1,18 @@
 ---
 import Img from './Img.astro';
 import Scene3D from '@scene';
-import { site, t, resolve, heroVariant } from '../lib/site';
+import MistIntro from '@mist';
+import { site, t, resolve, heroVariant, img, diamant } from '../lib/site';
 import type { Lang } from '../lib/i18n';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const h = site.hero;
 const v = heroVariant;
 const alt = t(h.image_alt, lang);
+const photo = !!img(h.image);
 ---
-<section class:list={['hero', `v-${v}`, { 'no-photo': !h.image }]}>
-  {h.image && v === 'bleed' && <div class="hero-media"><Img name={h.image} alt={alt} sizes="100vw" eager /></div>}
+<section class:list={['hero', `v-${v}`, { 'no-photo': !photo }]}>
+  {photo && v === 'bleed' && <div class="hero-media"><Img name={h.image} alt={alt} sizes="100vw" eager /></div>}
   <Scene3D />
   <div class="wrap hero-grid">
     <div class="hero-text">
@@ -24,7 +26,8 @@ const alt = t(h.image_alt, lang);
         </div>
       )}
     </div>
-    {h.image && v === 'split' && <div class="hero-media"><Img name={h.image} alt={alt} sizes="(max-width: 880px) 100vw, 50vw" eager /></div>}
+    {photo && v === 'split' && <div class="hero-media"><Img name={h.image} alt={alt} sizes="(max-width: 880px) 100vw, 50vw" eager /></div>}
   </div>
-  {h.image && v === 'center' && <div class="wrap hero-wide hero-media"><Img name={h.image} alt={alt} sizes="(max-width: 1200px) 100vw, 1160px" eager /></div>}
+  {photo && v === 'center' && <div class="wrap hero-wide hero-media"><Img name={h.image} alt={alt} sizes="(max-width: 1200px) 100vw, 1160px" eager /></div>}
+  {diamant && <MistIntro />}
 </section>

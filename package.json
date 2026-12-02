@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "preview:prod": "wrangler pages dev --port 4322 --ip 127.0.0.1",
-    "site": "node scripts/client-site.mjs"
+    "site": "node scripts/client-site.mjs",
+    "test": "node --test tests/"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.13",

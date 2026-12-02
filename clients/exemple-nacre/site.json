@@ -1,16 +1,18 @@
 {
-  "$comment": "Exemple de référence Opale (thème Nacre redessiné : palette prune, formes adoucies, accueil en deux colonnes ; français + néerlandais). Entreprise et avis fictifs, photos Unsplash. Ne jamais publier tel quel.",
+  "$comment": "Démo du studio, formule Opale (thème Nacre redessiné : palette prune, formes adoucies, accueil en deux colonnes ; français + néerlandais), publiée sous /realisations/exemple-nacre/ par « npm run site -- demos ». Entreprise et avis fictifs (bandeau de démo, formulaire sans envoi), photos Unsplash.",
   "project_id": "",
+  "demo": true,
   "plan": "opale",
   "theme": "nacre",
   "status": "draft",
   "site_url": "",
   "languages": ["fr", "nl"],
   "pages": ["accueil", "services", "a-propos", "galerie", "avis", "faq", "contact"],
-  "colors": { "accent": "#6b3a5b" },
+  "colors": { "accent": "#6b3a5b", "accent2": "#d9a7b8" },
   "design": {
     "hero": "split",
     "shape": "soft",
+    "mood": "calme",
     "font": "cormorant",
     "palette": {
       "bg": "#fcf8f6",
@@ -26,18 +28,15 @@
   "brand": {
     "name": "Atelier Nacre",
     "tagline": { "fr": "Coiffure & couleur", "nl": "Kapsalon & kleur" },
-    "phone": "+32 2 000 00 01",
+    "phone": "",
     "email": "rdv@atelier-nacre.example",
-    "address": "Chaussée de l'Exemple 48, 1060 Saint-Gilles",
-    "company_number": "BE 0000.000.000",
-    "booking_url": "https://www.example.com/reserver-atelier-nacre",
-    "booking_embed": "https://www.example.com/reserver-atelier-nacre",
+    "address": "Parvis de Saint-Gilles, 1060 Saint-Gilles",
     "maps_embed": "https://www.openstreetmap.org/export/embed.html?bbox=4.336%2C50.826%2C4.352%2C50.834&layer=mapnik",
-    "instagram": "@ateliernacre",
+    "instagram": "",
     "facebook": ""
   },
   "seo": {
-    "title": { "fr": "Atelier Nacre — Salon de coiffure à Saint-Gilles", "nl": "Atelier Nacre — Kapsalon in Sint-Gillis" },
+    "title": { "fr": "Atelier Nacre · Salon de coiffure à Saint-Gilles", "nl": "Atelier Nacre · Kapsalon in Sint-Gillis" },
     "description": {
       "fr": "Salon de coiffure à Saint-Gilles : coupes sur mesure, couleurs végétales, balayages et soins. Sur rendez-vous, du mardi au samedi.",
       "nl": "Kapsalon in Sint-Gillis: knippen op maat, plantaardige kleuring, balayage en verzorging. Op afspraak, van dinsdag tot zaterdag."
@@ -52,8 +51,8 @@
     },
     "image": "hero",
     "image_alt": { "fr": "Intérieur lumineux du salon avec miroir rond et produits de soin", "nl": "Licht interieur van het salon met ronde spiegel en verzorgingsproducten" },
-    "cta": { "label": { "fr": "Prendre rendez-vous", "nl": "Afspraak maken" }, "href": "booking" },
-    "cta2": { "label": { "fr": "Voir les tarifs", "nl": "Bekijk de prijzen" }, "href": "page:services" }
+    "cta": { "label": { "fr": "Prendre rendez-vous", "nl": "Afspraak maken" }, "href": "page:contact" },
+    "cta2": { "label": { "fr": "Voir les prestations", "nl": "Bekijk de behandelingen" }, "href": "page:services" }
   },
   "promises": [
     { "title": { "fr": "Diagnostic offert", "nl": "Gratis haaranalyse" }, "text": { "fr": "Dix minutes pour parler de vos cheveux avant chaque première visite.", "nl": "Tien minuten om over uw haar te praten vóór elk eerste bezoek." } },
@@ -71,25 +70,79 @@
       {
         "name": { "fr": "Coupes", "nl": "Knippen" },
         "items": [
-          { "name": { "fr": "Coupe & brushing femme", "nl": "Knippen & brushing dames" }, "time": "1 h", "price": "58 €" },
+          {
+            "name": { "fr": "Coupe & brushing femme", "nl": "Knippen & brushing dames" },
+            "desc": { "fr": "Une coupe pensée pour votre visage, vos cheveux et votre quotidien.", "nl": "Een snit afgestemd op uw gezicht, uw haar en uw dagelijkse leven." },
+            "time": { "fr": "1 h", "nl": "1 u" },
+            "price": "58 €",
+            "slug": { "fr": "coupe-et-brushing", "nl": "knippen-en-brushing" },
+            "text": [
+              { "fr": "Nous commençons par regarder vos cheveux au naturel : leur sens, leur épaisseur, la façon dont ils tombent. Puis nous parlons de vos habitudes : le temps que vous y passez le matin, si vous les attachez, si vous les séchez à l'air libre.", "nl": "We bekijken eerst uw haar in zijn natuurlijke staat: de groeirichting, de dikte, hoe het valt. Daarna praten we over uw gewoontes: hoeveel tijd u er 's ochtends aan besteedt, of u het opsteekt, of u het aan de lucht laat drogen." },
+              { "fr": "La coupe suit ce que nous avons décidé ensemble, et le brushing vous montre comment la coiffer chez vous. Si un détail vous gêne dans la semaine qui suit, revenez : nous reprenons la coupe sans frais.", "nl": "De snit volgt wat we samen hebben beslist, en de brushing toont u hoe u het thuis kunt stylen. Stoort een detail u in de week erna, kom dan terug: we passen de snit kosteloos aan." }
+            ],
+            "points": [
+              { "fr": "Diagnostic avant chaque coupe", "nl": "Haaranalyse vóór elke snit" },
+              { "fr": "Shampoing et soin adaptés à vos cheveux", "nl": "Shampoo en verzorging aangepast aan uw haar" },
+              { "fr": "Brushing et conseils de coiffage", "nl": "Brushing en stylingtips" },
+              { "fr": "Retouche offerte pendant une semaine", "nl": "Gratis bijwerking gedurende een week" }
+            ],
+            "image": "ciseaux",
+            "image_alt": { "fr": "Coupe aux ciseaux sur cheveux bruns", "nl": "Knippen met de schaar op bruin haar" }
+          },
           { "name": { "fr": "Coupe homme", "nl": "Knippen heren" }, "time": "30 min", "price": "34 €" },
-          { "name": { "fr": "Coupe enfant (−12 ans)", "nl": "Knippen kinderen (−12 jaar)" }, "time": "30 min", "price": "24 €" },
+          { "name": { "fr": "Coupe enfant (moins de 12 ans)", "nl": "Knippen kinderen (jonger dan 12)" }, "time": "30 min", "price": "24 €" },
           { "name": { "fr": "Brushing seul", "nl": "Enkel brushing" }, "time": "45 min", "price": "36 €" }
         ]
       },
       {
         "name": { "fr": "Couleur", "nl": "Kleuring" },
         "items": [
-          { "name": { "fr": "Couleur végétale racines", "nl": "Plantaardige uitgroeikleuring" }, "time": { "fr": "1 h 30", "nl": "1 u 30" }, "price": { "fr": "dès 65 €", "nl": "vanaf 65 €" } },
-          { "name": "Balayage", "time": { "fr": "2 h 30", "nl": "2 u 30" }, "price": { "fr": "dès 120 €", "nl": "vanaf 120 €" } },
-          { "name": { "fr": "Patine / gloss", "nl": "Toner / gloss" }, "time": "30 min", "price": "28 €" }
+          {
+            "name": { "fr": "Couleur végétale", "nl": "Plantaardige kleuring" },
+            "desc": { "fr": "Couvrir les cheveux blancs ou raviver votre teinte, sans ammoniaque.", "nl": "Grijze haren bedekken of uw tint opfrissen, zonder ammoniak." },
+            "time": { "fr": "1 h 30", "nl": "1 u 30" },
+            "price": { "fr": "dès 65 €", "nl": "vanaf 65 €" },
+            "slug": { "fr": "couleur-vegetale", "nl": "plantaardige-kleuring" },
+            "text": [
+              { "fr": "Nos colorations sont faites de plantes et de pigments naturels, sans ammoniaque ni oxydant fort. Elles respectent le cuir chevelu et laissent les cheveux brillants, même après plusieurs mois de retouches.", "nl": "Onze kleuringen bestaan uit planten en natuurlijke pigmenten, zonder ammoniak of sterke oxidanten. Ze sparen de hoofdhuid en laten het haar glanzen, zelfs na maanden van bijwerkingen." },
+              { "fr": "Avant la première couleur, nous faisons le point sur l'historique de vos cheveux et nous vous disons honnêtement quel résultat attendre. La teinte est choisie à la lumière du jour, près de la vitrine.", "nl": "Vóór de eerste kleuring overlopen we de geschiedenis van uw haar en zeggen we u eerlijk welk resultaat u mag verwachten. De tint kiezen we bij daglicht, aan het venster." }
+            ],
+            "points": [
+              { "fr": "Sans ammoniaque, douce pour le cuir chevelu", "nl": "Zonder ammoniak, zacht voor de hoofdhuid" },
+              { "fr": "Couvre la majorité des cheveux blancs", "nl": "Bedekt de meeste grijze haren" },
+              { "fr": "Teinte choisie à la lumière naturelle", "nl": "Tint gekozen bij daglicht" },
+              { "fr": "Test de tolérance sur demande", "nl": "Allergietest op aanvraag" }
+            ],
+            "image": "ondulations",
+            "image_alt": { "fr": "Ondulations naturelles sur cheveux châtains", "nl": "Natuurlijke golven in kastanjebruin haar" }
+          },
+          {
+            "name": "Balayage",
+            "desc": { "fr": "Des reflets posés à la main, pour un blond lumineux qui repousse en douceur.", "nl": "Met de hand aangebrachte highlights, voor stralend blond dat zacht uitgroeit." },
+            "time": { "fr": "2 h 30", "nl": "2 u 30" },
+            "price": { "fr": "dès 120 €", "nl": "vanaf 120 €" },
+            "slug": { "fr": "balayage", "nl": "balayage" },
+            "text": [
+              { "fr": "Le balayage éclaircit certaines mèches à main levée, là où le soleil toucherait naturellement vos cheveux. Le résultat est plus doux qu'une coloration complète, et la repousse se voit beaucoup moins.", "nl": "Balayage maakt bepaalde lokken met de vrije hand lichter, daar waar de zon uw haar van nature zou raken. Het resultaat is zachter dan een volledige kleuring, en de uitgroei valt veel minder op." },
+              { "fr": "Le rendez-vous comprend la pose, le temps de pause, puis une patine qui ajuste le reflet. Comptez un entretien tous les trois à quatre mois, parfois moins.", "nl": "De afspraak omvat het aanbrengen, de inwerktijd en daarna een toner die de glans bijstelt. Reken op een onderhoud om de drie à vier maanden, soms minder." }
+            ],
+            "points": [
+              { "fr": "Éclaircissement posé à la main", "nl": "Met de hand aangebracht" },
+              { "fr": "Patine comprise pour ajuster le reflet", "nl": "Toner inbegrepen om de glans bij te stellen" },
+              { "fr": "Repousse discrète, entretien espacé", "nl": "Discrete uitgroei, minder onderhoud" },
+              { "fr": "Durée et prix confirmés au diagnostic", "nl": "Duur en prijs bevestigd bij de haaranalyse" }
+            ],
+            "image": "boucles",
+            "image_alt": { "fr": "Boucles blondes lumineuses après un balayage", "nl": "Stralende blonde krullen na een balayage" }
+          },
+          { "name": { "fr": "Patine ou gloss", "nl": "Toner of gloss" }, "time": "30 min", "price": "28 €" }
         ]
       },
       {
         "name": { "fr": "Soins", "nl": "Verzorging" },
         "items": [
           { "name": { "fr": "Soin profond & massage crânien", "nl": "Dieptereiniging & hoofdhuidmassage" }, "time": "20 min", "price": "22 €" },
-          { "name": { "fr": "Chignon / coiffure d'événement", "nl": "Opsteekkapsel / feestkapsel" }, "time": { "fr": "1 h", "nl": "1 u" }, "price": { "fr": "dès 55 €", "nl": "vanaf 55 €" } }
+          { "name": { "fr": "Chignon ou coiffure d'événement", "nl": "Opsteekkapsel of feestkapsel" }, "time": { "fr": "1 h", "nl": "1 u" }, "price": { "fr": "dès 55 €", "nl": "vanaf 55 €" } }
         ]
       }
     ]
@@ -105,7 +158,7 @@
     "facts": [
       { "value": "3", "label": { "fr": "fauteuils, jamais d'attente", "nl": "stoelen, nooit wachten" } },
       { "value": "100 %", "label": { "fr": "couleurs végétales", "nl": "plantaardige kleuring" } },
-      { "value": { "fr": "10 min", "nl": "10 min" }, "label": { "fr": "de diagnostic offert", "nl": "gratis haaranalyse" } }
+      { "value": "10 min", "label": { "fr": "de diagnostic offert", "nl": "gratis haaranalyse" } }
     ]
   },
   "gallery": {
@@ -122,15 +175,16 @@
   "reviews": {
     "google_url": "",
     "items": [
-      { "author": "Sarah L.", "rating": 5, "source": "Google", "text": { "fr": "Enfin un salon où l'on écoute vraiment ce que je veux. Ma couleur tient et mes cheveux sont doux.", "nl": "Eindelijk een salon waar echt geluisterd wordt naar wat ik wil. Mijn kleur blijft mooi en mijn haar is zacht." } },
-      { "author": "Pieter V.", "rating": 5, "source": "Google", "text": { "fr": "Rapide, précis, et le prix annoncé est le prix payé. Je reviens chaque mois.", "nl": "Snel, precies, en de aangekondigde prijs is wat je betaalt. Ik kom elke maand terug." } },
-      { "author": "Amina B.", "rating": 5, "source": "Google", "text": { "fr": "Le diagnostic au début change tout : on m'a déconseillé un balayage trop clair, et c'était le bon choix.", "nl": "De haaranalyse vooraf maakt het verschil: ze raadden me een te lichte balayage af, en dat was de juiste keuze." } }
+      { "author": "Sarah L.", "rating": 5, "text": { "fr": "Enfin un salon où l'on écoute vraiment ce que je veux. Ma couleur tient et mes cheveux sont doux.", "nl": "Eindelijk een salon waar echt geluisterd wordt naar wat ik wil. Mijn kleur blijft mooi en mijn haar is zacht." } },
+      { "author": "Pieter V.", "rating": 5, "text": { "fr": "Rapide, précis, et le prix annoncé est le prix payé. Je reviens chaque mois.", "nl": "Snel, precies, en de aangekondigde prijs is wat je betaalt. Ik kom elke maand terug." } },
+      { "author": "Amina B.", "rating": 5, "text": { "fr": "Le diagnostic au début change tout : on m'a déconseillé un balayage trop clair, et c'était le bon choix.", "nl": "De haaranalyse vooraf maakt het verschil: ze raadden me een te lichte balayage af, en dat was de juiste keuze." } }
     ]
   },
   "faq": [
-    { "q": { "fr": "Faut-il prendre rendez-vous ?", "nl": "Moet ik een afspraak maken?" }, "a": { "fr": "Oui, uniquement sur rendez-vous, en ligne ou par téléphone. Cela nous permet de ne jamais vous faire attendre.", "nl": "Ja, alleen op afspraak, online of telefonisch. Zo laten we u nooit wachten." } },
+    { "q": { "fr": "Faut-il prendre rendez-vous ?", "nl": "Moet ik een afspraak maken?" }, "a": { "fr": "Oui, uniquement sur rendez-vous, par le formulaire de contact ou au salon. Cela nous permet de ne jamais vous faire attendre.", "nl": "Ja, alleen op afspraak, via het contactformulier of in het salon. Zo laten we u nooit wachten." } },
     { "q": { "fr": "Les couleurs végétales couvrent-elles les cheveux blancs ?", "nl": "Bedekt plantaardige kleuring grijze haren?" }, "a": { "fr": "Oui, en grande partie. Le diagnostic offert permet de vous dire à l'avance le résultat attendu.", "nl": "Ja, grotendeels. Tijdens de gratis haaranalyse vertellen we u vooraf welk resultaat u kunt verwachten." } },
     { "q": { "fr": "Et si je dois annuler ?", "nl": "En als ik moet annuleren?" }, "a": { "fr": "Prévenez-nous 24 h à l'avance : c'est gratuit, et la place profite à quelqu'un d'autre.", "nl": "Verwittig ons 24 uur vooraf: dat is gratis, en iemand anders kan de plaats innemen." } },
+    { "q": { "fr": "Coiffez-vous pour les mariages ?", "nl": "Doet u ook bruidskapsels?" }, "a": { "fr": "Oui. Nous conseillons un essai deux à trois semaines avant le jour J, puis nous vous recevons au salon le matin même.", "nl": "Ja. We raden een proefsessie aan twee à drie weken vóór de grote dag, daarna ontvangen we u diezelfde ochtend in het salon." } },
     { "q": { "fr": "Quels moyens de paiement acceptez-vous ?", "nl": "Welke betaalmiddelen aanvaardt u?" }, "a": { "fr": "Bancontact, cartes de crédit et espèces.", "nl": "Bancontact, kredietkaarten en contant geld." } }
   ],
   "hours": {

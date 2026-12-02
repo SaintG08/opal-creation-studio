@@ -1,17 +1,18 @@
 ---
 // Messages received: questions from the site, problems reported by clients, new accounts, requests. Reply by e-mail.
 import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
 import { getEnv } from '../../lib/env';
 import { all } from '../../lib/db';
 import { ago } from '../../lib/clientData';
-import { Reply, Check } from '@lucide/astro';
+import { Reply, Check, Mail, RotateCcw } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
 const tab = Astro.url.searchParams.get('f') || 'nouveaux';
 const rows = await all<any>(env, "SELECT * FROM messages WHERE category != 'site' ORDER BY created_at DESC LIMIT 200");
 const CAT: Record<string, [string, string]> = {
-  question: ['Question', 'badge-sky'], plainte: ['Problème', 'badge-pink'], inscription: ['Nouveau compte', 'badge-lavender'], demande: ['Demande', 'badge-butter'],
+  question: ['Question', 'badge-info'], plainte: ['Problème', 'badge-alert'], inscription: ['Nouveau compte', 'badge-progress'], demande: ['Demande', 'badge-wait'],
 };
 const TABS: [string, string, (m: any) => boolean][] = [
   ['nouveaux', 'Nouveaux', (m) => m.status === 'nouveau'],
@@ -23,36 +24,48 @@ const TABS: [string, string, (m: any) => boolean][] = [
 const t = TABS.find((x) => x[0] === tab) || TABS[0];
 const list = rows.filter(t[2]);
 ---
-<Console area="admin" title="Messages" heading="Messages" lead="Formulaire du site, problèmes signalés, nouveaux comptes et demandes. Ta réponse part par e-mail.">
-  <nav class="mb-4 flex flex-wrap gap-1.5" aria-label="Filtres">
+<Console area="admin" title="Messages" heading="Messages" lead="Formulaire du site, problèmes signalés, nouveaux comptes et demandes. Votre réponse part par e-mail.">
+  <nav class="chip-group mb-5" aria-label="Filtres">
     {TABS.map(([k, label, fn]) => (
-      <a href={`?f=${k}`} class:list={['inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]', k === t[0] ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-2 hover:border-stone']}>{label}<span class="tabular-nums opacity-70">{rows.filter(fn).length}</span></a>
+      <a href={`?f=${k}`} class="chip" aria-current={k === t[0] ? 'page' : undefined}>{label}<span class="chip-count">{rows.filter(fn).length}</span></a>
     ))}
   </nav>
-  {list.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Aucun message ici.</div>}
-  <div class="grid gap-3">
+  {list.length === 0 && (
+    <div class="card-muted empty">
+      <span class="empty-icon"><Mail class="size-6" aria-hidden="true" /></span>
+      <p class="empty-title">Aucun message ici</p>
+      <p class="empty-text">{t[0] === 'nouveaux' ? 'Tout est lu. Les nouveaux messages arriveront ici.' : 'Rien dans cette catégorie pour le moment.'}</p>
+    </div>
+  )}
+  <div class="grid grid-cols-1 gap-3">
     {list.map((m) => (
-      <article class:list={['card p-5', m.status === 'nouveau' ? '' : 'opacity-80']}>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class={`badge ${CAT[m.category]?.[1] || 'badge-neutral'}`}>{CAT[m.category]?.[0] || m.category}</span>
-          {m.status === 'nouveau' && <span class="badge badge-neutral"><span class="badge-dot"></span>Nouveau</span>}
-          <span class="text-[12px] text-faint">{ago(m.created_at)}</span>
+      <article class:list={['card', { 'card-flat': m.status !== 'nouveau' }]} aria-labelledby={`m-${m.id}`}>
+        <div class="card-body">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class={`badge ${CAT[m.category]?.[1] || 'badge-neutral'}`}>{CAT[m.category]?.[0] || m.category}</span>
+            {m.status === 'nouveau' && <span class="badge badge-neutral"><span class="badge-dot" aria-hidden="true"></span>Nouveau</span>}
+            {m.status === 'traite' && <span class="badge badge-ok">Traité</span>}
+            <span class="text-[12px] text-muted">{ago(m.created_at)}</span>
+          </div>
+          <h3 id={`m-${m.id}`} class="mt-2 text-[15px] font-semibold">{m.subject}</h3>
+          <p class="text-[12.5px] text-muted">{m.name}{m.email ? ` · ${m.email}` : ''}</p>
+          <p class="mt-3 text-[14px] leading-relaxed whitespace-pre-line text-ink-2">{m.body}</p>
         </div>
-        <h3 class="mt-2 text-[15px] font-semibold">{m.subject}</h3>
-        <p class="text-[12.5px] text-muted">{m.name}{m.email ? ` · ${m.email}` : ''}</p>
-        <p class="mt-3 text-[14px] whitespace-pre-line text-ink-2">{m.body}</p>
-        <div class="mt-4 flex flex-wrap items-start gap-2 border-t border-line-2 pt-4">
+        <div class="card-foot justify-start">
           {m.email && (
-            <details class="flex-1">
-              <summary class="btn btn-secondary btn-sm w-fit list-none"><Reply class="size-3.5" />Répondre</summary>
-              <form method="POST" action="/api/admin/message" class="mt-3 grid gap-2">
+            <details class="peer open:w-full">
+              <summary class="btn btn-secondary btn-sm w-fit"><Reply class="size-3.5" aria-hidden="true" />Répondre</summary>
+              <form method="POST" action="/api/admin/message" class="mt-3 grid grid-cols-1 gap-2 pb-1">
                 <input type="hidden" name="id" value={m.id} /><input type="hidden" name="action" value="repondre" />
-                <textarea class="textarea" name="text" required placeholder="Ta réponse (envoyée par e-mail, signée Opal Creation Studio)"></textarea>
+                <label class="sr-only" for={`r-${m.id}`}>Votre réponse à {m.name || m.email}</label>
+                <textarea class="textarea" id={`r-${m.id}`} name="text" required placeholder="Votre réponse, envoyée par e-mail et signée Opal Creation Studio"></textarea>
                 <button class="btn btn-primary btn-sm w-fit" type="submit">Envoyer</button>
               </form>
             </details>
           )}
-          {m.status !== 'traite' && <form method="POST" action="/api/admin/message"><input type="hidden" name="id" value={m.id} /><button class="btn btn-ghost btn-sm" name="action" value="traite" type="submit"><Check class="size-3.5" />Traité</button></form>}
+          {m.status !== 'traite'
+            ? <form method="POST" action="/api/admin/message" class="peer-open:hidden"><input type="hidden" name="id" value={m.id} /><button class="btn btn-ghost btn-sm" name="action" value="traite" type="submit"><Check class="size-3.5" aria-hidden="true" />Marquer comme traité</button></form>
+            : <form method="POST" action="/api/admin/message" class="peer-open:hidden"><input type="hidden" name="id" value={m.id} /><button class="btn btn-ghost btn-sm" name="action" value="nouveau" type="submit"><RotateCcw class="size-3.5" aria-hidden="true" />Remettre en nouveau</button></form>}
         </div>
       </article>
     ))}

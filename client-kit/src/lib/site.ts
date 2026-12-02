@@ -6,25 +6,35 @@ import { LANGS, SLUG, LABEL, PAGE_IDS, type Lang, type PageId, type FixedPage } 
 /** A text in several languages ("Bonjour" for all, or { "fr": "Bonjour", "nl": "Hallo" }). */
 export type L = string | Partial<Record<Lang, string>>;
 export interface Link { label: L; href: string }
-/** price: "14,50 €", or translated when it has words ({ "fr": "dès 65 €", "nl": "vanaf 65 €" }) */
-export interface Item { name: L; desc?: L; price?: L; time?: L; tag?: L }
+/** price: "14,50 €", or translated when it has words ({ "fr": "dès 65 €", "nl": "vanaf 65 €" }).
+ *  An item with a `slug` is a service sheet ("fiche"): it gets its own page under services/<slug>. */
+export interface Item {
+  name: L; desc?: L; price?: L; time?: L; tag?: L;
+  slug?: L; text?: L[]; points?: L[]; image?: string; image_alt?: L;
+}
 
+export type Theme = 'lumen' | 'nacre' | 'chene' | 'canopee';
 export interface Site {
   project_id?: string;
   plan: 'quartz' | 'opale' | 'diamant';
-  theme: 'lumen' | 'nacre' | 'chene';
+  theme: Theme;
   status: 'draft' | 'preview' | 'live';
+  /** a studio demo: fictional business, a discreet band says so, the form sends nothing */
+  demo?: boolean;
   site_url?: string;
   form_endpoint?: string;
   languages: Lang[];
   pages: PageId[];
-  colors?: { accent?: string };
+  /** accent: buttons and links (all plans); accent2: the second colour (light of the Diamant mist, decorations) */
+  colors?: { accent?: string; accent2?: string };
   /** Opale and Diamant only: a design made for this client (ignored for Quartz). */
   design?: {
     hero?: 'split' | 'bleed' | 'center';
     shape?: 'square' | 'soft' | 'round';
-    font?: 'fraunces' | 'cormorant' | 'archivo';
-    /** Diamant only: the 3D layer of the first screen ('none' = no 3D) */
+    /** amount of motion: calme (default) or vive */
+    mood?: 'calme' | 'vive';
+    font?: 'fraunces' | 'cormorant' | 'archivo' | 'geist';
+    /** Diamant only: the 3D layer of the first screen ('none' = no 3D; the mist intro stays) */
     scene?: 'shards' | 'orbs' | 'waves' | 'none';
     palette?: Partial<Record<'bg' | 'bg2' | 'ink' | 'ink2' | 'muted' | 'line' | 'dark' | 'accent2', string>>;
   };
@@ -64,35 +74,67 @@ export const site = raw as unknown as Site;
 export const DEFAULT: Lang = site.languages[0] || 'fr';
 export const langs = site.languages.filter((l) => (LANGS as readonly string[]).includes(l));
 
+// ---------- text ----------
+/** Typography: a no-break space keeps "14 €", "30 min" or "Prix :" together (French punctuation rules). */
+function typo(s: string, lang: Lang) {
+  let out = s.replace(/(\d) (€|%)/g, '$1 $2');
+  if (lang === 'fr') {
+    out = out.replace(/« /g, '« ').replace(/ ([:;!?»])/g, ' $1').replace(/(\d) (h\b|min\b|km\b|cm\b|m²)/g, '$1 $2');
+  }
+  return out;
+}
+
 /** The text in the page's language (falls back to the main language: the check script reports gaps). */
 export function t(v: L | undefined, lang: Lang): string {
   if (v == null) return '';
-  if (typeof v === 'string') return v;
-  return v[lang] ?? v[DEFAULT] ?? Object.values(v)[0] ?? '';
+  if (typeof v === 'string') return typo(v, lang);
+  const s = v[lang] ?? v[DEFAULT] ?? Object.entries(v).find(([k, x]) => k !== '_todo_translate' && typeof x === 'string')?.[1] ?? '';
+  return typo(String(s), lang);
 }
 
 /** Replaces {name}, {email}, {n} in an interface sentence. */
 export const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 
+// ---------- addresses ----------
+/** The folder the site is served from: "/" on the client's domain, "/realisations/<slug>/" for a studio demo. */
+export const BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+/** A file of the site (photo, favicon) with the right folder in front. */
+export const asset = (path: string) => `${BASE}${path.replace(/^\//, '')}`;
+
+const slugify = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 /** Pages made for the client (Opale and Diamant only). */
 export const extras = (): ExtraPage[] => (site.plan !== 'quartz' ? site.extra_pages ?? [] : []);
 export const extra = (p: PageId) => (p.startsWith('x:') ? extras().find((e) => e.key === p.slice(2)) : undefined);
-const slugify = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export const has = (p: PageId) => (p.startsWith('x:') ? !!extra(p) : p === 'boutique' ? site.plan === 'diamant' && site.pages.includes(p) : site.pages.includes(p));
+/** Service sheets: items of the services / menu list that have their own page (published with the Services page). */
+export interface Fiche { key: string; item: Item; group: L }
+const allFiches: Fiche[] = (site.offer?.groups ?? []).flatMap((g) => g.items.filter((it) => it.slug).map((it) => ({ key: slugify(t(it.slug, DEFAULT)), item: it, group: g.name })))
+  .filter((f, i, a) => f.key && a.findIndex((x) => x.key === f.key) === i);
+export const fiches = (): Fiche[] => (site.pages.includes('services') ? allFiches : []);
+export const fiche = (p: PageId) => (p.startsWith('s:') ? fiches().find((f) => f.key === p.slice(2)) : undefined);
+export const ficheOf = (it: Item) => fiches().find((f) => f.item === it);
+
+export const has = (p: PageId) => (p.startsWith('x:') ? !!extra(p) : p.startsWith('s:') ? !!fiche(p) : p === 'boutique' ? site.plan === 'diamant' && site.pages.includes(p) : site.pages.includes(p));
 const offerKey = () => (site.offer?.kind === 'menu' ? 'menu' : 'services');
 const key = (p: FixedPage) => (p === 'services' ? offerKey() : p);
 export const pageLabel = (p: PageId, lang: Lang) => {
   const x = extra(p);
-  return x ? t(x.label, lang) : LABEL[key(p as FixedPage)][lang];
+  if (x) return t(x.label, lang);
+  const f = fiche(p);
+  if (f) return t(f.item.name, lang);
+  return LABEL[key(p as FixedPage)][lang];
 };
 
-/** Link to a page in a language: home of the main language at "/", others under "/nl/", "/en/"… */
+/** Link to a page in a language: home of the main language at the base, others under "nl/", "en/"…
+ *  A service sheet lives under the services page: services/<slug>/ (diensten/<slug>/ in Dutch…). */
 export function href(p: PageId, lang: Lang) {
+  const root = lang === DEFAULT ? BASE : `${BASE}${lang}/`;
+  const f = fiche(p);
+  if (f) return `${root}${SLUG[offerKey()][lang]}/${slugify(t(f.item.slug, lang)) || f.key}/`;
   const x = extra(p);
   const slug = x ? slugify(t(x.slug, lang)) || x.key : SLUG[key(p as FixedPage)][lang];
-  const base = lang === DEFAULT ? '/' : `/${lang}/`;
-  return slug ? `${base}${slug}/` : base;
+  return slug ? `${root}${slug}/` : root;
 }
 
 /** The menu: standard pages in order, the client's own pages just before the FAQ and contact. */
@@ -104,9 +146,9 @@ export function navPages(): PageId[] {
 
 /** Every page to build: [page, lang, path without slashes]. */
 export function allPages() {
-  const ids: PageId[] = [...PAGE_IDS.filter((p) => has(p)), ...extras().map((e) => `x:${e.key}` as PageId), 'merci', 'confidentialite'];
+  const ids: PageId[] = [...PAGE_IDS.filter((p) => has(p)), ...extras().map((e) => `x:${e.key}` as PageId), ...fiches().map((f) => `s:${f.key}` as PageId), 'merci', 'confidentialite'];
   if (!ids.includes('accueil')) ids.unshift('accueil');
-  return langs.flatMap((lang) => ids.map((p) => ({ page: p, lang, path: href(p, lang).replace(/^\/|\/$/g, '') || undefined })));
+  return langs.flatMap((lang) => ids.map((p) => ({ page: p, lang, path: href(p, lang).slice(BASE.length).replace(/\/$/g, '') || undefined })));
 }
 
 /** "tel", "booking", "page:contact" or a normal link. */
@@ -122,20 +164,22 @@ export function resolve(h: string | undefined, lang: Lang) {
 }
 
 // ---------- images ----------
-// The generator writes public/img/<name>.webp (≤ 1600 px), <name>-sm.webp (≤ 640 px) and their sizes in images.json.
+// The generator writes public/img/<name>.webp (≤ 1600 px), -md (≤ 1024 px), -sm (≤ 640 px) and their sizes in images.json.
 const manifests = import.meta.glob('@client/images.json', { eager: true, import: 'default' });
 const manifest = (Object.values(manifests)[0] || {}) as Record<string, { w: number; h: number; mw?: number; sw: number }>;
 
+/** A photo of the site, or null when it is not there yet (a draft never shows a broken image). */
 export function img(name: string | undefined) {
   if (!name) return null;
   const m = manifest[name];
-  if (!m) return { src: `/img/${name}.webp`, srcset: undefined, width: 1600, height: 1067 };
-  const set = [[`/img/${name}-sm.webp`, m.sw], [`/img/${name}-md.webp`, m.mw], [`/img/${name}.webp`, m.w]]
+  if (!m) return null;
+  const set = [[asset(`img/${name}-sm.webp`), m.sw], [asset(`img/${name}-md.webp`), m.mw], [asset(`img/${name}.webp`), m.w]]
     .filter(([, w], i, a) => w && (i === a.length - 1 || (w as number) < m.w))
     .map(([u, w]) => `${u} ${w}w`);
   return {
     // the 1024 px version is the fallback: enough for most screens, a third of the weight of 1600 px
-    src: m.mw ? `/img/${name}-md.webp` : `/img/${name}.webp`,
+    src: m.mw ? asset(`img/${name}-md.webp`) : asset(`img/${name}.webp`),
+    full: asset(`img/${name}.webp`),
     srcset: set.length > 1 ? set.join(', ') : undefined,
     width: m.w,
     height: m.h,
@@ -159,14 +203,20 @@ const isHex = (v?: string) => !!v && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
 /** Opale and Diamant: gentle animations, full-screen gallery, map and booking loaded on click. */
 export const motion = site.plan !== 'quartz';
 const design = motion ? site.design || {} : {};
-const DEFAULT_HERO = { lumen: 'split', nacre: 'bleed', chene: 'split' } as const;
-/** Diamant: 3D first screen, spectacular effects (CSS), shop. Everything switches off in light mode. */
+/** "vive": more movement while scrolling (Opale and Diamant). */
+export const vive = motion && design.mood === 'vive';
+const DEFAULT_HERO = { lumen: 'split', nacre: 'bleed', chene: 'split', canopee: 'split' } as const;
+/** Diamant: 3D first screen, mist intro, spectacular effects (CSS), shop. Everything switches off in light mode. */
 export const diamant = site.plan === 'diamant';
-const DEFAULT_SCENE = { lumen: 'orbs', nacre: 'orbs', chene: 'shards' } as const;
+const DEFAULT_SCENE = { lumen: 'orbs', nacre: 'orbs', chene: 'shards', canopee: 'orbs' } as const;
 export const sceneKind = diamant && design.scene !== 'none'
   ? (design.scene && ['shards', 'orbs', 'waves'].includes(design.scene) ? design.scene : DEFAULT_SCENE[site.theme])
   : null;
-export const heroVariant =design.hero && ['split', 'bleed', 'center'].includes(design.hero) ? design.hero : DEFAULT_HERO[site.theme];
+export const heroVariant = design.hero && ['split', 'bleed', 'center'].includes(design.hero) ? design.hero : DEFAULT_HERO[site.theme];
+
+const THEME_ACCENT2 = { lumen: '#e3a86b', nacre: '#c9a27a', chene: '#d79a5b', canopee: '#79c2d4' } as const;
+/** The client's two colours, as the Diamant mist uses them (light shafts, halos, pollen). */
+export const mistColors = () => [site.colors?.accent, site.colors?.accent2 || site.design?.palette?.accent2 || THEME_ACCENT2[site.theme]].filter(isHex) as string[];
 
 const SHAPES: Record<string, string> = {
   square: '--radius:0;--radius-sm:0;--radius-img:0;--radius-field:0;--btn-radius:0;--hero-radius:0;--hero-radius-sm:0',
@@ -188,6 +238,9 @@ export function colorVars() {
     out.push(`--accent:${a}`, `--accent-hover:color-mix(in srgb, ${a} 82%, black)`, `--accent-ink:${contrast(a!, '#ffffff') >= 4.5 ? '#ffffff' : '#1d1b18'}`,
       `--accent-text:${contrast(a!, bg) >= 4.5 ? a : ink}`);
   }
+  // the second colour only decorates (halos, lines, glows): it never carries text, so any colour works
+  const a2 = site.colors?.accent2;
+  if (isHex(a2)) out.push(`--accent-deco:${a2}`);
   return out.length ? out.join(';') : undefined;
 }
 

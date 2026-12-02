@@ -1,0 +1,8 @@
+/* Small helpers shared by the admin pages (src/pages/admin/**), on top of src/styles/ui.css. */
+
+/* a name link in a dense table or list: the text stays small, the touch area grows into the cell's padding
+   (padding, not a pseudo-element, so it still works on a link that truncates its text) */
+.row-link { position: relative; padding-block: 0.75rem; margin-block: -0.75rem; }
+
+/* controls that only work with JavaScript (period switch, version switch) */
+html:not(.js) .fin-js-only { display: none !important; }

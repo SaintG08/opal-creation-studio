@@ -1,5 +1,5 @@
 // TEST MODE ONLY: fills the database with clearly fictional clients ("(démo)", @demo.opal.test)
-// spread over 14 months, so the dashboard charts can be seen full. "clear" removes all of them.
+// spread over 14 months, plus three named agents "(démo)", so the dashboard, finance and agent pages can be seen full. "clear" removes all of them.
 import type { APIRoute } from 'astro';
 import { getEnv, isDev, siteUrl } from '../../../lib/env';
 import { uid } from '../../../lib/db';
@@ -19,7 +19,7 @@ const NAMES = [
 ];
 const FIRST = ['Sami', 'Léa', 'Nina', 'Tom', 'Inès', 'Lucas', 'Emma', 'Yanis', 'Sarah', 'Noah', 'Lina', 'Hugo'];
 const SECTORS = ['boulangerie à Ixelles', 'salon de coiffure à Saint-Gilles', 'menuisier à Forest', 'café à Etterbeek', 'institut de beauté à Uccle', 'artisan à Anderlecht'];
-const QUESTIONS = ['Combien coûte un site en 3 langues ?', 'Pouvez-vous reprendre mon site actuel ?', 'Le nom de domaine est-il compris ?', 'Quel délai pour un site Opale ?'];
+const QUESTIONS = ['Combien coûte un site en 3 langues ?', 'Pouvez-vous reprendre mon site actuel ?', 'Le nom de domaine est-il compris ?', 'Quel délai pour un site Opale ?'];
 const COMPLAINTS = ['Le formulaire de réservation ne s\'affiche plus sur téléphone.', 'Une photo est floue sur la page d\'accueil.', 'Les horaires en néerlandais ne sont pas à jour.'];
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -32,7 +32,11 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const action = String((await request.formData()).get('action') || '');
   const DEMO = "SELECT id FROM clients WHERE email LIKE '%@demo.opal.test'";
   const DEMO_P = `SELECT id FROM projects WHERE client_id IN (${DEMO})`;
+  const DEMO_A = "SELECT id FROM agents WHERE name LIKE '% (démo)'";
   await env.DB.batch([
+    // real work given to a demo agent goes back to the shared queue before the demo agents are removed
+    `UPDATE tasks SET agent_id = NULL WHERE agent_id IN (${DEMO_A})`, `UPDATE projects SET agent_id = NULL WHERE agent_id IN (${DEMO_A})`,
+    `DELETE FROM agents WHERE id IN (${DEMO_A})`,
     `DELETE FROM tasks WHERE project_id IN (${DEMO_P})`, `DELETE FROM payments WHERE project_id IN (${DEMO_P})`,
     `DELETE FROM events WHERE project_id IN (${DEMO_P})`, `DELETE FROM messages WHERE client_id IN (${DEMO}) OR email LIKE '%@demo.opal.test'`,
     `DELETE FROM projects WHERE client_id IN (${DEMO})`, `DELETE FROM clients WHERE email LIKE '%@demo.opal.test'`,
@@ -50,10 +54,21 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   };
   const waiting = (pid: string, kind: string, amount: number, at: number) =>
     add('INSERT INTO payments (id, project_id, kind, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?)', uid('p_'), pid, kind, amount, 'en_attente', at);
-  const task = (pid: string, kind: string, stage: string, status: string, title: string, at: number, result?: string, payload: any = {}, done?: number) =>
-    add('INSERT INTO tasks (id, project_id, kind, stage, lane, status, title, summary, agent, payload, result_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      uid('t_'), pid, kind, stage, kind === 'urgent' ? 'urgent' : 'normal', status, title, 'Données de démonstration', '', JSON.stringify(payload), result || null, at, done || at);
-  const CHANGES = [['Contact', 'Horaires', 'Fermé le lundi à partir de décembre.'], ['Services ou carte', 'Prix', 'Coupe homme : 36 € au lieu de 34 €.'], ['Accueil', 'Photo', 'Remplacer la grande photo par la nouvelle vitrine.'], ['Galerie', 'Photo', 'Ajouter les 3 photos de la fête du quartier.'], ['Accueil', 'Texte', 'Ajouter « Nouveau : brunch le samedi ».']];
+  const task = (pid: string, kind: string, stage: string, status: string, title: string, at: number, result?: string, payload: any = {}, done?: number,
+    agentId: string | null = null, started: number | null = null) =>
+    add('INSERT INTO tasks (id, project_id, kind, stage, lane, status, title, summary, agent, payload, result_url, created_at, updated_at, agent_id, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      uid('t_'), pid, kind, stage, kind === 'urgent' ? 'urgent' : 'normal', status, title, 'Données de démonstration', '', JSON.stringify(payload), result || null, at, done || at, agentId, started);
+  // three named agents, so the Agents page shows workload and progress (their token cannot be used: it is not a real hash)
+  const AGENTS = [
+    { id: uid('ag_'), name: 'Iris (démo)', role: 'Designer et intégratrice', kinds: 'apercu,final' },
+    { id: uid('ag_'), name: 'Milo (démo)', role: 'Rédacteur et retouches', kinds: 'final,modification' },
+    { id: uid('ag_'), name: 'Nora (démo)', role: 'Contrôle et mise en ligne', kinds: 'livraison' },
+  ];
+  AGENTS.forEach((a, k) => add('INSERT INTO agents (id, name, role, kinds, token_hash, active, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
+    a.id, a.name, a.role, a.kinds, `demo-${uid()}`, now - 120 * DAY, now - rnd(5, 90 + k * 600) * 60000));
+  const [iris, milo, nora] = AGENTS.map((a) => a.id);
+  const HOUR = 3600000;
+  const CHANGES = [['Contact', 'Horaires', 'Fermé le lundi à partir de décembre.'], ['Services ou carte', 'Prix', 'Coupe homme : 36 € au lieu de 34 €.'], ['Accueil', 'Photo', 'Remplacer la grande photo par la nouvelle vitrine.'], ['Galerie', 'Photo', 'Ajouter les 3 photos de la fête du quartier.'], ['Accueil', 'Texte', 'Ajouter « Nouveau : brunch le samedi ».']];
 
   NAMES.forEach((n, i) => {
     const cid = uid('c_');
@@ -76,22 +91,24 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     const past = (s: string[]) => s.includes(status);
     const preview = !past(['demande']) ? `${siteUrl(env)}/apercu/${pid}` : null;
     const subStatus = status === 'livre' ? (subWanted ? (Math.random() < 0.85 ? 'actif' : pick(['impaye', 'resilie', 'a_activer'])) : 'aucun') : null;
-    const delivered = created + rnd(28, 45) * DAY;
+    const delivered = Math.min(now - 2 * DAY, created + rnd(28, 45) * DAY);
+    const subEnd = Math.min(now - DAY, delivered + rnd(90, 200) * DAY);
     add(`INSERT INTO projects (id, client_id, plan, theme, colors, pages, features, languages, objective, deadline, domain, sector, current_site, inspiration,
-         status, preview_url, final_url, live_url, site_price, monthly_price, discount, corrections_used, preview_changes, created_at, updated_at, sub_status, sub_started_at, sub_wanted)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         status, preview_url, final_url, live_url, site_price, monthly_price, discount, corrections_used, preview_changes, created_at, updated_at, sub_status, sub_started_at, sub_wanted, delivered_at, sub_ended_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       pid, cid, plan, theme, pick(['beige et doré', 'noir et blanc', 'vert sauge', '']), JSON.stringify(['Accueil', 'Services ou carte', 'À propos', 'Galerie', 'Contact']),
       JSON.stringify(Math.random() < 0.5 ? ['Prise de rendez-vous en ligne'] : []), JSON.stringify(['Français', 'Nederlands', 'English']),
       'Être trouvé par les clients du quartier et recevoir des demandes en ligne.', 'Dans le mois', '', pick(SECTORS), '', '',
-      status, preview, past(['final_pret', 'final_valide', 'mise_en_ligne', 'livre']) ? preview : null, status === 'livre' ? `https://${n.toLowerCase().replace(/[^a-z]+/g, '-')}.example` : null,
-      site, monthly, 0, 0, 0, created, Math.min(now, created + age * 0.7 * DAY), subStatus, status === 'livre' ? delivered : null, subWanted);
+      status, preview, past(['final_pret', 'final_valide', 'mise_en_ligne', 'livre']) ? preview : null, status === 'livre' ? `https://${n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, '')}.example` : null,
+      site, monthly, 0, 0, 0, created, Math.min(now, created + age * 0.7 * DAY), subStatus, status === 'livre' ? delivered : null, subWanted,
+      status === 'livre' ? delivered : null, subStatus === 'resilie' ? subEnd : null);
 
     if (past(['en_finalisation', 'final_pret', 'final_valide', 'mise_en_ligne', 'livre'])) paid(pid, 'acompte', deposit(site), created + rnd(3, 8) * DAY);
     if (past(['mise_en_ligne', 'livre'])) paid(pid, 'solde', balance(site), Math.min(now - DAY, created + rnd(22, 30) * DAY));
     if (status === 'apercu_valide') waiting(pid, 'acompte', deposit(site), now - rnd(1, 9) * DAY);
     if (status === 'final_valide') waiting(pid, 'solde', balance(site), now - rnd(1, 9) * DAY);
     if (status === 'livre' && subWanted && subStatus !== 'a_activer') {
-      const end = subStatus === 'resilie' ? Math.min(now, delivered + rnd(90, 200) * DAY) : now;
+      const end = subStatus === 'resilie' ? subEnd : now;
       for (let t = delivered; t < end; t += 30 * DAY) paid(pid, 'abonnement', monthly, t);
     }
     if (status === 'livre' && subStatus === 'a_activer') waiting(pid, 'abonnement', monthly, now - 2 * DAY);
@@ -100,14 +117,38 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       const [pg, ty, ch] = pick(CHANGES);
       const at = now - rnd(0.1, 12) * DAY;
       const open = Math.random() < 0.35;
-      task(pid, 'modification', open ? 'agents' : 'done', open ? 'a_faire' : 'valide', `${ty} — ${pg}`, at, undefined, { Page: pg, Type: ty, Changement: ch }, open ? at : at + rnd(2, 20) * 3600000);
+      const doneAt = at + rnd(2, 20) * HOUR;
+      task(pid, 'modification', open ? 'agents' : 'done', open ? 'a_faire' : 'valide', `${ty} — ${pg}`, at, undefined, { Page: pg, Type: ty, Changement: ch },
+        open ? at : doneAt, open && Math.random() < 0.5 ? null : milo, null);
+      if (!open) task(pid, 'modification', 'done', 'fait', `${ty} — ${pg}`, at, undefined, {}, doneAt - HOUR, milo, at + rnd(0.2, 2) * HOUR);
     }
-    if (status === 'demande') task(pid, Math.random() < 0.5 ? 'demande' : 'apercu', Math.random() < 0.5 ? 'validation' : 'agents', 'en_attente', `Nouvelle demande — ${n} (démo)`, now - rnd(2, 40) * 3600000);
-    if (status === 'en_finalisation') task(pid, 'final', 'agents', pick(['a_faire', 'en_cours']), `Finaliser le site — ${n} (démo)`, now - rnd(1, 6) * DAY);
-    if (status === 'mise_en_ligne') task(pid, 'livraison', 'validation', 'en_attente', 'Site prêt : confirmer la mise en ligne', now - rnd(2, 20) * 3600000, preview || undefined);
+    if (status === 'demande') {
+      // a new request waits for the founder's OK; once accepted, the preview waits at the agents
+      if (Math.random() < 0.5) task(pid, 'demande', 'validation', 'en_attente', `Nouvelle demande — ${n} (démo)`, now - rnd(2, 40) * 3600000);
+      else task(pid, 'apercu', 'agents', 'a_faire', `Aperçu gratuit — ${n} (démo)`, now - rnd(2, 40) * 3600000, undefined, {}, undefined, Math.random() < 0.5 ? iris : null);
+    }
+    if (status === 'en_finalisation') {
+      const at = now - rnd(1, 6) * DAY;
+      const started = Math.random() < 0.5;
+      task(pid, 'final', 'agents', started ? 'en_cours' : 'a_faire', `Finaliser le site — ${n} (démo)`, at, undefined, {}, at,
+        Math.random() < 0.7 ? pick([iris, milo]) : null, started ? at + rnd(1, 20) * HOUR : null);
+    }
+    // the agents' finished work on the delivered sites: handed in (fait), then validated by the founder (valide)
+    if (status === 'livre') {
+      const who = pick([iris, milo]);
+      const start = delivered - rnd(10, 16) * DAY;
+      const handed = start + rnd(6, 60) * HOUR;
+      task(pid, 'final', 'done', 'fait', `Finaliser le site — ${n} (démo)`, start - HOUR, undefined, {}, handed, who, start);
+      task(pid, 'final', 'done', 'valide', 'Site final prêt à montrer au client', handed, preview || undefined, {}, handed + rnd(1, 20) * HOUR, who, null);
+      const live = delivered - rnd(0.2, 1) * DAY;
+      task(pid, 'livraison', 'done', 'fait', `Mettre en ligne — ${n} (démo)`, live - 3 * HOUR, undefined, {}, live, nora, live - rnd(1, 3) * HOUR);
+      task(pid, 'livraison', 'done', 'valide', 'Site prêt : confirmer la mise en ligne', live, undefined, {}, delivered, nora, null);
+    }
+    if (status === 'mise_en_ligne' || status === 'final_pret') add('UPDATE projects SET agent_id = ? WHERE id = ?', status === 'mise_en_ligne' ? nora : iris, pid);
+    if (status === 'mise_en_ligne') task(pid, 'livraison', 'validation', 'en_attente', 'Site prêt : confirmer la mise en ligne', now - rnd(2, 20) * 3600000, preview || undefined, {}, undefined, nora);
     add('INSERT INTO events (id, project_id, actor, message, created_at) VALUES (?, ?, ?, ?, ?)', uid('e_'), pid, 'client', 'Compte confirmé, demande envoyée', created);
     if (Math.random() < 0.25) add('INSERT INTO messages (id, project_id, client_id, category, tier, name, email, subject, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      uid('msg_'), pid, cid, 'demande', plan, name, email, `Modification : Horaire — Contact`, 'Page : Contact · Changement : fermé le lundi', pick(['nouveau', 'traite']), now - rnd(1, 20) * DAY);
+      uid('msg_'), pid, cid, 'demande', plan, name, email, `Modification : Horaire — Contact`, 'Page : Contact · Changement : fermé le lundi', pick(['nouveau', 'traite']), now - rnd(1, 20) * DAY);
   });
   QUESTIONS.forEach((q, i) => add('INSERT INTO messages (id, category, tier, name, email, subject, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     uid('msg_'), 'question', 'prospect', `${pick(FIRST)} (démo)`, `question${i}@demo.opal.test`, `Question — ${q}`, q, i < 2 ? 'nouveau' : 'traite', now - rnd(1, 15) * DAY));
@@ -115,5 +156,5 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     uid('msg_'), 'plainte', pick(['opale', 'diamant', 'quartz']), `${pick(FIRST)} (démo)`, `plainte${i}@demo.opal.test`, 'Problème signalé (démo)', c, i === 0 ? 'nouveau' : 'traite', now - rnd(1, 30) * DAY));
 
   for (let i = 0; i < st.length; i += 80) await env.DB.batch(st.slice(i, i + 80));
-  return redirect(withMsg(back, 'ok', `${NAMES.length} clients de démonstration ajoutés.`), 303);
+  return redirect(withMsg(back, 'ok', `${NAMES.length} clients de démonstration ajoutés, avec ${AGENTS.length} agents.`), 303);
 };

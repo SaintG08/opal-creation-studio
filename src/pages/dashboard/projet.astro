@@ -1,94 +1,396 @@
 ---
-// The client's project: what was ordered, the files they send, the domain, and a priority line for problems.
+// Client space, "Mon site": the live site in a device frame (aperçu, site final or site en ligne, whichever
+// matches the step), the review actions of that step (validate, ask an adjustment or corrections), the brief
+// as ordered (read only), the files sent to the studio, the domain name, the access to the delivered site,
+// and a priority line for problems.
 import Console from '../../layouts/Console.astro';
-import { getEnv } from '../../lib/env';
+import DeviceFrame from '../../components/ui/DeviceFrame.astro';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
+import Skyline from '../../components/ui/Skyline.astro';
+import { getEnv, siteUrl } from '../../lib/env';
 import { parseList } from '../../lib/db';
-import { loadClient, dateFr } from '../../lib/clientData';
-import { PLANS, THEMES, isPlan } from '../../lib/pricing';
-import { Upload, FileText, Image, Globe, TriangleAlert } from '@lucide/astro';
+import { loadClient } from '../../lib/clientData';
+import { PLANS, THEMES, SUBSCRIPTION, euro, isPlan, deposit, balance, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES, EXTRA_CORRECTION } from '../../lib/pricing';
+import { subActive } from '../../lib/workflow';
+import { parseLayout, splitColors, normalizeHex } from '../../lib/order';
+import { siteVersions, currentVersion, HERO_LABEL, SHAPE_LABEL, MOOD_LABEL, THEME_FALLBACK, dayFr, sizeFr } from './_site';
+import {
+  Upload, FileText, Image, Film, Globe, TriangleAlert, ArrowRight, Check, MessageSquareText, KeyRound, Copy, X,
+  Hourglass, ShieldCheck, Send,
+} from '@lucide/astro';
 export const prerender = false;
 
+const NB = ' ';
 const env = getEnv(Astro.locals);
 const session = (Astro.locals as any).session;
 const { p, files } = await loadClient(env, session.client_id);
 if (!p) return Astro.redirect('/dashboard');
+
 const plan = isPlan(p.plan) ? PLANS[p.plan] : null;
-const theme = THEMES.find((t) => t.id === p.theme);
-const rows: [string, string][] = [
-  ['Pack', plan ? `${plan.name} (${plan.label})` : p.plan],
-  ['Style', theme ? `${theme.name} · ${theme.mood}` : p.theme],
-  ['Métier et commune', p.sector || '—'],
-  ['Pages', parseList(p.pages).join(', ') || '—'],
-  ['Fonctions', parseList(p.features).join(', ') || 'Aucune'],
-  ['Langues', parseList(p.languages).join(', ') || '—'],
-  ['Couleurs souhaitées', p.colors || 'À proposer par le studio'],
-  ['Commandé le', dateFr(p.created_at)],
-];
-const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.ceil(n / 1024)} Ko`);
+const theme = THEMES.find((t) => t.id === p.theme) || THEME_FALLBACK[p.theme] || null;
+const layout = parseLayout(p.layout, p.theme);
+const { accent, note: colorNote } = splitColors(p.colors);
+const accent2 = normalizeHex(p.accent2) || null;
+const logo = p.logo_file_id ? files.find((f: any) => f.id === p.logo_file_id) : null;
+const pages = parseList(p.pages);
+const features = parseList(p.features);
+const languages = parseList(p.languages);
+
+const versions = siteVersions(p, [siteUrl(env), Astro.url.origin]);
+const shown = currentVersion(p, versions);
+const s = p.status as string;
+const previewLeft = Math.max(0, FREE_PREVIEW_CHANGES - (p.preview_changes || 0));
+const correctionsLeft = Math.max(0, FREE_CORRECTIONS - (p.corrections_used || 0));
+const delivered = s === 'livre';
+const subOn = subActive(p.sub_status);
+
+const waiting: Record<string, string> = {
+  brouillon: `Votre aperçu gratuit est en préparation. Il s'affiche ici dès qu'il est prêt, sous 48${NB}h, et vous recevez un e-mail.`,
+  demande: `Votre aperçu gratuit est en préparation. Il s'affiche ici dès qu'il est prêt, sous 48${NB}h, et vous recevez un e-mail.`,
+  changement_apercu: 'Nous ajustons votre aperçu. La nouvelle version s\'affiche ici dès qu\'elle est prête.',
+};
+const emptyText = waiting[s] || 'La version suivante de votre site s\'affiche ici dès qu\'elle est prête.';
+const lead = delivered ? 'Votre site en ligne, vos accès et ce que vous nous avez confié.'
+  : shown ? 'Parcourez votre site comme vos clients le verront, sur ordinateur, tablette et mobile.'
+  : 'Votre site s\'affichera ici, étape par étape. En attendant, envoyez-nous vos contenus.';
+
+const brief: [string, string][] = [
+  ['Métier et commune', p.sector || ''],
+  ['Délai souhaité', p.deadline || ''],
+  ['Site actuel', p.current_site || ''],
+  ['Inspirations', p.inspiration || ''],
+].filter(([, v]) => v) as [string, string][];
+const fileIcon = (f: any) => (String(f.type).startsWith('image/') ? Image : String(f.type).startsWith('video/') ? Film : FileText);
 ---
-<Console area="client" title="Mon projet" heading="Mon projet" lead="Ce que vous avez commandé, et ce qu'il nous faut pour avancer.">
-  <div class="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-    <div class="grid content-start gap-5">
-      <section class="card p-6">
-        <h2 class="text-[15px] font-semibold">Votre commande</h2>
-        <dl class="mt-4 divide-y divide-line-2">
-          {rows.map(([k, v]) => <div class="grid gap-1 py-3 sm:grid-cols-[180px_1fr]"><dt class="text-[13px] text-muted">{k}</dt><dd class="text-[14px]">{v}</dd></div>)}
-        </dl>
-        {p.objective && <blockquote class="mt-4 rounded-xl border border-line bg-paper p-4 text-[14px] text-ink-2">« {p.objective} »</blockquote>}
+<Console area="client" title="Mon site" heading="Mon site" lead={lead}>
+  <Fragment slot="meta"><StatusBadge kind="project" value={p.status} /></Fragment>
+  <Fragment slot="actions">
+    <button type="button" class="btn btn-ghost js-only" data-dialog-open="probleme"><TriangleAlert class="size-4" aria-hidden="true" />Signaler un problème</button>
+  </Fragment>
+
+  <div class="grid gap-6">
+    <!-- live preview -->
+    {shown ? (
+      <section class="grid min-w-0 gap-3" aria-labelledby="preview-title">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="preview-title" class="sr-only">Aperçu en direct</h2>
+          {versions.length > 1 ? (
+            <div class="tabs tabs-sm" role="group" aria-label="Version affichée" data-versions>
+              {versions.map((v) => (
+                <button type="button" class="tab" aria-pressed={v.id === shown.id ? 'true' : 'false'} data-src={v.url} data-note={v.note} data-label={v.label}>{v.label}</button>
+              ))}
+            </div>
+          ) : (
+            <p class="card-label">{shown.label}</p>
+          )}
+          {s === 'changement_apercu' || s === 'final_corrections'
+            ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>Nouvelle version en préparation</span>
+            : null}
+        </div>
+        <DeviceFrame id="site-frame" src={shown.url} title={`${shown.label} de votre site`} height="clamp(440px, 70vh, 780px)" lazy={false} openLabel="Ouvrir dans un nouvel onglet" />
+        <p class="text-[13px] leading-relaxed text-muted"><span data-version-note>{shown.note}</span> Le site ne s'affiche pas ici&nbsp;? Ouvrez-le dans un nouvel onglet.</p>
+      </section>
+    ) : (
+      <section class="card card-lg overflow-hidden" aria-labelledby="preview-title">
+        <div class="empty pt-12 pb-6">
+          <span class="empty-icon"><Hourglass class="size-5" aria-hidden="true" /></span>
+          <h2 id="preview-title" class="empty-title">Votre site arrive ici</h2>
+          <p class="empty-text">{emptyText}</p>
+          <a href="#contenus" class="btn btn-secondary mt-3"><Upload class="size-4" aria-hidden="true" />Envoyer mes contenus</a>
+        </div>
+        <Skyline class="block h-[84px] w-full sm:h-[110px]" />
+        <div class="h-3 bg-mist" aria-hidden="true"></div>
+      </section>
+    )}
+
+    <!-- review of this step -->
+    {s === 'apercu_pret' && (
+      <section class="card review" aria-labelledby="review-title" id="avis">
+        <div class="card-body grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
+          <div class="grid content-start gap-3">
+            <p class="eyebrow">À vous de jouer</p>
+            <h2 id="review-title" class="review-title">Cet aperçu vous plaît&nbsp;?</h2>
+            <p class="text-[14px] leading-relaxed text-ink-2">En le validant, vous lancez la création de toutes vos pages. L'acompte de 50&nbsp;% (<span class="num">{euro(deposit(p.site_price || 0))}</span>) vous est alors demandé.</p>
+            <form method="POST" action="/api/client/action" class="mt-1" data-confirm="Valider votre aperçu&nbsp;?" data-confirm-text={`Nous lançons la création de toutes vos pages. L'acompte de ${euro(deposit(p.site_price || 0))} vous sera demandé.`} data-confirm-ok="Valider l'aperçu">
+              <input type="hidden" name="action" value="approve_preview" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard" />
+              <button class="btn btn-primary btn-wrap" type="submit"><Check class="size-4" aria-hidden="true" />Il me plaît, je continue</button>
+            </form>
+          </div>
+          <form method="POST" action="/api/client/action" class="grid content-start gap-3 rounded-2xl border border-line bg-pearl p-4 sm:p-5">
+            <input type="hidden" name="action" value="change_preview" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+            <div class="field">
+              <label class="label" for="change-text">Demander un ajustement</label>
+              <textarea class="textarea" id="change-text" name="text" required rows="4" maxlength="2000" placeholder="Ex.&nbsp;: une photo plus lumineuse en haut, un titre plus court, un vert plus doux."></textarea>
+              <p class="hint">{previewLeft
+                ? `${previewLeft} ajustement${previewLeft > 1 ? 's' : ''} gratuit${previewLeft > 1 ? 's' : ''} restant${previewLeft > 1 ? 's' : ''}. Regroupez vos remarques en une seule demande.`
+                : `Les ajustements gratuits sont utilisés. Décrivez ce qui vous retient${NB}: nous vous répondons avant de modifier.`}</p>
+            </div>
+            <button class="btn btn-secondary w-fit" type="submit"><Send class="size-4" aria-hidden="true" />Envoyer ma demande</button>
+          </form>
+        </div>
+      </section>
+    )}
+
+    {s === 'final_pret' && (
+      <section class="card review" aria-labelledby="review-title" id="avis">
+        <div class="card-body grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
+          <div class="grid content-start gap-3">
+            <p class="eyebrow">À vous de jouer</p>
+            <h2 id="review-title" class="review-title">Tout est juste&nbsp;?</h2>
+            <p class="text-[14px] leading-relaxed text-ink-2">Parcourez chaque page, sur ordinateur et sur mobile. En validant, vous réglez le solde de 50&nbsp;% (<span class="num">{euro(balance(p.site_price || 0))}</span>), puis nous mettons votre site en ligne.</p>
+            <form method="POST" action="/api/client/action" class="mt-1" data-confirm="Valider votre site&nbsp;?" data-confirm-text={`Le solde de ${euro(balance(p.site_price || 0))} vous sera demandé, puis nous publions votre site.`} data-confirm-ok="Valider le site">
+              <input type="hidden" name="action" value="approve_final" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard" />
+              <button class="btn btn-primary btn-wrap" type="submit"><Check class="size-4" aria-hidden="true" />Je valide mon site</button>
+            </form>
+          </div>
+          <form method="POST" action="/api/client/action" class="grid content-start gap-3 rounded-2xl border border-line bg-pearl p-4 sm:p-5">
+            <input type="hidden" name="action" value="correct_final" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+            <div class="field">
+              <label class="label" for="correct-text">Demander des corrections</label>
+              <textarea class="textarea" id="correct-text" name="text" required rows="5" maxlength="2000" placeholder="Une correction par ligne&nbsp;: la page, puis ce qui change."></textarea>
+              <p class="hint">{correctionsLeft
+                ? `${correctionsLeft === FREE_CORRECTIONS ? `${FREE_CORRECTIONS} séries incluses` : 'Dernière série incluse'}. Envoyez toutes vos corrections en une fois.`
+                : `Les ${FREE_CORRECTIONS} séries incluses sont utilisées${NB}: cette série est facturée ${euro(EXTRA_CORRECTION)}.`}</p>
+            </div>
+            <button class="btn btn-secondary w-fit" type="submit"><Send class="size-4" aria-hidden="true" />Envoyer mes corrections</button>
+          </form>
+        </div>
+      </section>
+    )}
+
+    {delivered && (
+      <section class="card-muted flex flex-wrap items-center gap-4 p-5">
+        <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-leaf shadow-[var(--shadow-raised)]" aria-hidden="true">{subOn ? <MessageSquareText class="size-5" /> : <ShieldCheck class="size-5" />}</span>
+        <p class="min-w-0 flex-1 basis-60 text-[14px] leading-relaxed text-ink-2">{subOn
+          ? <>Un texte, une photo, un horaire à changer&nbsp;? Envoyez une demande&nbsp;: elle est faite sous 24&nbsp;h.</>
+          : <>Avec {SUBSCRIPTION.name}, nous gérons l'hébergement et la technique, et vos modifications sont illimitées, faites sous 24&nbsp;h.</>}</p>
+        {subOn
+          ? <a href="/dashboard/demandes" class="btn btn-primary">Faire une demande<ArrowRight class="size-4" aria-hidden="true" /></a>
+          : <a href="/dashboard/factures#tranquillite" class="btn btn-leaf">Découvrir {SUBSCRIPTION.name}</a>}
+      </section>
+    )}
+
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <!-- the brief, read only -->
+      <section class="card min-w-0" aria-labelledby="brief-title">
+        <div class="card-head">
+          <h2 id="brief-title" class="card-title">Votre cahier des charges</h2>
+          <span class="text-[12.5px] text-muted">Commandé le {dayFr(p.created_at)}</span>
+        </div>
+        <div class="card-body grid gap-6">
+          {p.objective && (
+            <figure class="brief-quote">
+              <figcaption class="card-label">Ce que le site doit vous apporter</figcaption>
+              <blockquote class="mt-2 font-display text-[1.375rem] leading-snug text-ink">«&nbsp;{p.objective}&nbsp;»</blockquote>
+            </figure>
+          )}
+          <dl class="dl">
+            <dt>Niveau</dt>
+            <dd>{plan ? <><span class="font-medium">{plan.name}</span> · {plan.label}, jusqu'à {plan.maxPages}&nbsp;pages</> : p.plan}</dd>
+            <dt>Thème</dt>
+            <dd>{theme ? <><span class="font-medium">{theme.name}</span> · {theme.mood}</> : p.theme || 'À proposer par le studio'}</dd>
+            <dt>Structure</dt>
+            <dd>{HERO_LABEL[layout.hero]} · {SHAPE_LABEL[layout.shape]} · {MOOD_LABEL[layout.mood]}</dd>
+            <dt>Couleurs</dt>
+            <dd>
+              {(accent || accent2) ? (
+                <span class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {accent && <span class="inline-flex items-center gap-2"><span class="swatch" style={`--c:${accent}`} aria-hidden="true"></span>Principale <span class="code">{accent}</span></span>}
+                  {accent2 && <span class="inline-flex items-center gap-2"><span class="swatch" style={`--c:${accent2}`} aria-hidden="true"></span>Accent <span class="code">{accent2}</span></span>}
+                </span>
+              ) : !colorNote && 'À proposer par le studio'}
+              {colorNote && <span class:list={['block text-ink-2', { 'mt-1.5': accent || accent2 }]}>{colorNote}</span>}
+            </dd>
+            <dt>Logo</dt>
+            <dd>{logo
+              ? <a class="inline-flex items-center gap-3 rounded-xl border border-line bg-white p-2 pr-3 hover:border-stone" href={`/api/files/${logo.id}`} target="_blank" rel="noopener"><img src={`/api/files/${logo.id}`} alt="" class="h-10 w-auto max-w-[8rem] object-contain" loading="lazy" /><span class="text-[13px]">{logo.name}<span class="sr-only"> (ouvrir)</span></span></a>
+              : 'Pas encore envoyé'}</dd>
+            <dt>Pages</dt>
+            <dd>{pages.length ? <span class="flex flex-wrap gap-1.5">{pages.map((x) => <span class="badge badge-off">{x}</span>)}</span> : '—'}</dd>
+            <dt>Fonctions</dt>
+            <dd>{features.length ? features.join(', ') : 'Aucune fonction en plus'}</dd>
+            <dt>Langues</dt>
+            <dd>{languages.join(', ') || 'Français'}</dd>
+            {brief.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}
+            <dt>{SUBSCRIPTION.name}</dt>
+            <dd>{delivered ? (subOn ? 'Active' : 'Non active') : p.sub_wanted ? 'Choisie, démarre à la mise en ligne' : 'Non choisie'}</dd>
+          </dl>
+          <p class="note">Un point a changé depuis votre commande&nbsp;? Dites-le-nous en {s === 'apercu_pret' ? 'demandant un ajustement' : s === 'final_pret' ? 'demandant une correction' : <a class="link" href="mailto:contact@opalcreationstudio.com">nous écrivant</a>}.</p>
+        </div>
       </section>
 
-      <section class="card p-6">
-        <h2 class="text-[15px] font-semibold">Vos contenus</h2>
-        <p class="mt-1 text-[13.5px] text-muted">Logo, photos, textes, carte des prix : déposez ce que vous avez, quand vous voulez. Images et PDF jusqu'à 10 Mo.</p>
-        <form method="POST" action="/api/client/upload" enctype="multipart/form-data" class="mt-4 grid gap-3">
-          <input type="hidden" name="project" value={p.id} />
-          <label class="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-stone bg-paper px-4 py-8 text-center transition-colors hover:border-ink">
-            <Upload class="size-5 text-muted" />
-            <span class="text-[14px] font-medium">Choisir des fichiers</span>
-            <span class="text-[12.5px] text-muted" data-file-list>ou glissez-les ici</span>
-            <input type="file" name="files" multiple accept="image/*,application/pdf" required class="sr-only" />
-          </label>
-          <button class="btn btn-primary w-fit" type="submit">Envoyer</button>
-        </form>
-        {files.length > 0 && (
-          <ul class="mt-5 divide-y divide-line-2 border-t border-line">
-            {files.map((f: any) => (
-              <li class="flex items-center gap-3 py-2.5 text-[13.5px]">
-                {String(f.type).startsWith('image/') ? <Image class="size-4 text-muted" /> : <FileText class="size-4 text-muted" />}
-                <a class="flex-1 truncate hover:underline" href={`/api/files/${f.id}`} target="_blank">{f.name}</a>
-                <span class="text-[12px] text-faint">{kb(f.size)}</span>
-              </li>
-            ))}
-          </ul>
+      <div class="grid min-w-0 content-start gap-5">
+        <!-- files -->
+        <section class="card scroll-mt-24" id="contenus" aria-labelledby="files-title">
+          <div class="card-head"><h2 id="files-title" class="card-title">Vos contenus</h2>{files.length > 0 && <span class="text-[12.5px] text-muted">{files.length} fichier{files.length > 1 ? 's' : ''}</span>}</div>
+          <div class="card-body grid gap-4">
+            <p class="text-[13.5px] leading-relaxed text-muted">Logo, photos, textes, carte des prix&nbsp;: envoyez ce que vous avez, quand vous voulez.</p>
+            <form method="POST" action="/api/client/upload" enctype="multipart/form-data" class="grid gap-3" data-upload>
+              <input type="hidden" name="project" value={p.id} />
+              <label class="drop" data-drop>
+                <Upload class="size-5 text-muted" aria-hidden="true" />
+                <span class="text-[14px] font-medium text-ink">Choisir des fichiers</span>
+                <span class="text-[12.5px] text-muted" data-file-list><span class="hidden [.js_&]:inline">ou glissez-les ici. </span>Images et PDF jusqu'à 10&nbsp;Mo, vidéos courtes jusqu'à 95&nbsp;Mo.</span>
+                <input type="file" name="files" multiple accept="image/*,application/pdf,video/mp4,video/quicktime,video/webm" required class="sr-only" />
+              </label>
+              <button class="btn btn-primary w-fit" type="submit"><Upload class="size-4" aria-hidden="true" />Envoyer</button>
+            </form>
+            {files.length > 0 && (
+              <ul class="divide-y divide-line-2 border-t border-line-2">
+                {files.map((f: any) => {
+                  const Icon = fileIcon(f);
+                  return (
+                    <li class="flex min-h-11 items-center gap-3 py-2 text-[13.5px]">
+                      <Icon class="size-4 shrink-0 text-muted" aria-hidden="true" />
+                      <a class="min-w-0 flex-1 truncate hover:underline" href={`/api/files/${f.id}`} target="_blank" rel="noopener">{f.name}</a>
+                      <span class="num shrink-0 text-[12px] text-muted">{sizeFr(f.size)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <!-- domain -->
+        <section class="card scroll-mt-24" id="domaine" aria-labelledby="domain-title">
+          <div class="card-head"><h2 id="domain-title" class="card-title flex items-center gap-2"><Globe class="size-4 text-muted" aria-hidden="true" />Nom de domaine</h2></div>
+          <div class="card-body grid gap-3">
+            <p class="text-[13.5px] leading-relaxed text-muted">L'adresse de votre site, à votre nom. Pas encore de domaine&nbsp;? Laissez vide&nbsp;: nous vous guidons.</p>
+            <form method="POST" action="/api/client/action" class="flex flex-wrap gap-2">
+              <input type="hidden" name="action" value="domain" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+              <label class="sr-only" for="domain">Nom de domaine</label>
+              <input class="input min-w-0 flex-1 basis-44" id="domain" name="domain" value={p.domain || ''} placeholder="monentreprise.be" autocomplete="url" inputmode="url" spellcheck="false" maxlength="120" />
+              <button class="btn btn-secondary" type="submit">Enregistrer</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- access to the delivered site -->
+        {(delivered || p.access_notes) && (
+          <section class="card" aria-labelledby="access-title">
+            <div class="card-head">
+              <h2 id="access-title" class="card-title flex items-center gap-2"><KeyRound class="size-4 text-muted" aria-hidden="true" />Vos accès</h2>
+              {p.access_notes && <button type="button" class="btn btn-ghost btn-sm" data-copy="#access-notes"><Copy class="size-4" aria-hidden="true" /><span data-copy-label>Copier</span></button>}
+            </div>
+            <div class="card-body">
+              {p.access_notes
+                ? <pre id="access-notes" class="code-block">{p.access_notes}</pre>
+                : <p class="text-[13.5px] leading-relaxed text-muted">Vos accès à l'administration du site et à l'hébergement apparaissent ici dès que nous les avons préparés.</p>}
+            </div>
+          </section>
         )}
-      </section>
-    </div>
-
-    <div class="grid content-start gap-5">
-      <section class="card p-6">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold"><Globe class="size-4" />Nom de domaine</h2>
-        <p class="mt-1 text-[13.5px] text-muted">L'adresse de votre site, à votre nom. Pas encore de domaine ? Nous vous guidons.</p>
-        <form method="POST" action="/api/client/action" class="mt-4 flex gap-2">
-          <input type="hidden" name="action" value="domain" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
-          <input class="input" name="domain" value={p.domain || ''} placeholder="monentreprise.be" />
-          <button class="btn btn-secondary" type="submit">Enregistrer</button>
-        </form>
-      </section>
-      <section class="card p-6">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold"><TriangleAlert class="size-4" />Un problème ?</h2>
-        <p class="mt-1 text-[13.5px] text-muted">Site inaccessible, erreur, paiement bloqué : votre message arrive en priorité au studio.</p>
-        <form method="POST" action="/api/client/action" class="mt-4 grid gap-3">
-          <input type="hidden" name="action" value="urgent" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
-          <textarea class="textarea" name="text" required placeholder="Décrivez ce qui se passe."></textarea>
-          <button class="btn btn-danger w-fit" type="submit">Signaler en priorité</button>
-        </form>
-      </section>
+      </div>
     </div>
   </div>
-  <script>
-    document.querySelectorAll<HTMLInputElement>('input[type=file]').forEach((i) => i.addEventListener('change', () => {
-      const out = i.closest('label')?.querySelector('[data-file-list]');
-      if (out) out.textContent = [...(i.files || [])].map((f) => f.name).join(', ') || 'ou glissez-les ici';
-    }));
-  </script>
+
+  <!-- priority line: the dialog, and a plain form for browsers without JavaScript -->
+  <dialog class="dialog" id="probleme" aria-labelledby="probleme-title">
+    <form method="POST" action="/api/client/action">
+      <div class="dialog-head">
+        <h2 class="dialog-title" id="probleme-title">Signaler un problème</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="Fermer"><X class="size-5" aria-hidden="true" /></button>
+      </div>
+      <div class="dialog-body grid gap-3">
+        <p>Site inaccessible, erreur, paiement bloqué&nbsp;: votre message arrive en priorité au studio, et vous recevez une confirmation par e-mail.</p>
+        <input type="hidden" name="action" value="urgent" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+        <div class="field">
+          <label class="label" for="urgent-text">Ce qui se passe</label>
+          <textarea class="textarea" id="urgent-text" name="text" required rows="5" maxlength="2000" placeholder="Ex.&nbsp;: depuis ce matin, la page Contact affiche une erreur sur mobile."></textarea>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-secondary" data-dialog-close>Annuler</button>
+        <button type="submit" class="btn btn-danger"><Send class="size-4" aria-hidden="true" />Envoyer en priorité</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>
+    <section class="card mt-6 p-6" aria-labelledby="probleme-nojs">
+      <h2 id="probleme-nojs" class="card-title">Signaler un problème</h2>
+      <form method="POST" action="/api/client/action" class="mt-3 grid gap-3">
+        <input type="hidden" name="action" value="urgent" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/projet" />
+        <label class="label" for="urgent-nojs">Ce qui se passe</label>
+        <textarea class="textarea" id="urgent-nojs" name="text" required rows="4"></textarea>
+        <button type="submit" class="btn btn-danger w-fit">Envoyer en priorité</button>
+      </form>
+    </section>
+  </noscript>
 </Console>
+
+<style>
+  .review { position: relative; overflow: hidden; }
+  .review::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--opal); }
+  .review-title { font-family: var(--font-display); font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2rem); font-weight: 500; line-height: 1.08; letter-spacing: -0.01em; }
+  .brief-quote { margin: 0; padding: 1rem 1.125rem; border-radius: var(--radius-xl); background: linear-gradient(135deg, rgb(220 239 226 / 0.55), rgb(241 236 253 / 0.55)); }
+  .swatch {
+    width: 1.375rem; height: 1.375rem; flex-shrink: 0; border-radius: 8px; background: var(--c);
+    box-shadow: inset 0 0 0 1px rgb(43 47 69 / 0.14), 0 1px 2px rgb(43 47 69 / 0.08);
+  }
+  .drop {
+    display: flex; flex-direction: column; align-items: center; gap: 0.375rem; padding: 1.75rem 1rem; text-align: center;
+    border: 1.5px dashed var(--color-stone); border-radius: var(--radius-xl); background: var(--color-pearl); cursor: pointer;
+    transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+  }
+  @media (hover: hover) { .drop:hover { border-color: var(--color-edge); } }
+  .drop:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .drop.is-over { border-color: var(--color-leaf); background: var(--color-canopy); }
+  :global(html:not(.js)) .js-only { display: none; }
+  .drop.has-files { border-style: solid; border-color: rgb(140 196 159 / 0.8); background: color-mix(in srgb, var(--color-canopy) 55%, #fff); }
+</style>
+
+<script>
+  // version switch: loads another version of the site in the same device frame
+  const group = document.querySelector<HTMLElement>('[data-versions]');
+  const frame = document.getElementById('site-frame');
+  const note = document.querySelector<HTMLElement>('[data-version-note]');
+  if (group && frame) {
+    const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[data-src]')];
+    buttons.forEach((b) => b.addEventListener('click', () => {
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      frame.dispatchEvent(new CustomEvent('device:src', { detail: { src: b.dataset.src } }));
+      const iframe = frame.querySelector('iframe');
+      if (iframe) iframe.title = `${b.dataset.label} de votre site`;
+      if (note) note.textContent = b.dataset.note || '';
+    }));
+  }
+
+  // files: names of the chosen files, and drag and drop onto the zone
+  const fmt = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 });
+  document.querySelectorAll<HTMLLabelElement>('[data-drop]').forEach((zone) => {
+    const input = zone.querySelector<HTMLInputElement>('input[type=file]');
+    const list = zone.querySelector<HTMLElement>('[data-file-list]');
+    if (!input || !list) return;
+    const initial = list.innerHTML;
+    const show = () => {
+      const chosen = [...(input.files || [])];
+      zone.classList.toggle('has-files', chosen.length > 0);
+      if (!chosen.length) { list.innerHTML = initial; return; }
+      const total = chosen.reduce((n, f) => n + f.size, 0);
+      const size = total >= 1048576 ? `${fmt.format(total / 1048576)} Mo` : `${Math.max(1, Math.ceil(total / 1024))} Ko`;
+      list.textContent = chosen.length === 1 ? `${chosen[0].name} · ${size}` : `${chosen.length} fichiers · ${size}`;
+    };
+    input.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach((t) => zone.addEventListener(t, (e) => {
+      e.preventDefault();
+      zone.classList.add('is-over');
+    }));
+    ['dragleave', 'dragend'].forEach((t) => zone.addEventListener(t, (e) => {
+      if (t === 'dragleave' && zone.contains((e as DragEvent).relatedTarget as Node)) return;
+      zone.classList.remove('is-over');
+    }));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('is-over');
+      const dropped = (e as DragEvent).dataTransfer?.files;
+      if (!dropped?.length) return;
+      try {
+        input.files = dropped;
+      } catch {
+        return;
+      }
+      show();
+    });
+  });
+</script>

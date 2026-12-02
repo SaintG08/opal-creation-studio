@@ -33,6 +33,11 @@ const SCHEMA = [
     id TEXT PRIMARY KEY, project_id TEXT, client_id TEXT, category TEXT, tier TEXT, name TEXT, email TEXT,
     subject TEXT, body TEXT, status TEXT DEFAULT 'nouveau', created_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`,
+  // named AI agents: each one has its own token (only its SHA-256 is stored), a role and the kinds of work it takes
+  `CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT, kinds TEXT, token_hash TEXT NOT NULL,
+    active INTEGER DEFAULT 1, created_at INTEGER, last_seen_at INTEGER)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_agents_token ON agents(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_tasks_stage ON tasks(stage, status)`,
   `CREATE INDEX IF NOT EXISTS idx_projects_client ON projects(client_id)`,
   `CREATE INDEX IF NOT EXISTS idx_payments_paid ON payments(status, paid_at)`,
@@ -58,6 +63,21 @@ const MIGRATIONS = [
   'ALTER TABLE projects ADD COLUMN sub_wanted INTEGER DEFAULT 0',
   // the client's access to their delivered site (admin url, login), written by the studio
   'ALTER TABLE projects ADD COLUMN access_notes TEXT',
+  // Deluxe configurator: structure {hero, shape, mood} as JSON, second colour, uploaded logo (files.id)
+  'ALTER TABLE projects ADD COLUMN layout TEXT',
+  'ALTER TABLE projects ADD COLUMN accent2 TEXT',
+  'ALTER TABLE projects ADD COLUMN logo_file_id TEXT',
+  // dates for the finance charts and the Tranquillité cancellation
+  'ALTER TABLE projects ADD COLUMN delivered_at INTEGER',
+  'ALTER TABLE projects ADD COLUMN sub_cancel_at INTEGER',
+  'ALTER TABLE projects ADD COLUMN sub_ended_at INTEGER',
+  // agents: the dossier's agent (new jobs of the project go to them), the agent of each task, when work started
+  'ALTER TABLE projects ADD COLUMN agent_id TEXT',
+  'ALTER TABLE tasks ADD COLUMN agent_id TEXT',
+  'ALTER TABLE tasks ADD COLUMN started_at INTEGER',
+  // indexes on migrated columns live here: in SCHEMA they would run before the columns exist
+  'CREATE INDEX IF NOT EXISTS idx_tasks_agent ON tasks(agent_id, stage)',
+  'CREATE INDEX IF NOT EXISTS idx_projects_agent ON projects(agent_id)',
 ];
 
 let ready = false;

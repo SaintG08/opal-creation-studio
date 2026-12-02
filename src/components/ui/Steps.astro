@@ -1,34 +1,35 @@
 ---
-// The 4 steps of a project, as the client sees them.
+// The 4 steps of a project, as the client sees them: current status, progress, stepper and what happens next.
 import { Check } from '@lucide/astro';
 import { STEPS, STEP_HINT, stepIndex, STATUS_LABEL } from '../../lib/workflow';
-interface Props { status: string }
-const { status } = Astro.props;
+interface Props { status: string; compact?: boolean }
+const { status, compact = false } = Astro.props;
 const at = stepIndex(status);
 const done = status === 'livre';
 const pct = done ? 100 : Math.round(((at + 0.5) / STEPS.length) * 100);
 ---
-<div>
-  <div class="flex items-center justify-between gap-4">
-    <div>
-      <p class="text-[12.5px] font-medium text-muted">Où en est votre site</p>
-      <p class="mt-1 text-[18px] font-semibold">{STATUS_LABEL[status] || status}</p>
+<div class="grid gap-5">
+  <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <div class="min-w-0">
+      <p class="card-label">Où en est votre site</p>
+      <p class="mt-1 font-display text-[26px] leading-[1.1] font-medium tracking-[-0.01em] text-ink">{STATUS_LABEL[status] || status}</p>
     </div>
-    <span class="text-[13px] font-medium text-muted tabular-nums">{pct} %</span>
+    <span class="num text-[13px] font-medium text-muted">{pct}&nbsp;%</span>
   </div>
-  <!-- the same tracker as the home page's rail: ink dots, an opal line that fills -->
-  <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-line-2" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Avancement du projet">
-    <div class="opal-fill h-full origin-left rounded-full" style={`transform:scaleX(${pct / 100})`}></div>
+  <div class="progress" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Avancement du projet">
+    <div class="progress-bar" style={`transform:scaleX(${pct / 100})`}></div>
   </div>
-  <ol class="mt-5 grid gap-3 sm:grid-cols-4">
-    {STEPS.map((s, i) => (
-      <li class="flex items-start gap-2.5">
-        <span class:list={['mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[11px] font-medium', i < at || done ? 'border-ink bg-ink text-white' : i === at ? 'border-ink bg-lavender-soft text-ink ring-4 ring-lavender-soft/60' : 'border-line bg-white text-faint']}>
-          {i < at || done ? <Check class="size-3" /> : i + 1}
-        </span>
-        <span class:list={['block text-[13.5px]', i === at && !done ? 'font-semibold' : i < at || done ? 'text-ink' : 'text-faint']}>{s}</span>
-      </li>
-    ))}
+  <ol class="stepper stepper-compact">
+    {STEPS.map((s, i) => {
+      const isDone = i < at || done;
+      const isNow = i === at && !done;
+      return (
+        <li class:list={['step', { 'is-done': isDone }]} aria-current={isNow ? 'step' : undefined}>
+          <span class="step-dot" aria-hidden="true">{isDone ? <Check /> : i + 1}</span>
+          <span class="step-label">{s}{isDone && <span class="sr-only"> (terminé)</span>}{isNow && <span class="sr-only"> (en cours)</span>}</span>
+        </li>
+      );
+    })}
   </ol>
-  {!done && <p class="mt-4 rounded-lg bg-paper px-3.5 py-2.5 text-[13px] text-ink-2">{STEP_HINT[at]}</p>}
+  {!done && !compact && <p class="note">{STEP_HINT[at]}</p>}
 </div>

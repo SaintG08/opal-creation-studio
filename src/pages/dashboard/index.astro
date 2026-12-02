@@ -1,164 +1,248 @@
 ---
-// Client dashboard: where the project stands, what to do now, the delivered site, Tranquillité.
+// Client space, overview: where the project stands (4 steps), the one thing to do next, the money of the
+// website (paid once) apart from Tranquillité (monthly), the site's address and the latest events.
 import Console from '../../layouts/Console.astro';
 import Steps from '../../components/ui/Steps.astro';
 import PayForm from '../../components/ui/PayForm.astro';
-import { getEnv, isDev } from '../../lib/env';
-import { loadClient, firstName, ago, dateFr } from '../../lib/clientData';
-import { PLANS, SUBSCRIPTION, euro, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES, EXTRA_CORRECTION, isPlan } from '../../lib/pricing';
-import { SUB_LABEL } from '../../lib/workflow';
-import { ArrowRight, ExternalLink, Eye, Hourglass, Hammer, Rocket, Globe, KeyRound, ShieldCheck, Sparkles } from '@lucide/astro';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
+import { getEnv, isDev, siteUrl } from '../../lib/env';
+import { loadClient, firstName } from '../../lib/clientData';
+import { PLANS, SUBSCRIPTION, euro, isPlan } from '../../lib/pricing';
+import { expireSubscriptions, subActive } from '../../lib/workflow';
+import { nextAction, purchaseTotals, purchaseSchedule, siteVersions, currentVersion, agoFr, dayFr } from './_site';
+import {
+  ArrowRight, ExternalLink, Eye, Hourglass, Hammer, Rocket, Globe, CreditCard, Sparkles, ShieldCheck, AppWindow,
+  ReceiptText, TriangleAlert, Check, Clock,
+} from '@lucide/astro';
 export const prerender = false;
 
+const NB = ' ';
 const env = getEnv(Astro.locals);
 const session = (Astro.locals as any).session;
+await expireSubscriptions(env).catch(() => 0);
 const { client, p, payments, events, tickets } = await loadClient(env, session.client_id);
 const dev = isDev(env);
 const plan = p && isPlan(p.plan) ? PLANS[p.plan] : null;
-const pending = payments.filter((x: any) => x.status === 'en_attente' && x.kind !== 'abonnement');
-const paid = payments.filter((x: any) => x.status === 'paye' && x.kind !== 'abonnement').reduce((n: number, x: any) => n + x.amount, 0);
+const welcome = Astro.url.searchParams.has('bienvenue');
+const first = firstName(client?.name);
+
+const money = p ? purchaseTotals(p, payments) : null;
+const schedule = p ? purchaseSchedule(p, payments) : [];
+const action = p ? nextAction(p, (money?.pending.length || 0) > 0) : null;
+const ICON = { wait: Hourglass, eye: Eye, card: CreditCard, build: Hammer, rocket: Rocket, globe: Globe };
+const ActionIcon = action ? ICON[action.icon] : Hourglass;
+
+const versions = p ? siteVersions(p, [siteUrl(env), Astro.url.origin]) : [];
+const shown = p ? currentVersion(p, versions) : null;
+const host = (u: string) => {
+  try { const x = new URL(u, Astro.url.origin); return `${x.host}${x.pathname}`.replace(/\/$/, ''); } catch { return u; }
+};
+
+const delivered = p?.status === 'livre';
+const subOn = subActive(p?.sub_status);
 const openTickets = tickets.filter((t) => t.state !== 'termine').length;
-const welcome = Astro.url.searchParams.get('bienvenue');
+const subText = !p ? '' : !delivered
+  ? (p.sub_wanted ? 'Choisie. Elle démarre à la mise en ligne de votre site, sans engagement.' : 'Hébergement, domaine, sauvegardes et modifications illimitées. Vous pouvez l\'ajouter à tout moment.')
+  : p.sub_status === 'actif' ? (openTickets ? `${openTickets} demande${openTickets > 1 ? 's' : ''} en cours de traitement.` : `Une modification${NB}? Elle est faite sous 24${NB}h.`)
+  : p.sub_status === 'resiliation_prevue' ? `Active jusqu'au ${dayFr(p.sub_cancel_at)}, puis arrêtée. Vous pouvez la garder en un clic.`
+  : p.sub_status === 'impaye' ? 'Le dernier prélèvement a échoué. Stripe le retente automatiquement.'
+  : p.sub_status === 'a_activer' ? 'Prête à démarrer. Le premier mois active l\'abonnement.'
+  : `Nous gérons l'hébergement et la technique, et vos modifications sont faites sous 24${NB}h.`;
+const canActivate = delivered && !subOn && p?.sub_status !== 'impaye';
+const STATE_LABEL = { paye: 'payé', en_attente: 'à régler', a_venir: 'plus tard' } as const;
 ---
-<Console area="client" title="Vue d'ensemble" heading={`Bonjour ${firstName(client?.name)}`} lead={p ? `${client?.company || 'Votre projet'} · pack ${plan?.name || ''}` : undefined}>
-  {!p && (
-    <div class="card p-10 text-center">
-      <h2 class="text-[20px] font-semibold">Aucun projet pour l'instant</h2>
-      <p class="mt-2 text-[14.5px] text-muted">Décrivez votre entreprise en 5 minutes : votre aperçu gratuit arrive sous 48 h.</p>
-      <a href="/commander" class="btn btn-primary btn-lg mt-6">Demander mon aperçu gratuit <ArrowRight class="size-4" /></a>
-    </div>
+<Console
+  area="client"
+  title="Vue d'ensemble"
+  heading={first ? `Bonjour ${first}` : 'Bonjour'}
+  lead={p ? `${client?.company || 'Votre projet'} · site ${plan?.name || ''}, commandé le ${dayFr(p.created_at)}.` : 'Bienvenue dans votre espace client.'}
+>
+  {p && (
+    <Fragment slot="meta">
+      <StatusBadge kind="plan" value={p.plan} />
+      <StatusBadge kind="project" value={p.status} />
+    </Fragment>
+  )}
+  {p && (
+    <Fragment slot="actions">
+      <a href="/dashboard/projet" class="btn btn-secondary"><AppWindow class="size-4" aria-hidden="true" />Mon site</a>
+    </Fragment>
   )}
 
-  {p && (
-    <div class="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-      <div class="grid content-start gap-5">
+  {!p && (
+    <section class="card card-lg">
+      <div class="empty py-14">
+        <span class="empty-icon"><Sparkles class="size-5" aria-hidden="true" /></span>
+        <h2 class="empty-title">Aucun projet pour l'instant</h2>
+        <p class="empty-text">Décrivez votre activité en quelques minutes. Votre aperçu gratuit arrive sous 48&nbsp;h, et vous ne payez rien avant de l'avoir vu.</p>
+        <a href="/commander" class="btn btn-primary btn-lg mt-4">Composer mon site <ArrowRight class="size-4" aria-hidden="true" /></a>
+      </div>
+    </section>
+  )}
+
+  {p && action && money && (
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div class="grid min-w-0 content-start gap-5">
         {welcome && (
           <div class="card-muted flex items-start gap-3 p-5">
-            <Sparkles class="mt-0.5 size-5 shrink-0 text-lavender-ink" />
-            <p class="text-[14px] text-ink-2"><strong class="font-semibold text-ink">Bienvenue dans votre espace.</strong> Votre demande est bien arrivée. Nous préparons votre aperçu gratuit : vous recevez un e-mail dès qu'il est prêt, sous 48 h.</p>
+            <Sparkles class="mt-0.5 size-5 shrink-0 text-lavender-ink" aria-hidden="true" />
+            <p class="text-[14px] leading-relaxed text-ink-2"><strong class="font-semibold text-ink">Bienvenue dans votre espace.</strong> Votre demande est bien arrivée. Nous préparons votre aperçu gratuit et vous écrivons dès qu'il est prêt, sous 48&nbsp;h.</p>
           </div>
         )}
-        <section class="card p-6"><Steps status={p.status} /></section>
 
-        <!-- what to do now -->
-        <section class="card p-6">
-          <p class="text-[12.5px] font-medium text-muted">À faire maintenant</p>
-          {['brouillon', 'demande', 'changement_apercu'].includes(p.status) && (
-            <div class="mt-3 flex items-start gap-3"><Hourglass class="mt-0.5 size-5 shrink-0 text-muted" />
-              <div><p class="text-[15px] font-medium">Rien, c'est à nous.</p><p class="mt-1 text-[14px] text-muted">Votre aperçu {p.status === 'changement_apercu' ? 'ajusté ' : ''}est en préparation. Vous recevez un e-mail dès qu'il est prêt (sous 48 h).</p></div>
-            </div>
-          )}
-          {p.status === 'apercu_pret' && (
-            <div class="mt-3 grid gap-4">
-              <div class="flex items-start gap-3"><Eye class="mt-0.5 size-5 shrink-0 text-ink" />
-                <div><p class="text-[15px] font-medium">Votre aperçu est prêt.</p><p class="mt-1 text-[14px] text-muted">Découvrez la page d'accueil de votre futur site. S'il vous plaît, l'acompte de 50 % ({euro((p.site_price || 0) / 2)}) lance la création de toutes vos pages.</p></div>
+        {p.sub_status === 'impaye' && (
+          <div class="flash flash-error" role="alert">
+            <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>Le prélèvement de {SUBSCRIPTION.name} a échoué. Stripe le retente automatiquement. <a class="link" href="/dashboard/factures#tranquillite">Voir l'abonnement</a></span>
+          </div>
+        )}
+
+        <!-- the one thing to do now -->
+        <section class="card card-lg next" aria-labelledby="next-title">
+          <div class="card-body grid gap-5">
+            <div class="flex items-start gap-4">
+              <span class:list={['next-icon', { 'is-client': action.owner === 'client' }]} aria-hidden="true"><ActionIcon class="size-5" /></span>
+              <div class="min-w-0 flex-1">
+                <p class="eyebrow">{action.eyebrow ?? (action.owner === 'client' ? 'À vous de jouer' : 'C\'est à nous')}</p>
+                <h2 id="next-title" class="next-title">{action.title}</h2>
+                <p class="mt-2 max-w-prose text-[14.5px] leading-relaxed text-ink-2">{action.text}</p>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <a href={p.preview_url || `/apercu/${p.id}`} target="_blank" rel="noopener" class="btn btn-secondary"><ExternalLink class="size-4" />Voir mon aperçu</a>
-                <form method="POST" action="/api/client/action"><input type="hidden" name="action" value="approve_preview" /><input type="hidden" name="project" value={p.id} /><button class="btn btn-primary" type="submit">Il me plaît, je continue <ArrowRight class="size-4" /></button></form>
+            </div>
+            {money.pending.map((pay: any) => (
+              <div class="rounded-2xl border border-line bg-pearl p-4 sm:p-5"><PayForm pay={pay} projectId={p.id} dev={dev} /></div>
+            ))}
+            {(action.cta || action.second) && (
+              <div class="flex flex-wrap gap-2 sm:pl-[3.75rem]">
+                {action.cta && <a href={action.cta.href} class:list={['btn', money.pending.length ? 'btn-secondary' : 'btn-primary']}>{action.cta.label}<ArrowRight class="size-4" aria-hidden="true" /></a>}
+                {action.second && <a href={action.second.href} class="btn btn-ghost">{action.second.label}</a>}
               </div>
-              <details class="rounded-xl border border-line p-4">
-                <summary class="cursor-pointer text-[14px] font-medium">Demander un ajustement ({Math.max(0, FREE_PREVIEW_CHANGES - (p.preview_changes || 0))} gratuit{FREE_PREVIEW_CHANGES - (p.preview_changes || 0) > 1 ? 's' : ''} restant{FREE_PREVIEW_CHANGES - (p.preview_changes || 0) > 1 ? 's' : ''})</summary>
-                <form method="POST" action="/api/client/action" class="mt-3 grid gap-3">
-                  <input type="hidden" name="action" value="change_preview" /><input type="hidden" name="project" value={p.id} />
-                  <textarea class="textarea" name="text" required placeholder="Ex : une photo plus lumineuse en haut, le titre plus court, le vert plus doux."></textarea>
-                  <button class="btn btn-secondary w-fit" type="submit">Envoyer</button>
-                </form>
-              </details>
-            </div>
-          )}
-          {p.status === 'en_finalisation' && (
-            <div class="mt-3 flex items-start gap-3"><Hammer class="mt-0.5 size-5 shrink-0 text-ink" />
-              <div><p class="text-[15px] font-medium">Nous construisons votre site.</p><p class="mt-1 text-[14px] text-muted">Aidez-nous à aller plus vite : déposez votre logo, vos photos et vos textes dans <a class="link" href="/dashboard/projet">Mon projet</a>.</p></div>
-            </div>
-          )}
-          {p.status === 'final_corrections' && (
-            <div class="mt-3 flex items-start gap-3"><Hammer class="mt-0.5 size-5 shrink-0 text-ink" />
-              <div><p class="text-[15px] font-medium">Vos corrections sont en cours.</p><p class="mt-1 text-[14px] text-muted">La nouvelle version arrive dans votre espace, avec un e-mail.</p></div>
-            </div>
-          )}
-          {p.status === 'final_pret' && (
-            <div class="mt-3 grid gap-4">
-              <div class="flex items-start gap-3"><Eye class="mt-0.5 size-5 shrink-0 text-ink" />
-                <div><p class="text-[15px] font-medium">Votre site est prêt à vérifier.</p><p class="mt-1 text-[14px] text-muted">Parcourez toutes les pages, sur ordinateur et téléphone. Corrections utilisées : {p.corrections_used || 0} / {FREE_CORRECTIONS} incluses (ensuite {euro(EXTRA_CORRECTION)} la série).</p></div>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <a href={p.final_url} target="_blank" rel="noopener" class="btn btn-secondary"><ExternalLink class="size-4" />Voir mon site</a>
-                <form method="POST" action="/api/client/action"><input type="hidden" name="action" value="approve_final" /><input type="hidden" name="project" value={p.id} /><button class="btn btn-primary" type="submit">Je valide mon site <ArrowRight class="size-4" /></button></form>
-              </div>
-              <details class="rounded-xl border border-line p-4">
-                <summary class="cursor-pointer text-[14px] font-medium">Demander des corrections</summary>
-                <form method="POST" action="/api/client/action" class="mt-3 grid gap-3">
-                  <input type="hidden" name="action" value="correct_final" /><input type="hidden" name="project" value={p.id} />
-                  <textarea class="textarea" name="text" required placeholder="Une correction par ligne : page, ce qui change."></textarea>
-                  <button class="btn btn-secondary w-fit" type="submit">Envoyer mes corrections</button>
-                </form>
-              </details>
-            </div>
-          )}
-          {p.status === 'mise_en_ligne' && (
-            <div class="mt-3 flex items-start gap-3"><Rocket class="mt-0.5 size-5 shrink-0 text-ink" />
-              <div><p class="text-[15px] font-medium">Mise en ligne en cours.</p><p class="mt-1 text-[14px] text-muted">Votre site est publié sur votre nom de domaine. Vous recevez le lien et votre guide par e-mail.</p></div>
-            </div>
-          )}
-          {p.status === 'livre' && (
-            <div class="mt-3 flex items-start gap-3"><Globe class="mt-0.5 size-5 shrink-0 text-mint-ink" />
-              <div><p class="text-[15px] font-medium">Votre site est en ligne.</p><p class="mt-1 text-[14px] text-muted">{p.sub_status === 'actif' ? 'Une modification ? Envoyez-la depuis « Demandes » : elle est faite sous 24 h.' : `Avec ${SUBSCRIPTION.name}, nous gérons tout et vos modifications sont illimitées sous 24 h.`}</p></div>
-            </div>
-          )}
-          {pending.map((pay: any) => (
-            <div class="mt-5 rounded-xl border border-line bg-paper p-4"><PayForm pay={pay} projectId={p.id} dev={dev} /></div>
-          ))}
+            )}
+          </div>
         </section>
 
-        {events.length > 0 && (
-          <section class="card-flat p-6">
-            <p class="text-[12.5px] font-medium text-muted">Activité récente</p>
-            <ol class="mt-4 grid gap-3">
-              {events.slice(0, 6).map((e: any) => (
-                <li class="flex items-start gap-3 text-[13.5px]"><span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-stone"></span><span class="flex-1">{e.message}</span><span class="shrink-0 text-[12px] text-faint">{ago(e.created_at)}</span></li>
-              ))}
-            </ol>
-          </section>
-        )}
+        <section class="card"><div class="card-body"><Steps status={p.status} /></div></section>
+
+        <section class="card-flat" aria-labelledby="activity-title">
+          <div class="card-head"><h2 id="activity-title" class="card-title">Derniers événements</h2></div>
+          <div class="card-body">
+            {events.length === 0 ? (
+              <p class="text-[14px] text-muted">L'historique de votre projet s'affichera ici.</p>
+            ) : (
+              <ol class="timeline">
+                {events.slice(0, 7).map((e: any, i: number) => (
+                  <li class:list={['timeline-item', { 'is-latest': i === 0 }]}>
+                    <span class="timeline-dot" aria-hidden="true"></span>
+                    <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                      <p class="timeline-text first-letter:uppercase">{e.message}</p>
+                      <time class="timeline-time" datetime={new Date(e.created_at).toISOString()}>{agoFr(e.created_at)}</time>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </section>
       </div>
 
-      <div class="grid content-start gap-5">
-        <!-- the delivered site -->
-        <section class="card p-6">
-          <p class="flex items-center gap-2 text-[12.5px] font-medium text-muted"><KeyRound class="size-3.5" />Votre site</p>
-          {p.live_url ? (
-            <>
-              <a href={p.live_url} target="_blank" rel="noopener" class="mt-3 flex items-center gap-2 truncate text-[15px] font-medium hover:underline">{p.live_url.replace(/^https?:\/\//, '')}<ExternalLink class="size-3.5 shrink-0 text-muted" /></a>
-              {p.access_notes && <pre class="mt-4 overflow-x-auto rounded-lg border border-line bg-paper p-3 font-mono text-[12.5px] whitespace-pre-wrap text-ink-2">{p.access_notes}</pre>}
-              {!p.access_notes && <p class="mt-2 text-[13px] text-muted">Vos accès (administration du site, hébergement) apparaissent ici dès la mise en ligne.</p>}
-            </>
-          ) : (
-            <p class="mt-3 text-[14px] text-muted">L'adresse de votre site et vos accès apparaîtront ici à la mise en ligne.</p>
-          )}
-        </section>
-
-        <!-- Tranquillité -->
-        <section class="card p-6">
-          <div class="flex items-center justify-between">
-            <p class="flex items-center gap-2 text-[12.5px] font-medium text-muted"><ShieldCheck class="size-3.5" />{SUBSCRIPTION.name}</p>
-            {p.sub_status === 'actif' ? <span class="badge badge-mint"><span class="badge-dot"></span>Active</span>
-              : p.sub_wanted ? <span class="badge badge-lavender">Choisie</span> : <span class="badge badge-neutral">Non souscrite</span>}
+      <div class="grid min-w-0 content-start gap-5">
+        <!-- the website: paid once -->
+        <section class="card" aria-labelledby="buy-title">
+          <div class="card-head">
+            <h2 id="buy-title" class="card-title">Achat du site</h2>
+            <span class="text-[12.5px] text-muted">Paiement unique</span>
           </div>
-          <p class="mt-3 text-[22px] font-semibold tabular-nums">{euro(SUBSCRIPTION.monthly)}<span class="text-[13px] font-normal text-muted"> / mois</span></p>
-          <p class="mt-1 text-[13px] text-muted">{p.sub_status === 'actif' ? `${openTickets} demande${openTickets > 1 ? 's' : ''} en cours.` : p.sub_wanted && p.status !== 'livre' ? 'Elle démarrera à la mise en ligne de votre site.' : 'Hébergement, domaine, sauvegardes, mises à jour et modifications illimitées sous 24 h.'}</p>
-          <a href={p.sub_status === 'actif' ? '/dashboard/demandes' : '/dashboard/factures#tranquillite'} class="btn btn-secondary mt-4 w-full">{p.sub_status === 'actif' ? 'Faire une demande' : 'Gérer l\'option'}</a>
+          <div class="card-body grid gap-4">
+            <div class="flex items-end justify-between gap-4">
+              <div class="min-w-0">
+                <p class="card-label">Site {plan?.name}</p>
+                <p class="price mt-1 text-[1.75rem] leading-none">{euro(money.site)}</p>
+              </div>
+              <p class="num text-right text-[13px] text-muted">{money.pct}&nbsp;% réglé</p>
+            </div>
+            <div class="progress progress-leaf" role="progressbar" aria-valuenow={money.pct} aria-valuemin="0" aria-valuemax="100" aria-label="Part du site réglée">
+              <div class="progress-bar" style={`transform:scaleX(${money.pct / 100})`}></div>
+            </div>
+            <ul class="grid gap-2.5">
+              {schedule.map((r) => (
+                <li class="flex items-center gap-3 text-[13.5px]">
+                  <span class:list={['pay-dot', `is-${r.state}`]} aria-hidden="true">{r.state === 'paye' ? <Check class="size-3" /> : r.state === 'en_attente' ? <CreditCard class="size-3" /> : <Clock class="size-3" />}</span>
+                  <span class="min-w-0 flex-1 truncate">{r.label}<span class="sr-only">, {STATE_LABEL[r.state]}</span></span>
+                  <span class="num font-medium">{euro(r.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div class="card-foot justify-between">
+            <span class="text-[13px] text-muted">{money.left ? <>Reste <span class="num font-medium text-ink">{euro(money.left)}</span></> : 'Entièrement réglé'}</span>
+            <a href="/dashboard/factures" class="btn btn-ghost btn-sm"><ReceiptText class="size-4" aria-hidden="true" />Factures</a>
+          </div>
         </section>
 
-        <!-- money -->
-        <section class="card-flat p-6">
-          <p class="text-[12.5px] font-medium text-muted">Votre achat</p>
-          <p class="mt-2 text-[15px] font-medium">Pack {plan?.name} · {euro(p.site_price || 0)}</p>
-          <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-line-2"><div class="h-full rounded-full bg-mint" style={`width:${Math.min(100, Math.round((paid / Math.max(1, p.site_price || 1)) * 100))}%`}></div></div>
-          <p class="mt-2 text-[12.5px] text-muted">{euro(paid)} réglés sur {euro(p.site_price || 0)} · depuis le {dateFr(p.created_at)}</p>
-          <a href="/dashboard/factures" class="mt-3 inline-flex text-[13px] link">Voir mes factures</a>
+        <!-- Tranquillité: monthly, optional -->
+        <section class="card" aria-labelledby="sub-title">
+          <div class="card-head">
+            <h2 id="sub-title" class="card-title flex items-center gap-2"><ShieldCheck class="size-4 text-leaf" aria-hidden="true" />{SUBSCRIPTION.name}</h2>
+            {delivered
+              ? <StatusBadge kind="sub" value={p.sub_status} />
+              : p.sub_wanted ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>Choisie</span> : <span class="badge badge-off">Facultative</span>}
+          </div>
+          <div class="card-body grid gap-3">
+            <p class="text-[13px] text-muted">Abonnement mensuel, sans engagement</p>
+            <p class="price text-[1.5rem] leading-none">{euro(SUBSCRIPTION.monthly)}<span class="text-[13.5px] font-normal tracking-normal text-muted">&nbsp;/ mois</span></p>
+            <p class="text-[13.5px] leading-relaxed text-ink-2">{subText}</p>
+          </div>
+          <div class="card-foot">
+            {delivered && subOn
+              ? <a href="/dashboard/demandes" class="btn btn-secondary btn-sm">Faire une demande</a>
+              : canActivate
+                ? <a href="/dashboard/factures#tranquillite" class="btn btn-leaf btn-sm">Activer {SUBSCRIPTION.name}</a>
+                : <a href="/dashboard/factures#tranquillite" class="btn btn-ghost btn-sm">Gérer l'option</a>}
+          </div>
+        </section>
+
+        <!-- where the site lives -->
+        <section class="card-flat" aria-labelledby="where-title">
+          <div class="card-body grid gap-3">
+            <h2 id="where-title" class="card-label">{shown && shown.id !== 'en-ligne' ? `Dernière version · ${shown.label.toLowerCase()}` : 'Votre adresse'}</h2>
+            {shown ? (
+              <>
+                <p class="min-w-0 truncate text-[15px] font-medium" title={host(shown.url)}>{host(shown.url)}</p>
+                <div class="flex flex-wrap gap-2">
+                  <a href="/dashboard/projet" class="btn btn-secondary btn-sm"><AppWindow class="size-4" aria-hidden="true" />Voir dans mon espace</a>
+                  <a href={shown.url} target="_blank" rel="noopener" class="btn btn-ghost btn-sm"><ExternalLink class="size-4" aria-hidden="true" />Ouvrir<span class="sr-only"> dans un nouvel onglet</span></a>
+                </div>
+              </>
+            ) : (
+              <p class="text-[13.5px] leading-relaxed text-muted">{p.domain ? <>Votre site sera publié sur <span class="font-medium text-ink">{p.domain}</span>. Votre aperçu s'affichera ici dès qu'il est prêt.</> : 'Votre aperçu s\'affichera ici dès qu\'il est prêt, puis l\'adresse de votre site à la mise en ligne.'}</p>
+            )}
+          </div>
         </section>
       </div>
     </div>
   )}
 </Console>
+
+<style>
+  .next { position: relative; overflow: hidden; }
+  .next::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--opal); }
+  .next::after {
+    content: ""; position: absolute; top: -9rem; right: -7rem; width: 20rem; height: 16rem; pointer-events: none;
+    background: radial-gradient(closest-side, rgb(220 239 226 / 0.75), rgb(241 236 253 / 0.45) 55%, transparent);
+  }
+  .next > * { position: relative; z-index: 1; }
+  .next-icon {
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 14px;
+    background: var(--color-mist); color: var(--color-moss); border: 1px solid var(--color-line-2);
+  }
+  .next-icon.is-client { background: var(--color-ink); color: #fff; border-color: var(--color-ink); box-shadow: 0 10px 22px -12px rgb(91 70 156 / 0.7); }
+  .next-title {
+    margin-top: 0.375rem; font-family: var(--font-display); font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2rem);
+    font-weight: 500; line-height: 1.08; letter-spacing: -0.01em;
+  }
+  .pay-dot {
+    display: grid; place-items: center; width: 1.375rem; height: 1.375rem; flex-shrink: 0; border-radius: 999px;
+    border: 1px solid var(--color-line); background: var(--color-pearl); color: var(--color-muted);
+  }
+  .pay-dot.is-paye { border-color: rgb(140 196 159 / 0.7); background: var(--color-canopy); color: var(--color-moss); }
+  .pay-dot.is-en_attente { border-color: var(--color-butter); background: var(--color-butter-soft); color: var(--color-butter-ink); }
+</style>

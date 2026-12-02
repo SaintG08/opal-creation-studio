@@ -1,0 +1,264 @@
+---
+// The named AI agents: workload and progress of each one, a new token shown once, edit / regenerate /
+// deactivate, and the jobs waiting at the agents with who has them. Logic: src/lib/agents.ts.
+import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
+import { getEnv } from '../../lib/env';
+import { all } from '../../lib/db';
+import { listAgents, AGENT_KINDS, KIND_LABEL, type AgentKind } from '../../lib/agents';
+import { ago } from '../../lib/clientData';
+import { Bot, KeyRound, Copy, RefreshCw, Power, Pencil, UserRoundPlus, Plug, ListTodo, Clock, CircleCheck, Hourglass, Play } from '@lucide/astro';
+export const prerender = false;
+
+const TOKEN_COOKIE = 'ocs_agent_token';
+const env = getEnv(Astro.locals);
+
+// a token just created or regenerated: shown once, then the cookie is gone
+let fresh: { id: string; name: string; token: string } | null = null;
+const c = Astro.cookies.get(TOKEN_COOKIE);
+if (c) {
+  try {
+    const v = c.json();
+    if (v && typeof v.token === 'string' && typeof v.name === 'string') fresh = v;
+  } catch { fresh = null; }
+  Astro.cookies.delete(TOKEN_COOKIE, { path: '/admin/agents' });
+}
+
+const [agents, jobs] = await Promise.all([
+  listAgents(env),
+  all<any>(env, `SELECT tasks.id, tasks.kind, tasks.status, tasks.title, tasks.agent_id, tasks.created_at, tasks.started_at,
+      projects.id AS pid, clients.company, clients.name, agents.name AS agent_name
+    FROM tasks LEFT JOIN projects ON projects.id = tasks.project_id LEFT JOIN clients ON clients.id = projects.client_id
+    LEFT JOIN agents ON agents.id = tasks.agent_id
+    WHERE tasks.stage = 'agents' ORDER BY CASE WHEN tasks.agent_id IS NULL OR tasks.agent_id = '' THEN 0 ELSE 1 END, tasks.created_at`),
+]);
+const active = agents.filter((a) => a.active);
+const totals = {
+  todo: active.reduce((n, a) => n + a.todo, 0),
+  inProgress: active.reduce((n, a) => n + a.inProgress, 0),
+  waiting: agents.reduce((n, a) => n + a.waiting, 0),
+  done: agents.reduce((n, a) => n + a.doneThisMonth, 0),
+  free: jobs.filter((j) => !j.agent_id).length,
+};
+const legacy = !!env.AGENT_TOKEN;
+const duration = (min: number | null) => {
+  if (min === null) return '—';
+  if (min < 60) return `${min} min`;
+  if (min < 1440) return `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, '0')}` : ''}`;
+  const d = Math.floor(min / 1440);
+  const h = Math.round((min % 1440) / 60);
+  return `${d} j${h ? ` ${h} h` : ''}`;
+};
+const kindLabel = (k: string) => KIND_LABEL[k as AgentKind] || k;
+const who = (j: any) => j.company || j.name || 'Studio';
+const initial = (name: string) => (name.trim()[0] || 'A').toUpperCase();
+const s = (n: number) => (n > 1 ? 's' : '');
+---
+<Console area="admin" title="Agents" heading="Agents" lead="Chaque agent a son nom, son rôle et son propre jeton. Confiez-leur des dossiers et suivez leur charge." wide>
+  <a slot="actions" class="btn btn-primary btn-sm" href="#nouvel-agent"><UserRoundPlus class="size-4" aria-hidden="true" />Nouvel agent</a>
+
+  {fresh && (
+    <section id="jeton" class="opal-ring mb-6 scroll-mt-24 rounded-[20px] p-5 shadow-[var(--shadow-float)] sm:p-6" aria-labelledby="jeton-title">
+      <div class="flex flex-wrap items-start gap-4">
+        <span class="grid grid-cols-1 size-11 shrink-0 place-items-center rounded-2xl bg-lavender-soft text-lavender-ink"><KeyRound class="size-5" aria-hidden="true" /></span>
+        <div class="min-w-0 flex-1">
+          <h2 id="jeton-title" class="font-display text-[26px] leading-tight font-medium">Jeton de {fresh.name}</h2>
+          <p class="mt-1 text-[14px] text-ink-2">Il ne sera plus jamais affiché : nous n'en gardons qu'une empreinte. Copiez-le maintenant dans la configuration de l'agent.</p>
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <label class="sr-only" for="agent-token">Jeton de {fresh.name}</label>
+            <input id="agent-token" class="input font-mono text-[13.5px]" readonly value={fresh.token} spellcheck="false" autocomplete="off" />
+            <button type="button" class="btn btn-primary shrink-0" data-copy="#agent-token"><Copy class="size-4" aria-hidden="true" /><span data-copy-label>Copier le jeton</span></button>
+          </div>
+          <p class="hint">L'agent l'envoie à chaque appel : <code class="code">Authorization: Bearer {fresh.token.slice(0, 8)}…</code></p>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section aria-label="Charge des agents" class="kpi-grid mb-6 sm:grid-cols-3 xl:grid-cols-5">
+    <div class="kpi"><p class="kpi-label"><span class="kpi-icon"><Bot aria-hidden="true" /></span>Agents actifs</p><p class="kpi-value">{active.length}</p><p class="kpi-sub">sur {agents.length} au total</p></div>
+    <div class="kpi"><p class="kpi-label"><span class="kpi-icon"><ListTodo aria-hidden="true" /></span>À faire</p><p class="kpi-value">{totals.todo}</p><p class="kpi-sub">attribuées, pas commencées</p></div>
+    <div class="kpi"><p class="kpi-label"><span class="kpi-icon"><Play aria-hidden="true" /></span>En cours</p><p class="kpi-value">{totals.inProgress}</p><p class="kpi-sub">prises par un agent</p></div>
+    <div class="kpi"><p class="kpi-label"><span class="kpi-icon"><Hourglass aria-hidden="true" /></span>À valider</p><p class="kpi-value">{totals.waiting}</p><p class="kpi-sub">rendues, attendent votre clic</p></div>
+    <div class="kpi max-sm:col-span-full"><p class="kpi-label"><span class="kpi-icon"><CircleCheck aria-hidden="true" /></span>Terminées ce mois</p><p class="kpi-value">{totals.done}</p><p class="kpi-sub">validées depuis le 1<sup>er</sup></p></div>
+  </section>
+
+  <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="grid grid-cols-1 min-w-0 gap-6">
+      {agents.length === 0 ? (
+        <div class="card-muted empty">
+          <span class="empty-icon"><Bot class="size-6" aria-hidden="true" /></span>
+          <p class="empty-title">Aucun agent nommé</p>
+          <p class="empty-text">Créez un premier agent : il recevra son propre jeton et ne verra que ses tâches et celles de ses types de travail.{legacy ? ' D\'ici là, le jeton partagé AGENT_TOKEN continue de tout voir.' : ''}</p>
+          <a class="btn btn-primary btn-sm mt-2" href="#nouvel-agent"><UserRoundPlus class="size-4" aria-hidden="true" />Créer un agent</a>
+        </div>
+      ) : (
+        <section aria-label="Agents" class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
+          {agents.map((a) => {
+            const pct = Math.round((a.progress ?? 0) * 100);
+            return (
+              <article class:list={['card flex flex-col', { 'opacity-75': !a.active }]} aria-labelledby={`ag-${a.id}`}>
+                <div class="card-body flex-1">
+                  <div class="flex items-start gap-3">
+                    <span class="avatar size-10 text-[14px]" aria-hidden="true">{initial(a.name)}</span>
+                    <div class="min-w-0 flex-1">
+                      <h2 id={`ag-${a.id}`} class="truncate text-[16px] font-semibold">{a.name}</h2>
+                      <p class="truncate text-[13px] text-muted">{a.role || 'Rôle non précisé'}</p>
+                    </div>
+                    {a.active ? <span class="badge badge-ok"><span class="badge-dot" aria-hidden="true"></span>Actif</span> : <span class="badge badge-off"><span class="badge-dot" aria-hidden="true"></span>Désactivé</span>}
+                  </div>
+                  <ul class="mt-3 flex flex-wrap gap-1.5" aria-label="Types de tâches">
+                    {a.kinds.map((k) => <li class="badge badge-neutral">{KIND_LABEL[k]}</li>)}
+                  </ul>
+
+                  <dl class="mt-4 grid grid-cols-4 gap-2 rounded-xl bg-mist/70 p-3 text-center">
+                    {[['À faire', a.todo], ['En cours', a.inProgress], ['À valider', a.waiting], ['Ce mois', a.doneThisMonth]].map(([l, v]) => (
+                      <div class="min-w-0"><dt class="truncate text-[11.5px] text-muted">{l}</dt><dd class="num mt-0.5 text-[18px] font-semibold">{v}</dd></div>
+                    ))}
+                  </dl>
+                  <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted">
+                    <span class="inline-flex items-center gap-1.5"><Clock class="size-3.5" aria-hidden="true" />Temps moyen : <span class="num text-ink-2">{duration(a.avgMinutes)}</span></span>
+                    <span>{a.last_seen_at ? `Vu ${ago(a.last_seen_at)}` : 'Jamais connecté'}</span>
+                  </p>
+
+                  <div class="mt-4 border-t border-line-2 pt-4">
+                    <div class="flex items-baseline justify-between gap-2 text-[13px]">
+                      <span class="font-medium">Dossiers <span class="num text-muted">{a.dossiers.length}</span></span>
+                      {a.progress !== null && <span class="num text-muted">{pct}&nbsp;% en moyenne</span>}
+                    </div>
+                    {a.dossiers.length === 0 ? <p class="mt-1.5 text-[12.5px] text-muted">Aucun dossier en cours.</p> : (
+                      <>
+                        <div class="progress progress-leaf mt-2" role="progressbar" aria-label={`Avancement moyen des dossiers de ${a.name}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}>
+                          <div class="progress-bar" style={`transform:scaleX(${a.progress ?? 0})`}></div>
+                        </div>
+                        <ul class="mt-3 grid grid-cols-1 gap-2">
+                          {a.dossiers.slice(0, 4).map((d) => (
+                            <li class="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3 text-[13px]">
+                              <a class="row-link block truncate hover:underline" href={`/admin/clients/${d.projectId}`}>{d.label}</a>
+                              <span class="progress progress-leaf h-1.5" aria-label={`${Math.round(d.progress * 100)} %`} role="img"><span class="progress-bar block" style={`transform:scaleX(${d.progress})`}></span></span>
+                            </li>
+                          ))}
+                        </ul>
+                        {a.dossiers.length > 4 && <p class="mt-2 text-[12px] text-muted">et {a.dossiers.length - 4} autre{s(a.dossiers.length - 4)}</p>}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div class="card-foot justify-between">
+                  <details class="peer open:w-full">
+                    <summary class="btn btn-ghost btn-sm -ml-2 w-fit"><Pencil class="size-3.5" aria-hidden="true" />Modifier<span class="sr-only"> {a.name}</span></summary>
+                    <form method="POST" action="/api/admin/agents" class="mt-3 grid grid-cols-1 gap-3 pb-1">
+                      <input type="hidden" name="action" value="update" /><input type="hidden" name="id" value={a.id} />
+                      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div class="field"><label class="label" for={`n-${a.id}`}>Nom</label><input class="input" id={`n-${a.id}`} name="name" value={a.name} required maxlength="60" /></div>
+                        <div class="field"><label class="label" for={`r-${a.id}`}>Rôle</label><input class="input" id={`r-${a.id}`} name="role" value={a.role} maxlength="80" /></div>
+                      </div>
+                      <fieldset>
+                        <legend class="label">Types de tâches</legend>
+                        <div class="chip-group">
+                          {AGENT_KINDS.map((k) => <label class="chip"><input class="sr-only" type="checkbox" name="kinds" value={k} checked={a.kinds.includes(k)} />{KIND_LABEL[k]}</label>)}
+                        </div>
+                      </fieldset>
+                      <button class="btn btn-secondary btn-sm w-fit" type="submit">Enregistrer</button>
+                    </form>
+                  </details>
+                  <div class="flex flex-wrap gap-2 peer-open:hidden">
+                    {a.active && (
+                      <form method="POST" action="/api/admin/agents" data-confirm={`Nouveau jeton pour ${a.name} ?`} data-confirm-text="L'ancien jeton cesse de fonctionner tout de suite. Il faudra coller le nouveau dans la configuration de l'agent." data-confirm-ok="Régénérer">
+                        <input type="hidden" name="action" value="regenerate" /><input type="hidden" name="id" value={a.id} />
+                        <button class="btn btn-secondary btn-sm" type="submit"><RefreshCw class="size-3.5" aria-hidden="true" />Nouveau jeton</button>
+                      </form>
+                    )}
+                    {a.active ? (
+                      <form method="POST" action="/api/admin/agents" data-confirm={`Désactiver ${a.name} ?`} data-confirm-text="Son jeton est refusé dès maintenant. Ses tâches non rendues reviennent dans la file commune." data-confirm-ok="Désactiver" data-confirm-tone="danger">
+                        <input type="hidden" name="action" value="deactivate" /><input type="hidden" name="id" value={a.id} />
+                        <button class="btn btn-danger btn-sm" type="submit"><Power class="size-3.5" aria-hidden="true" />Désactiver</button>
+                      </form>
+                    ) : (
+                      <form method="POST" action="/api/admin/agents">
+                        <input type="hidden" name="action" value="activate" /><input type="hidden" name="id" value={a.id} />
+                        <button class="btn btn-secondary btn-sm" type="submit"><Power class="size-3.5" aria-hidden="true" />Réactiver</button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      <section aria-labelledby="jobs-title">
+        <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="jobs-title" class="section-title text-[1.75rem]">Tâches chez les agents</h2>
+            <p class="mt-1 text-[13.5px] text-muted">{totals.free} dans la file commune · {jobs.length - totals.free} attribuée{s(jobs.length - totals.free)}</p>
+          </div>
+          <a class="link inline-flex min-h-11 items-center text-[13.5px]" href="/admin/production">Voir la production</a>
+        </div>
+        {jobs.length === 0 ? (
+          <div class="card-muted empty"><p class="empty-title">Aucune tâche en attente</p><p class="empty-text">Les aperçus, sites, mises en ligne et modifications à fabriquer apparaissent ici.</p></div>
+        ) : (
+          <ul class="card divide-y divide-line-2 overflow-hidden" role="list">
+            {jobs.map((j) => (
+              <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 sm:px-5">
+                <div class="min-w-0 flex-1 basis-60">
+                  <p class="truncate text-[14px] font-medium">{j.pid ? <a class="hover:underline" href={`/admin/clients/${j.pid}`}>{who(j)}</a> : who(j)}</p>
+                  <p class="truncate text-[12.5px] text-muted">{j.title} · {ago(j.created_at)}</p>
+                  <p class="mt-1.5 flex flex-wrap gap-1.5">
+                    <span class="badge badge-neutral">{kindLabel(j.kind)}</span>
+                    {j.status === "en_cours" ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>En cours</span> : <span class="badge badge-wait"><span class="badge-dot" aria-hidden="true"></span>À faire</span>}
+                  </p>
+                </div>
+                <form method="POST" action="/api/admin/agents" class="flex w-full items-center gap-2 sm:w-auto">
+                  <input type="hidden" name="action" value="assign_task" /><input type="hidden" name="task" value={j.id} />
+                  <select class="select select-sm min-w-0 flex-1 sm:w-48 sm:flex-none" name="agent" aria-label={`Agent pour la tâche ${j.title}, ${who(j)}`}>
+                    <option value="" selected={!j.agent_id}>File commune</option>
+                    {active.map((a) => <option value={a.id} selected={a.id === j.agent_id}>{a.name}{a.kinds.includes(j.kind) ? "" : " (autre type)"}</option>)}
+                    {j.agent_id && !active.some((a) => a.id === j.agent_id) && <option value={j.agent_id} selected disabled>{j.agent_name || "Agent désactivé"}</option>}
+                  </select>
+                  <button class="btn btn-secondary btn-sm shrink-0" type="submit">Attribuer</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+
+    <aside class="grid grid-cols-1 gap-5">
+      <section id="nouvel-agent" class="card scroll-mt-24" aria-labelledby="new-title">
+        <div class="card-head"><h2 id="new-title" class="card-title flex items-center gap-2"><UserRoundPlus class="size-4" aria-hidden="true" />Nouvel agent</h2></div>
+        <form method="POST" action="/api/admin/agents" class="card-body grid grid-cols-1 gap-4">
+          <input type="hidden" name="action" value="create" />
+          <div class="field"><label class="label" for="new-name">Nom</label><input class="input" id="new-name" name="name" required maxlength="60" placeholder="Iris" autocomplete="off" /></div>
+          <div class="field"><label class="label" for="new-role">Rôle <span class="label-opt">(facultatif)</span></label><input class="input" id="new-role" name="role" maxlength="80" placeholder="Designer et intégratrice" autocomplete="off" /></div>
+          <fieldset>
+            <legend class="label">Types de tâches</legend>
+            <div class="chip-group">
+              {AGENT_KINDS.map((k) => <label class="chip"><input class="sr-only" type="checkbox" name="kinds" value={k} checked={k !== 'livraison'} />{KIND_LABEL[k]}</label>)}
+            </div>
+            <p class="hint">L'agent voit ses tâches et celles de ces types que personne n'a encore prises.</p>
+          </fieldset>
+          <button class="btn btn-primary" type="submit">Créer l'agent et son jeton</button>
+        </form>
+      </section>
+
+      <section class="card-muted p-5" aria-labelledby="plug-title">
+        <h2 id="plug-title" class="card-title flex items-center gap-2"><Plug class="size-4" aria-hidden="true" />Brancher un agent</h2>
+        <p class="mt-2 text-[13.5px] leading-relaxed text-ink-2">Chaque appel porte l'en-tête <code class="code">Authorization: Bearer &lt;jeton&gt;</code>.</p>
+        <ul class="mt-3 grid grid-cols-1 gap-1.5 text-[12.5px]">
+          <li><code class="code">GET /api/agent/jobs</code> <span class="text-muted">ses tâches</span></li>
+          <li><code class="code">POST /api/agent/jobs/&lt;id&gt;</code> <span class="text-muted">prendre ou rendre</span></li>
+          <li><code class="code">GET /api/agent/files/&lt;id&gt;</code> <span class="text-muted">fichiers du client</span></li>
+        </ul>
+        <p class="mt-3 text-[12.5px] leading-relaxed text-muted">
+          {legacy
+            ? 'Le jeton partagé AGENT_TOKEN reste accepté comme agent historique : il voit toutes les tâches.'
+            : 'Aucun jeton partagé AGENT_TOKEN n\'est configuré : seuls les agents nommés ont accès.'}
+        </p>
+      </section>
+    </aside>
+  </div>
+</Console>

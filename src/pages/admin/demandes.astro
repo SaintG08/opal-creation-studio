@@ -1,52 +1,87 @@
 ---
-// Modification tickets of the Tranquillité subscribers: the 24 h queue. Mark as handled → the client is told.
+// Modification tickets of the Tranquillité subscribers: the 24 h queue, oldest first, each one with the
+// agent who has it. "Marquer comme traitée" closes it and the client is told.
 import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
 import { getEnv } from '../../lib/env';
 import { all, parseObj } from '../../lib/db';
 import { SUBSCRIPTION } from '../../lib/pricing';
+import { parseKinds } from '../../lib/agents';
 import { ago } from '../../lib/clientData';
-import { Check, ExternalLink, Timer } from '@lucide/astro';
+import { Check, ExternalLink, Timer, Bot, Inbox } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
-const q = `SELECT tasks.*, projects.id AS pid, projects.live_url, clients.company, clients.name FROM tasks
-  JOIN projects ON projects.id = tasks.project_id JOIN clients ON clients.id = projects.client_id WHERE tasks.kind = 'modification'`;
-const [open, done] = await Promise.all([
+const q = `SELECT tasks.*, projects.id AS pid, projects.live_url, clients.company, clients.name, agents.name AS agent_name FROM tasks
+  JOIN projects ON projects.id = tasks.project_id JOIN clients ON clients.id = projects.client_id
+  LEFT JOIN agents ON agents.id = tasks.agent_id WHERE tasks.kind = 'modification'`;
+const [open, done, agentRows] = await Promise.all([
   all<any>(env, `${q} AND tasks.stage IN ('agents', 'validation') ORDER BY tasks.created_at`),
   all<any>(env, `${q} AND tasks.stage = 'done' AND tasks.status = 'valide' ORDER BY tasks.updated_at DESC LIMIT 15`),
+  all<any>(env, 'SELECT id, name, kinds FROM agents WHERE active = 1 ORDER BY name COLLATE NOCASE'),
 ]);
+const agents = agentRows.map((a) => ({ id: a.id as string, name: a.name as string, kinds: parseKinds(a.kinds) }));
 const H = 3600000;
 const left = (t: any) => Math.round((t.created_at + 24 * H - Date.now()) / H);
+const late = open.filter((t) => left(t) < 0).length;
+// a long delay reads better in days
+const lateBy = (hours: number) => (hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} jours`);
 ---
-<Console area="admin" title="Demandes" heading="Demandes de modification" lead={`Les abonnés ${SUBSCRIPTION.name} : chaque demande est promise sous 24 h. La plus ancienne en premier.`}>
-  <section>
-    <h2 class="mb-3 text-[15px] font-semibold">À traiter <span class="badge badge-neutral">{open.length}</span></h2>
-    {open.length === 0 && <div class="card-flat p-6 text-[14px] text-muted">Aucune demande en attente.</div>}
-    <div class="grid gap-3">
+<Console area="admin" title="Demandes" heading="Demandes de modification" lead={`Les abonnés ${SUBSCRIPTION.name} ont une réponse promise sous 24 h. La plus ancienne passe en premier.`} wide>
+  <section aria-labelledby="open-title">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h2 id="open-title" class="text-[15px] font-semibold">À traiter</h2>
+      <span class="badge badge-neutral num">{open.length}</span>
+      {late > 0 && <span class="badge badge-alert"><span class="badge-dot" aria-hidden="true"></span>{late} en retard</span>}
+    </div>
+    {open.length === 0 && (
+      <div class="card-muted empty">
+        <span class="empty-icon"><Inbox class="size-6" aria-hidden="true" /></span>
+        <p class="empty-title">Aucune demande en attente</p>
+        <p class="empty-text">Les demandes envoyées depuis l'espace client des abonnés arrivent ici.</p>
+      </div>
+    )}
+    <div class="grid grid-cols-1 gap-3">
       {open.map((t) => {
         const d = parseObj(t.payload);
         const h = left(t);
         return (
-          <article class="card p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class={`badge ${h < 0 ? 'badge-pink' : h < 6 ? 'badge-butter' : 'badge-neutral'}`}><Timer class="size-3" />{h < 0 ? `en retard de ${-h} h` : `reste ${h} h`}</span>
-                  {t.stage === 'validation' && <span class="badge badge-lavender">Préparée, à vérifier</span>}
-                  <span class="text-[12px] text-faint">{ago(t.created_at)}</span>
+          <article class="card" aria-labelledby={`d-${t.id}`}>
+            <div class="card-body">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 basis-64">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class={`badge ${h < 0 ? 'badge-alert' : h < 6 ? 'badge-wait' : 'badge-neutral'}`}><Timer class="size-3" aria-hidden="true" />{h < 0 ? `En retard de ${lateBy(-h)}` : `Reste ${h} h`}</span>
+                    {t.stage === 'validation' && <span class="badge badge-progress">Préparée, à vérifier</span>}
+                    <span class="text-[12px] text-muted">{ago(t.created_at)}</span>
+                  </div>
+                  <h3 id={`d-${t.id}`} class="mt-2 text-[15px] font-semibold"><a class="hover:underline" href={`/admin/clients/${t.pid}`}>{t.company || t.name}</a> <span class="font-normal text-ink-2">· {d.Type || 'Modification'}, {d.Page || 'tout le site'}</span></h3>
+                  <p class="note mt-3 whitespace-pre-line">{d.Changement || t.summary}</p>
                 </div>
-                <h3 class="mt-2 text-[15px] font-semibold"><a class="hover:underline" href={`/admin/clients/${t.pid}`}>{t.company || t.name}</a> · <span class="font-normal text-ink-2">{d.Type || 'Modification'} — {d.Page || 'site'}</span></h3>
-                <p class="mt-2 rounded-lg border border-line bg-paper px-3 py-2 text-[14px]">{d.Changement || t.summary}</p>
+                <div class="flex flex-wrap gap-2">
+                  {t.live_url && <a class="btn btn-secondary btn-sm" href={t.live_url} target="_blank" rel="noopener"><ExternalLink class="size-3.5" aria-hidden="true" />Site</a>}
+                  {t.result_url && <a class="btn btn-secondary btn-sm" href={t.result_url} target="_blank" rel="noopener"><ExternalLink class="size-3.5" aria-hidden="true" />Résultat</a>}
+                </div>
               </div>
-              <div class="flex gap-2">
-                {t.live_url && <a class="btn btn-secondary btn-sm" href={t.live_url} target="_blank"><ExternalLink class="size-3.5" />Site</a>}
-                {t.result_url && <a class="btn btn-secondary btn-sm" href={t.result_url} target="_blank"><ExternalLink class="size-3.5" />Résultat</a>}
-              </div>
+              {t.stage === 'agents' ? (
+                <form method="POST" action="/api/admin/agents" class="mt-4 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="action" value="assign_task" /><input type="hidden" name="task" value={t.id} />
+                  <div class="field min-w-0 flex-1 basis-48 sm:max-w-xs">
+                    <label class="label" for={`ag-${t.id}`}>Agent</label>
+                    <select class="select select-sm" id={`ag-${t.id}`} name="agent">
+                      <option value="" selected={!t.agent_id}>File commune</option>
+                      {agents.map((a) => <option value={a.id} selected={a.id === t.agent_id}>{a.name}{a.kinds.includes('modification') ? '' : ' (autre type)'}</option>)}
+                    </select>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="submit">Attribuer</button>
+                </form>
+              ) : t.agent_name && <p class="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-ink-2"><Bot class="size-3.5" aria-hidden="true" />Préparée par {t.agent_name}</p>}
             </div>
-            <form method="POST" action="/api/admin/task" class="mt-4 flex flex-wrap gap-2 border-t border-line-2 pt-4">
+            <form method="POST" action="/api/admin/task" class="card-foot justify-start">
               <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="traiter" />
-              <input class="input max-w-md flex-1" name="text" placeholder="Note pour le client (facultatif)" />
-              <button class="btn btn-primary" type="submit"><Check class="size-4" />Marquer comme traitée</button>
+              <label class="sr-only" for={`note-${t.id}`}>Note pour le client</label>
+              <input class="input min-w-0 flex-1 basis-56" id={`note-${t.id}`} name="text" placeholder="Note pour le client (facultatif)" />
+              <button class="btn btn-primary" type="submit"><Check class="size-4" aria-hidden="true" />Marquer comme traitée</button>
             </form>
           </article>
         );
@@ -54,20 +89,29 @@ const left = (t: any) => Math.round((t.created_at + 24 * H - Date.now()) / H);
     </div>
   </section>
 
-  <section class="mt-10">
-    <h2 class="mb-3 text-[15px] font-semibold">Traitées récemment</h2>
-    <div class="card overflow-x-auto">
-      <table class="table">
-        <thead><tr><th>Client</th><th>Demande</th><th>Délai</th><th>Terminée</th></tr></thead>
-        <tbody>
-          {done.length === 0 && <tr><td colspan="4" class="py-6 text-center text-muted">Rien pour l'instant.</td></tr>}
-          {done.map((t) => {
-            const d = parseObj(t.payload);
-            const hrs = Math.max(0, Math.round((t.updated_at - t.created_at) / H));
-            return <tr><td class="font-medium">{t.company || t.name}</td><td class="text-ink-2">{d.Type || ''} — {d.Page || ''}</td><td><span class={`badge ${hrs <= 24 ? 'badge-mint' : 'badge-pink'}`}>{hrs} h</span></td><td class="text-[12.5px] text-muted">{ago(t.updated_at)}</td></tr>;
-          })}
-        </tbody>
-      </table>
-    </div>
+  <section class="mt-10" aria-labelledby="done-title">
+    <h2 id="done-title" class="mb-3 text-[15px] font-semibold">Traitées récemment</h2>
+    {done.length === 0 ? <div class="card-muted p-6 text-[14px] text-muted">Rien pour l'instant.</div> : (
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Client</th><th scope="col" class="hidden sm:table-cell">Demande</th><th scope="col">Délai</th><th scope="col" class="hidden md:table-cell">Agent</th><th scope="col" class="hidden sm:table-cell">Terminée</th></tr></thead>
+          <tbody>
+            {done.map((t) => {
+              const d = parseObj(t.payload);
+              const hrs = Math.max(0, Math.round((t.updated_at - t.created_at) / H));
+              return (
+                <tr>
+                  <td class="max-w-[14rem] font-medium"><a class="row-link block truncate hover:underline" href={`/admin/clients/${t.pid}`}>{t.company || t.name}</a></td>
+                  <td class="hidden text-ink-2 sm:table-cell">{[d.Type, d.Page].filter(Boolean).join(', ') || t.title}</td>
+                  <td><span class={`badge ${hrs <= 24 ? 'badge-ok' : 'badge-alert'}`}>{hrs}&nbsp;h</span></td>
+                  <td class="hidden text-ink-2 md:table-cell">{t.agent_name || <span class="text-muted">Studio</span>}</td>
+                  <td class="hidden text-[12.5px] text-muted sm:table-cell">{ago(t.updated_at)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}
   </section>
 </Console>

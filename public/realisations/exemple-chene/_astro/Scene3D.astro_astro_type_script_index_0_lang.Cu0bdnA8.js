@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["_astro/scene.Cj0L5ntu.js","_astro/three-kit.zAypQt67.js"])))=>i.map(i=>d[i]);
+import{_ as n}from"./preload-helper.BiNunEE4.js";const o=document.querySelector("canvas.hero-3d"),a=document.documentElement;if(o&&!a.classList.contains("lite")){const e=()=>n(()=>import("./scene.Cj0L5ntu.js"),__vite__mapDeps([0,1])).then(c=>c.start(o)).catch(()=>{}),t=()=>"requestIdleCallback"in window?requestIdleCallback(e,{timeout:2500}):setTimeout(e,1200);document.readyState==="complete"?t():addEventListener("load",t,{once:!0})}

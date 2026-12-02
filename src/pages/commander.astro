@@ -1,205 +1,898 @@
 ---
-// Order form: pick a pack (+ optional Tranquillité), describe the project; the client account is created on submit
-// (e-mail confirmation code), then the free preview starts. Nothing is paid here.
+// The configurator: one form in 7 steps (level, theme, structure, pages, colours, needs, you).
+// Without JavaScript every step stays visible one under the other and the form works as is.
+// src/scripts/commander.ts shows one step at a time, checks each step with the rules of src/lib/order.ts
+// (the server applies the same ones in api/projet/create.ts), keeps the summary and the mini preview live,
+// and turns the summary into a bottom bar on phones. Nothing is paid here: the account is created on submit
+// (e-mail code), then the free preview starts.
 import Site from '../layouts/Site.astro';
 import Flash from '../components/ui/Flash.astro';
-import { PLANS, SUBSCRIPTION, THEMES, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES, euro, isPlan } from '../lib/pricing';
-import { Check, ArrowRight, ExternalLink, ShieldCheck, Lock } from '@lucide/astro';
+import {
+  PLANS, SUBSCRIPTION, THEMES, HEROES, SHAPES, MOODS, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES,
+  euro, deposit, balance, isPlan, type PlanId,
+} from '../lib/pricing';
+import { ORDER_STEPS, ALWAYS_PAGES, LOGO_ACCEPT, defaultLayout } from '../lib/order';
+import { Check, ArrowLeft, ArrowRight, ExternalLink, Lock, ShieldCheck, ImageUp, X, ChevronUp, Leaf, Info } from '@lucide/astro';
 export const prerender = false;
 
-const wanted = Astro.url.searchParams.get('pack') || 'opale';
-// trade chosen on the home page ("Café, restaurant"…), a starting point the client completes with their commune
-const metierParam = (Astro.url.searchParams.get('metier') || '').slice(0, 60);
-const metier = metierParam ? `${metierParam} à ` : '';
-// le nom du commerce tapé dans la rue de l'accueil (?nom=)
-const companyParam = (Astro.url.searchParams.get('nom') || '').slice(0, 60);
-const chosen = isPlan(wanted) ? wanted : 'opale';
-const plans = Object.entries(PLANS) as [keyof typeof PLANS, (typeof PLANS)[keyof typeof PLANS]][];
-const THEME_LOOK: Record<string, { colors: string[]; sample: string; font: string }> = {
-  lumen: { colors: ['#f6efe4', '#e7c9a5', '#b35730', '#2e2019'], sample: 'Brunch du dimanche', font: "Georgia, 'Times New Roman', serif" },
-  nacre: { colors: ['#f6ece7', '#efdcd3', '#7a5a36', '#24382f'], sample: 'Votre beauté, simplement', font: "Georgia, serif; font-style: italic" },
-  chene: { colors: ['#f3f0e8', '#d79a5b', '#a2602a', '#1c1d1b'], sample: 'MENUISERIE SUR MESURE', font: "'Arial Narrow', Arial, sans-serif; font-weight: 800" },
+const q = Astro.url.searchParams;
+const packParam = (q.get('pack') || '').toLowerCase();
+const plan: PlanId = isPlan(packParam) ? packParam : 'opale';
+const themeParam = (q.get('theme') || '').toLowerCase();
+const theme = THEMES.find((t) => t.id === themeParam) ?? THEMES[0];
+// the trade picked on the home page ("Café, restaurant"…): a start the client completes with their commune
+const metierParam = (q.get('metier') || '').trim().slice(0, 60);
+const sector = metierParam ? `${metierParam} à ` : '';
+// the business name typed on the home page (?nom=)
+const company = (q.get('nom') || '').trim().slice(0, 60);
+// after a refused order the page reopens on the step of the problem (the script restores the answers)
+const stepParam = Number(q.get('etape'));
+const startStep = q.get('erreur') && stepParam >= 1 && stepParam <= ORDER_STEPS.length ? stepParam : 1;
+
+const plans = Object.entries(PLANS) as [PlanId, (typeof PLANS)[PlanId]][];
+const layout = defaultLayout(theme.id);
+const site = PLANS[plan].site;
+
+// pages: Accueil and Contact are always there; the others are chosen within the level's limit
+const extraPages = PAGE_OPTIONS.filter((p) => !ALWAYS_PAGES.includes(p));
+const defaultExtras = ['Services ou carte'];
+const pagesNow = ALWAYS_PAGES.length + defaultExtras.length;
+const PAGE_HINT: Record<string, string> = {
+  Accueil: 'La vitrine, et la base de votre aperçu gratuit',
+  Contact: 'Coordonnées, plan d\'accès et formulaire',
+  'Services ou carte': 'Une fiche détaillée par service ou produit',
+  'À propos': 'Votre histoire, vos valeurs, votre façon de travailler',
+  Galerie: 'Vos réalisations en images',
+  'Avis clients': 'Les retours de vos clients',
+  FAQ: 'Les réponses aux questions fréquentes',
+  Tarifs: 'Vos prix et vos formules',
+  Équipe: 'Les personnes derrière l\'entreprise',
+  Actualités: 'Nouveautés, événements, annonces',
+  Boutique: 'Vente en ligne avec paiement sécurisé',
 };
-const defaultPages = ['Accueil', 'Services ou carte', 'Contact'];
-const block = 'card-flat p-6 sm:p-7';
-const legend = 'flex items-center gap-3 text-[16px] font-semibold';
-const num = 'grid size-6 place-items-center rounded-full border border-line bg-paper font-mono text-[11.5px] text-ink-2';
+const LANG_SHORT: Record<string, string> = { Français: 'FR', Nederlands: 'NL', English: 'EN', Español: 'ES', Português: 'PT', Italiano: 'IT' };
+const defaultLangs = ['Français', 'Nederlands'];
+
+// headline of each theme in the mini previews (the fonts are set in the styles below)
+const THEME_SAMPLE: Record<string, string> = {
+  lumen: 'Le brunch du dimanche',
+  nacre: 'Votre beauté, simplement',
+  chene: 'Menuiserie sur mesure',
+  canopee: 'Des lieux qui respirent',
+};
+const lookVars = (l: (typeof THEMES)[number]['look']) =>
+  `--m-bg:${l.bg};--m-bg2:${l.bg2};--m-ink:${l.ink};--m-accent:${l.accent};--m-accent2:${l.accent2}`;
+const HERO_NAME = Object.fromEntries(HEROES.map((h) => [h.id, h.name.toLowerCase()]));
+const SHAPE_NAME = Object.fromEntries(SHAPES.map((s) => [s.id, s.name.toLowerCase()]));
+const caption = `${theme.name}, héros ${HERO_NAME[layout.hero]}, angles ${SHAPE_NAME[layout.shape]}, ambiance ${layout.mood}`;
+
+const NB = ' ';
+const STEP_LEAD = [
+  `Un prix fixe, payé une seule fois${NB}: la moitié quand l'aperçu vous plaît, le reste à la livraison.`,
+  `L'ambiance de départ de votre site. Ses couleurs s'adaptent ensuite aux vôtres, à l'étape${NB}5.`,
+  'Trois réglages qui changent l\'allure de chaque page. Le mini-aperçu suit vos choix.',
+  'Accueil et Contact sont toujours inclus. Ajoutez les pages utiles à vos clients.',
+  'Gardez les couleurs du thème ou donnez les vôtres. Le logo est facultatif.',
+  'Quelques lignes suffisent. Elles nous servent à écrire les textes de votre aperçu.',
+  'Votre e-mail crée votre espace client. Vous y recevez un code de connexion, puis votre aperçu.',
+];
+const stepClass = (n: number) => `cfg-step glass-dense${n === startStep ? ' is-current' : ''}`;
 ---
-<Site title="Demander mon aperçu gratuit — Opal Creation Studio" description="Choisissez votre pack, décrivez votre entreprise : votre aperçu gratuit arrive sous 48 h. Rien à payer aujourd'hui.">
-  <section class="border-b border-line bg-paper">
-    <div class="container-x py-12">
-      <p class="eyebrow"><span class="eyebrow-dot"></span>Aperçu gratuit · 5 minutes</p>
-      <h1 class="mt-3 text-[32px] font-semibold sm:text-[40px]">Votre site, en quelques minutes.</h1>
-      <p class="mt-3 max-w-2xl text-[15.5px] text-muted">Choisissez votre pack et décrivez votre entreprise. Nous préparons un aperçu gratuit de votre page d'accueil sous 48 h : vous ne payez l'acompte que s'il vous plaît.</p>
-    </div>
+<Site
+  title="Composer mon site · Opal Creation Studio"
+  description={`Choisissez votre niveau, votre thème, vos pages et vos couleurs en 7 étapes. Votre aperçu gratuit arrive sous 48${NB}h. Rien à payer aujourd'hui.`}
+>
+  <section class="container-x pt-10 pb-6 sm:pt-14">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Aperçu gratuit · rien à payer aujourd'hui</p>
+    <h1 class="display mt-4 max-w-3xl">Composez votre site, <em>étape par étape</em></h1>
+    <p class="section-lead mt-4">Sept étapes, environ cinq minutes. Nous préparons ensuite un aperçu gratuit de votre page d'accueil sous 48&nbsp;h, et vous ne payez l'acompte que s'il vous plaît.</p>
   </section>
 
-  <form method="POST" action="/api/projet/create" class="container-x grid gap-8 py-12 lg:grid-cols-[1fr_340px]" id="order">
-    <div class="grid gap-5">
-      <div class="grid gap-3 empty:hidden"><Flash /></div>
-      <label class="hidden" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off" /></label>
+  <form method="POST" action="/api/projet/create" enctype="multipart/form-data" id="order" class="container-x cfg-layout" data-start={startStep}>
+    <div class="cfg-main" id="cfg-main">
+      <div class="grid gap-3 [&:not(:has(.flash))]:hidden"><Flash /></div>
+      <label class="cfg-trap" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off" /></label>
+      <p id="cfg-live" class="sr-only" aria-live="polite"></p>
 
-      <!-- 1. pack -->
-      <fieldset class={block}>
-        <legend class={legend}><span class={num}>1</span>Votre pack (paiement unique)</legend>
-        <div class="mt-5 grid gap-3 md:grid-cols-3">
-          {plans.map(([id, p]) => (
-            <label class="group relative cursor-pointer rounded-xl border border-line p-4 transition-colors has-[:checked]:border-ink has-[:checked]:bg-paper hover:border-stone">
-              <input type="radio" name="plan" value={id} checked={id === chosen} class="peer sr-only" data-price={p.site} data-max={p.maxPages} data-name={p.name} />
-              <span class="flex items-center justify-between"><span class="text-[15px] font-semibold">{p.name}</span>{p.recommended && <span class="badge badge-lavender">Recommandé</span>}</span>
-              <span class="mt-0.5 block text-[12.5px] text-muted">{p.label}</span>
-              <span class="mt-3 block text-[22px] font-semibold tabular-nums">{euro(p.site)}</span>
-              <ul class="mt-3 grid gap-1.5 text-[12.5px] text-ink-2">{p.features.slice(0, 4).map((f) => <li class="flex gap-1.5"><Check class="mt-0.5 size-3.5 shrink-0" />{f}</li>)}</ul>
-              <span class="absolute top-4 right-4 hidden size-4 place-items-center rounded-full bg-ink text-white peer-checked:grid"><Check class="size-3" /></span>
-            </label>
+      <nav class="cfg-stepper" aria-label="Étapes de la commande">
+        <ol class="stepper stepper-compact">
+          {ORDER_STEPS.map((label, i) => (
+            <li class="step" data-step-item={i + 1}>
+              <a class="step-link" href={`#etape-${i + 1}`} data-goto={i + 1}>
+                <span class="step-dot" aria-hidden="true"></span>
+                <span class="step-label">{label}</span>
+              </a>
+            </li>
           ))}
+        </ol>
+        <div class="cfg-meter" aria-hidden="true"><span data-meter></span></div>
+      </nav>
+
+      <!-- 1. level -->
+      <fieldset class={stepClass(1)} id="etape-1" data-step="1">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 1 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>Votre niveau</h2>
+          <span class="cfg-lead">{STEP_LEAD[0]}</span>
+        </legend>
+        <fieldset class="cfg-group" aria-describedby="err-plan">
+          <legend class="sr-only">Niveau du site</legend>
+          <div class="cfg-plans">
+            {plans.map(([id, p]) => (
+              <label class="choice cfg-plan">
+                <input type="radio" name="plan" value={id} checked={id === plan} class="sr-only" />
+                <span class="choice-mark" aria-hidden="true"></span>
+                <span class="cfg-plan-badge">
+                  {p.badge
+                    ? <span class={`badge ${id === 'diamant' ? 'badge-diamant' : 'badge-lavender'}`}>{p.badge}</span>
+                    : <span class="badge badge-neutral">L'essentiel</span>}
+                </span>
+                <span class="cfg-plan-name">{p.name}</span>
+                <span class="cfg-plan-label">{p.label}</span>
+                <span class="cfg-plan-price"><span class="price">{euro(p.site)}</span><span class="cfg-plan-once">paiement unique</span></span>
+                <span class="cfg-plan-pitch">{p.pitch}</span>
+                <span class="cfg-feats">
+                  {p.features.slice(0, 4).map((f) => <span class="cfg-feat"><Check class="size-3.5" aria-hidden="true" />{f}</span>)}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p class="field-error mt-3" id="err-plan" data-error-for="plan" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+        </fieldset>
+
+        <div class="cfg-sub">
+          <span class="cfg-sub-icon" aria-hidden="true"><Leaf class="size-5" /></span>
+          <div class="min-w-0">
+            <p class="cfg-sub-kicker">Option facultative, en plus du prix du site</p>
+            <label class="cfg-sub-row">
+              <input type="checkbox" name="tranquillite" value="1" class="switch" data-sub />
+              <span><strong>Ajouter {SUBSCRIPTION.name}</strong>, {euro(SUBSCRIPTION.monthly)}&nbsp;/&nbsp;mois</span>
+            </label>
+            <p class="cfg-sub-text">Nous hébergeons votre site, gérons le domaine et le certificat SSL, faisons les sauvegardes et vos modifications sous 24&nbsp;h. L'abonnement démarre à la mise en ligne, sans engagement. Vous pouvez aussi l'activer plus tard depuis votre espace client.</p>
+          </div>
         </div>
-        <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line p-4 has-[:checked]:border-ink has-[:checked]:bg-paper">
-          <input type="checkbox" name="tranquillite" value="1" class="check mt-0.5" data-sub={SUBSCRIPTION.monthly} />
-          <span>
-            <span class="text-[14.5px] font-medium">Ajouter l'option {SUBSCRIPTION.name} — {euro(SUBSCRIPTION.monthly)} / mois</span>
-            <span class="mt-1 block text-[13px] text-muted">{SUBSCRIPTION.features.join(' · ')}. Elle commence à la mise en ligne, sans engagement. Vous pourrez aussi l'activer plus tard.</span>
-          </span>
-        </label>
+        <div class="cfg-nav">
+          <span></span>
+          <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
+        </div>
       </fieldset>
 
-      <!-- 2. style -->
-      <fieldset class={block}>
-        <legend class={legend}><span class={num}>2</span>Votre style</legend>
-        <p class="mt-2 text-[13.5px] text-muted">L'ambiance générale. Les couleurs s'adaptent ensuite aux vôtres.</p>
-        <div class="mt-5 grid gap-3 sm:grid-cols-3">
-          {THEMES.map((t, n) => (
-            <label class="cursor-pointer rounded-xl border border-line p-3 transition-colors has-[:checked]:border-ink has-[:checked]:bg-paper hover:border-stone">
-              <input type="radio" name="theme" value={t.id} checked={n === 0} class="sr-only" />
-              <span class="grid h-20 place-items-center rounded-lg border border-line px-2 text-center text-[15px]" style={`background:${THEME_LOOK[t.id].colors[0]};color:${THEME_LOOK[t.id].colors[3]};font-family:${THEME_LOOK[t.id].font}`}>{THEME_LOOK[t.id].sample}</span>
-              <span class="mt-2.5 flex gap-1">{THEME_LOOK[t.id].colors.map((c) => <i class="size-3.5 rounded-full border border-line" style={`background:${c}`}></i>)}</span>
-              <span class="mt-2 block text-[14px] font-medium">{t.name} · <span class="font-normal text-muted">{t.mood}</span></span>
-              <span class="block text-[12.5px] text-muted">{t.for}</span>
-              <a href={t.demo} target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 text-[12.5px] text-ink-2 underline decoration-stone underline-offset-2">Voir l'exemple <ExternalLink class="size-3" /></a>
-            </label>
-          ))}
-        </div>
-        <div class="mt-4 max-w-md"><label class="label" for="colors">Vos couleurs (facultatif)</label><input class="input" id="colors" name="colors" placeholder="Ex : celles de mon logo, beige et doré" /></div>
-      </fieldset>
-
-      <!-- 3. pages and features -->
-      <fieldset class={block}>
-        <legend class={legend}><span class={num}>3</span>Vos pages et fonctions</legend>
-        <p class="mt-2 text-[13.5px] text-muted"><span data-pages-count>{defaultPages.length}</span> / <span data-pages-max>{PLANS[chosen].maxPages}</span> pages dans votre pack. La page d'accueil sert de base à l'aperçu.</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          {PAGE_OPTIONS.map((pg) => (
-            <label class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-[13.5px] transition-colors has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:opacity-40">
-              <input type="checkbox" name="pages" value={pg} checked={defaultPages.includes(pg)} class="sr-only" />{pg}
-            </label>
-          ))}
-        </div>
-        <p class="mt-5 text-[13.5px] font-medium">Fonctions (facultatif)</p>
-        <div class="mt-2 grid gap-2 sm:grid-cols-2">
-          {FEATURE_OPTIONS.map((ft) => (
-            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2.5 text-[13.5px] has-[:checked]:border-ink has-[:disabled]:opacity-40" data-feature={ft}>
-              <input type="checkbox" name="features" value={ft} class="check" />{ft}
-            </label>
-          ))}
+      <!-- 2. theme -->
+      <fieldset class={stepClass(2)} id="etape-2" data-step="2">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 2 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>Votre thème</h2>
+          <span class="cfg-lead">{STEP_LEAD[1]}</span>
+        </legend>
+        <fieldset class="cfg-group" aria-describedby="err-theme">
+          <legend class="sr-only">Thème du site</legend>
+          <div class="cfg-themes">
+            {THEMES.map((t) => (
+              <div class="choice cfg-theme">
+                <label class="cfg-cover">
+                  <input type="radio" name="theme" value={t.id} checked={t.id === theme.id} class="sr-only"
+                    data-sample={THEME_SAMPLE[t.id]} data-look={JSON.stringify(t.look)} data-name={t.name} />
+                  <span class="choice-mark" aria-hidden="true"></span>
+                  <span class="thumb" data-theme={t.id} style={lookVars(t.look)} aria-hidden="true">
+                    <span class="thumb-nav"><i></i><i></i><i></i></span>
+                    <span class="thumb-title">{THEME_SAMPLE[t.id]}</span>
+                    <span class="thumb-btn"></span>
+                    <span class="thumb-media"></span>
+                  </span>
+                  <span class="cfg-theme-name">{t.name}<span class="cfg-theme-mood"> · {t.mood}</span></span>
+                  <span class="cfg-theme-for">{t.for}</span>
+                </label>
+                <a class="cfg-theme-demo" href={t.demo} target="_blank" rel="noopener">Voir la démo<span class="sr-only"> du thème {t.name}, dans un nouvel onglet</span> <ExternalLink class="size-3.5" aria-hidden="true" /></a>
+              </div>
+            ))}
+          </div>
+          <p class="field-error mt-3" id="err-theme" data-error-for="theme" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+        </fieldset>
+        <div class="cfg-nav">
+          <button type="button" class="btn btn-secondary btn-lg" data-prev><ArrowLeft class="size-4" aria-hidden="true" /> Retour</button>
+          <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
         </div>
       </fieldset>
 
-      <!-- 4. languages -->
-      <fieldset class={block}>
-        <legend class={legend}><span class={num}>4</span>Les langues de votre site</legend>
-        <p class="mt-2 text-[13.5px] text-muted">Les 6 langues sont incluses dans tous les packs. À Bruxelles, nous conseillons au minimum le français et le néerlandais.</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          {LANG_OPTIONS.map((l) => (
-            <label class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-[13.5px] has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white">
-              <input type="checkbox" name="languages" value={l} checked={l === 'Français' || l === 'Nederlands'} class="sr-only" />{l}
-            </label>
-          ))}
+      <!-- 3. structure -->
+      <fieldset class={stepClass(3)} id="etape-3" data-step="3">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 3 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>La forme de votre site</h2>
+          <span class="cfg-lead">{STEP_LEAD[2]}</span>
+        </legend>
+        <div class="cfg-note" data-quartz-note hidden={plan !== 'quartz'}>
+          <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>Avec Quartz, votre site garde la structure de son thème. Ces réglages s'ouvrent dès Opale.</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-set-plan="opale">Passer à Opale</button>
         </div>
-        <div class="mt-4 max-w-xs">
+
+        <fieldset class="cfg-group cfg-shape-group">
+          <legend class="cfg-group-title">Le haut de la page d'accueil <span class="badge badge-lavender">Dès Opale</span></legend>
+          <div class="cfg-opts">
+            {HEROES.map((h) => (
+              <label class="choice cfg-opt">
+                <input type="radio" name="hero" value={h.id} checked={h.id === layout.hero} class="sr-only" data-structure />
+                <span class="choice-mark" aria-hidden="true"></span>
+                <svg class="cfg-glyph" viewBox="0 0 120 72" aria-hidden="true">
+                  <rect x="1" y="1" width="118" height="70" rx="6" class="g-frame" />
+                  {h.id === 'split' && <><rect x="10" y="18" width="40" height="6" rx="2" class="g-ink" /><rect x="10" y="29" width="30" height="4" rx="2" class="g-soft" /><rect x="10" y="44" width="20" height="8" rx="4" class="g-accent" /><rect x="62" y="10" width="48" height="52" rx="4" class="g-media" /></>}
+                  {h.id === 'bleed' && <><rect x="6" y="6" width="108" height="60" rx="4" class="g-media" /><rect x="14" y="34" width="44" height="6" rx="2" class="g-ink" /><rect x="14" y="45" width="22" height="8" rx="4" class="g-accent" /></>}
+                  {h.id === 'center' && <><rect x="35" y="10" width="50" height="6" rx="2" class="g-ink" /><rect x="44" y="20" width="32" height="4" rx="2" class="g-soft" /><rect x="50" y="28" width="20" height="7" rx="3.5" class="g-accent" /><rect x="10" y="42" width="100" height="22" rx="4" class="g-media" /></>}
+                </svg>
+                <span class="cfg-opt-name">{h.name}</span>
+                <span class="cfg-opt-hint">{h.hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset class="cfg-group cfg-shape-group">
+          <legend class="cfg-group-title">Les angles <span class="badge badge-lavender">Dès Opale</span></legend>
+          <div class="cfg-opts">
+            {SHAPES.map((s) => (
+              <label class="choice cfg-opt">
+                <input type="radio" name="shape" value={s.id} checked={s.id === layout.shape} class="sr-only" data-structure />
+                <span class="choice-mark" aria-hidden="true"></span>
+                <svg class="cfg-glyph" viewBox="0 0 120 72" aria-hidden="true">
+                  <rect x="1" y="1" width="118" height="70" rx="6" class="g-frame" />
+                  <rect x="12" y="12" width="44" height="48" rx={s.id === 'square' ? 0 : s.id === 'soft' ? 6 : 16} class="g-media" />
+                  <rect x="66" y="16" width="42" height="6" rx="2" class="g-ink" />
+                  <rect x="66" y="28" width="30" height="4" rx="2" class="g-soft" />
+                  <rect x="66" y="44" width="34" height="11" rx={s.id === 'square' ? 0 : s.id === 'soft' ? 3 : 5.5} class="g-accent" />
+                </svg>
+                <span class="cfg-opt-name">{s.name}</span>
+                <span class="cfg-opt-hint">{s.hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset class="cfg-group cfg-shape-group">
+          <legend class="cfg-group-title">L'ambiance <span class="badge badge-lavender">Dès Opale</span></legend>
+          <div class="cfg-opts cfg-opts-2">
+            {MOODS.map((m) => (
+              <label class="choice cfg-opt">
+                <input type="radio" name="mood" value={m.id} checked={m.id === layout.mood} class="sr-only" data-structure />
+                <span class="choice-mark" aria-hidden="true"></span>
+                <svg class="cfg-glyph" viewBox="0 0 120 72" aria-hidden="true">
+                  <rect x="1" y="1" width="118" height="70" rx="6" class="g-frame" />
+                  {m.id === 'calme'
+                    ? <path d="M10 44 C 30 38, 50 50, 70 44 S 100 40, 110 44" class="g-line" />
+                    : <><path d="M10 46 C 20 22, 34 22, 44 40 S 66 62, 78 34 S 100 14, 110 30" class="g-line" /><circle cx="28" cy="20" r="3" class="g-accent" /><circle cx="92" cy="54" r="4" class="g-accent" /><circle cx="64" cy="16" r="2.5" class="g-accent" /></>}
+                </svg>
+                <span class="cfg-opt-name">{m.name}</span>
+                <span class="cfg-opt-hint">{m.hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div class="cfg-nav">
+          <button type="button" class="btn btn-secondary btn-lg" data-prev><ArrowLeft class="size-4" aria-hidden="true" /> Retour</button>
+          <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
+        </div>
+      </fieldset>
+
+      <!-- 4. pages and languages -->
+      <fieldset class={stepClass(4)} id="etape-4" data-step="4">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 4 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>Vos pages et vos langues</h2>
+          <span class="cfg-lead">{STEP_LEAD[3]}</span>
+        </legend>
+
+        <fieldset class="cfg-group" aria-describedby="pages-count err-pages">
+          <legend class="cfg-group-title">Les pages</legend>
+          <div class="cfg-count-row">
+            <p id="pages-count" class="text-[14px] text-ink-2"><strong class="num" data-pages-count>{pagesNow}</strong> pages sur <strong class="num" data-pages-max>{PLANS[plan].maxPages}</strong> dans le niveau <span data-plan-name>{PLANS[plan].name}</span></p>
+            <div class="progress progress-leaf cfg-count-bar" aria-hidden="true"><div class="progress-bar" data-pages-bar style={`width:${Math.round((pagesNow / PLANS[plan].maxPages) * 100)}%`}></div></div>
+          </div>
+          <div class="cfg-pages">
+            {ALWAYS_PAGES.map((p) => (
+              <div class="cfg-page is-locked">
+                <span class="cfg-page-lock" aria-hidden="true"><Lock class="size-3.5" /></span>
+                <span class="cfg-page-text"><span class="cfg-page-name">{p} <span class="badge badge-ok">Inclus</span></span><span class="cfg-page-hint">{PAGE_HINT[p]}</span></span>
+              </div>
+            ))}
+            {extraPages.map((p) => (
+              <label class="cfg-page" data-page={p}>
+                <input type="checkbox" name="pages" value={p} checked={defaultExtras.includes(p)} class="check" data-shop={p === 'Boutique' ? '1' : undefined} />
+                <span class="cfg-page-text">
+                  <span class="cfg-page-name">{p}{p === 'Boutique' && <span class="badge badge-diamant">Diamant</span>}</span>
+                  <span class="cfg-page-hint">{PAGE_HINT[p]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <div class="cfg-note mt-4" data-cap-note hidden>
+            <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <p data-cap-text></p>
+            <button type="button" class="btn btn-secondary btn-sm" data-set-plan="" data-cap-upgrade hidden></button>
+          </div>
+          <p class="field-error mt-3" id="err-pages" data-error-for="pages" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+        </fieldset>
+
+        <fieldset class="cfg-group mt-8" aria-describedby="langs-hint err-languages">
+          <legend class="cfg-group-title">Les langues du site</legend>
+          <p class="hint mt-0 mb-3" id="langs-hint">Les 6 langues sont incluses à chaque niveau. À Bruxelles, nous conseillons au moins le français et le néerlandais.</p>
+          <div class="chip-group">
+            {LANG_OPTIONS.map((l) => (
+              <label class="chip cfg-chip">
+                <input type="checkbox" name="languages" value={l} checked={defaultLangs.includes(l)} class="sr-only" />
+                <Check class="cfg-chip-check size-3.5" aria-hidden="true" />{l}
+              </label>
+            ))}
+          </div>
+          <p class="field-error mt-3" id="err-languages" data-error-for="languages" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+        </fieldset>
+
+        <div class="field mt-6 max-w-xs">
           <label class="label" for="lang">Langue de nos échanges</label>
-          <select class="select" id="lang" name="lang">{LANG_OPTIONS.map((l) => <option>{l}</option>)}</select>
-          <p class="hint">Nos réponses écrites suivent cette langue. L'espace client et les e-mails automatiques sont en français pour l'instant.</p>
+          <select class="select" id="lang" name="lang" aria-describedby="lang-hint">{LANG_OPTIONS.map((l) => <option>{l}</option>)}</select>
+          <p class="hint" id="lang-hint">Nos réponses écrites suivent cette langue.</p>
+        </div>
+        <div class="cfg-nav">
+          <button type="button" class="btn btn-secondary btn-lg" data-prev><ArrowLeft class="size-4" aria-hidden="true" /> Retour</button>
+          <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
         </div>
       </fieldset>
 
-      <!-- 5. project -->
-      <fieldset class={block}>
-        <legend class={legend}><span class={num}>5</span>Votre projet</legend>
-        <div class="mt-5 grid gap-4 sm:grid-cols-2">
-          <div><label class="label" for="sector">Votre métier et votre commune *</label><input class="input" id="sector" name="sector" required placeholder="Ex : boulangerie artisanale à Ixelles" value={metier} /></div>
-          <div><label class="label" for="deadline">Pour quand ?</label><select class="select" id="deadline" name="deadline">{DEADLINES.map((d) => <option>{d}</option>)}</select></div>
+      <!-- 5. colours and logo -->
+      <fieldset class={stepClass(5)} id="etape-5" data-step="5">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 5 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>Vos couleurs et votre logo</h2>
+          <span class="cfg-lead">{STEP_LEAD[4]}</span>
+        </legend>
+        <fieldset class="cfg-group">
+          <legend class="cfg-group-title">Les couleurs</legend>
+          <div class="cfg-opts cfg-opts-2">
+            <label class="choice cfg-opt">
+              <input type="radio" name="palette" value="theme" checked class="sr-only" />
+              <span class="choice-mark" aria-hidden="true"></span>
+              <span class="cfg-swatches" data-theme-swatches aria-hidden="true">
+                {[theme.look.bg2, theme.look.accent, theme.look.accent2, theme.look.ink].map((c) => <i style={`background:${c}`}></i>)}
+              </span>
+              <span class="cfg-opt-name">Les couleurs du thème</span>
+              <span class="cfg-opt-hint">Pensées pour aller ensemble, ajustables à l'aperçu</span>
+            </label>
+            <label class="choice cfg-opt">
+              <input type="radio" name="palette" value="custom" class="sr-only" />
+              <span class="choice-mark" aria-hidden="true"></span>
+              <span class="cfg-swatches" aria-hidden="true"><i data-swatch="accent" style={`background:${theme.look.accent}`}></i><i data-swatch="accent2" style={`background:${theme.look.accent2}`}></i></span>
+              <span class="cfg-opt-name">Mes couleurs</span>
+              <span class="cfg-opt-hint">Celles de votre logo ou de votre devanture</span>
+            </label>
+          </div>
+          <div class="cfg-colors">
+            <div class="field">
+              <label class="label" for="accent">Couleur principale</label>
+              <div class="cfg-color">
+                <input type="color" class="cfg-picker" id="accent" name="accent" value={theme.look.accent} aria-describedby="accent-hint err-accent" />
+                <input type="text" class="input cfg-hex" data-hex-for="accent" value={theme.look.accent} maxlength="7" spellcheck="false" autocomplete="off" aria-label="Couleur principale, code hexadécimal" aria-describedby="accent-hint err-accent" hidden />
+              </div>
+              <p class="hint" id="accent-hint">Boutons, liens et titres forts.</p>
+              <p class="field-error" id="err-accent" data-error-for="accent" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+            </div>
+            <div class="field">
+              <label class="label" for="accent2">Couleur d'accent</label>
+              <div class="cfg-color">
+                <input type="color" class="cfg-picker" id="accent2" name="accent2" value={theme.look.accent2} aria-describedby="accent2-hint err-accent2" />
+                <input type="text" class="input cfg-hex" data-hex-for="accent2" value={theme.look.accent2} maxlength="7" spellcheck="false" autocomplete="off" aria-label="Couleur d'accent, code hexadécimal" aria-describedby="accent2-hint err-accent2" hidden />
+              </div>
+              <p class="hint" id="accent2-hint">Détails, fonds et illustrations.</p>
+              <p class="field-error" id="err-accent2" data-error-for="accent2" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+            </div>
+          </div>
+          <div class="field mt-5">
+            <label class="label" for="colors">Une précision <span class="label-opt">(facultatif)</span></label>
+            <input class="input" id="colors" name="colors" maxlength="200" placeholder="Ex. les tons de mon logo, plutôt doux" />
+          </div>
+        </fieldset>
+
+        <div class="field mt-8">
+          <label class="cfg-group-title" for="logo">Votre logo <span class="label-opt">(facultatif)</span></label>
+          <div class="cfg-drop" data-drop>
+            <span class="cfg-drop-icon" aria-hidden="true"><ImageUp class="size-5" /></span>
+            <span class="cfg-drop-text" aria-hidden="true"><strong><span class="cfg-drop-new">Choisir un fichier</span><span class="cfg-drop-swap">Remplacer le logo</span></strong><span>ou déposez-le ici</span></span>
+            <input type="file" class="input cfg-file" id="logo" name="logo" accept={LOGO_ACCEPT} aria-describedby="logo-hint err-logo" />
+          </div>
+          <div class="cfg-logo" data-logo-card hidden>
+            <span class="cfg-logo-thumb"><img alt="" data-logo-img /></span>
+            <span class="cfg-logo-meta"><span class="cfg-logo-name" data-logo-name></span><span class="cfg-logo-size" data-logo-size></span></span>
+            <button type="button" class="btn btn-ghost btn-sm" data-logo-clear><X class="size-4" aria-hidden="true" /> Retirer</button>
+          </div>
+          <p class="hint" id="logo-hint">PNG, JPEG, WebP ou SVG, 2&nbsp;Mo maximum. Vous pourrez aussi l'envoyer plus tard depuis votre espace client.</p>
+          <p class="cfg-again" data-logo-again hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+          <p class="field-error" id="err-logo" data-error-for="logo" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
         </div>
-        <div class="mt-4">
-          <label class="label" for="objective">Ce que votre site doit vous apporter *</label>
-          <textarea class="textarea" id="objective" name="objective" required rows="4" placeholder="Ex : nous sommes une boulangerie familiale à Ixelles. Nous voulons que les clients du quartier trouvent nos horaires, voient nos gâteaux et puissent commander 48 h à l'avance."></textarea>
-        </div>
-        <div class="mt-4 grid gap-4 sm:grid-cols-3">
-          <div><label class="label" for="current_site">Votre site actuel</label><input class="input" id="current_site" name="current_site" placeholder="https://…" /></div>
-          <div><label class="label" for="domain">Votre nom de domaine</label><input class="input" id="domain" name="domain" placeholder="monentreprise.be" /></div>
-          <div><label class="label" for="inspiration">Des sites que vous aimez</label><input class="input" id="inspiration" name="inspiration" placeholder="https://…" /></div>
+        <div class="cfg-nav">
+          <button type="button" class="btn btn-secondary btn-lg" data-prev><ArrowLeft class="size-4" aria-hidden="true" /> Retour</button>
+          <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
         </div>
       </fieldset>
 
-      <!-- 6. you -->
-      <fieldset class={block}>
-        <legend class={legend}><span class={num}>6</span>Vous</legend>
-        <p class="mt-2 text-[13.5px] text-muted">Votre e-mail crée votre espace client : vous y recevez un code de connexion, puis votre aperçu. Aucune publicité, aucune revente.</p>
-        <div class="mt-5 grid gap-4 sm:grid-cols-2">
-          <div><label class="label" for="name">Votre nom *</label><input class="input" id="name" name="name" required autocomplete="name" /></div>
-          <div><label class="label" for="company">Nom de l'entreprise</label><input class="input" id="company" name="company" autocomplete="organization" value={companyParam} /></div>
-          <div><label class="label" for="email">E-mail *</label><input class="input" id="email" name="email" type="email" required autocomplete="email" /></div>
-          <div><label class="label" for="phone">Téléphone (facultatif)</label><input class="input" id="phone" name="phone" type="tel" autocomplete="tel" /><p class="hint">Seulement pour l'afficher sur votre site. Nous ne vous appellerons pas.</p></div>
+      <!-- 6. needs -->
+      <fieldset class={stepClass(6)} id="etape-6" data-step="6">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 6 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>Votre activité et vos besoins</h2>
+          <span class="cfg-lead">{STEP_LEAD[5]}</span>
+        </legend>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div class="field">
+            <label class="label" for="sector">Votre métier et votre commune</label>
+            <input class="input" id="sector" name="sector" required maxlength="160" placeholder="Ex. boulangerie artisanale à Ixelles" value={sector} aria-describedby="err-sector" />
+            <p class="field-error" id="err-sector" data-error-for="sector" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+          </div>
+          <div class="field">
+            <label class="label" for="deadline">Pour quand&nbsp;?</label>
+            <select class="select" id="deadline" name="deadline">{DEADLINES.map((d) => <option>{d}</option>)}</select>
+          </div>
         </div>
-        <label class="mt-5 flex items-start gap-2.5 text-[13.5px] text-ink-2"><input type="checkbox" name="consent" required class="check mt-0.5" />J'accepte que mes informations servent à préparer mon aperçu, selon la <a class="link" href="/confidentialite" target="_blank">politique de confidentialité</a>.</label>
+        <div class="field mt-5">
+          <label class="label" for="objective">Ce que votre site doit vous apporter</label>
+          <textarea class="textarea" id="objective" name="objective" required rows="4" maxlength="1500" aria-describedby="err-objective"
+            placeholder={`Ex. nous sommes une boulangerie familiale. Nous voulons que les clients du quartier trouvent nos horaires, voient nos gâteaux et commandent 48${NB}h à l'avance.`}></textarea>
+          <p class="field-error" id="err-objective" data-error-for="objective" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+        </div>
+        <div class="mt-5 grid gap-5 sm:grid-cols-3">
+          <div class="field">
+            <label class="label" for="current_site">Votre site actuel <span class="label-opt">(facultatif)</span></label>
+            <input class="input" id="current_site" name="current_site" maxlength="200" inputmode="url" placeholder="https://…" />
+          </div>
+          <div class="field">
+            <label class="label" for="domain">Nom de domaine <span class="label-opt">(facultatif)</span></label>
+            <input class="input" id="domain" name="domain" maxlength="120" inputmode="url" placeholder="monentreprise.be" />
+          </div>
+          <div class="field">
+            <label class="label" for="inspiration">Des sites que vous aimez <span class="label-opt">(facultatif)</span></label>
+            <input class="input" id="inspiration" name="inspiration" maxlength="400" placeholder="https://…" />
+          </div>
+        </div>
+        <fieldset class="cfg-group mt-8">
+          <legend class="cfg-group-title">Fonctions utiles <span class="label-opt">(facultatif)</span></legend>
+          <div class="cfg-pages">
+            {FEATURE_OPTIONS.map((ft) => (
+              <label class="cfg-page">
+                <input type="checkbox" name="features" value={ft} class="check" />
+                <span class="cfg-page-text"><span class="cfg-page-name">{ft}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div class="cfg-nav">
+          <button type="button" class="btn btn-secondary btn-lg" data-prev><ArrowLeft class="size-4" aria-hidden="true" /> Retour</button>
+          <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
+        </div>
+      </fieldset>
+
+      <!-- 7. you -->
+      <fieldset class={stepClass(7)} id="etape-7" data-step="7">
+        <legend class="cfg-head">
+          <span class="cfg-count">Étape 7 sur 7</span>
+          <h2 class="cfg-title" tabindex="-1" data-step-title>Vos coordonnées</h2>
+          <span class="cfg-lead">{STEP_LEAD[6]}</span>
+        </legend>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div class="field">
+            <label class="label" for="name">Votre nom</label>
+            <input class="input" id="name" name="name" required maxlength="120" autocomplete="name" aria-describedby="err-name" />
+            <p class="field-error" id="err-name" data-error-for="name" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+          </div>
+          <div class="field">
+            <label class="label" for="company">Nom de l'entreprise <span class="label-opt">(facultatif)</span></label>
+            <input class="input" id="company" name="company" maxlength="160" autocomplete="organization" value={company} />
+          </div>
+          <div class="field">
+            <label class="label" for="email">E-mail</label>
+            <input class="input" id="email" name="email" type="email" required maxlength="200" autocomplete="email" aria-describedby="err-email" />
+            <p class="field-error" id="err-email" data-error-for="email" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+          </div>
+          <div class="field">
+            <label class="label" for="phone">Téléphone <span class="label-opt">(facultatif)</span></label>
+            <input class="input" id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel" aria-describedby="phone-hint" />
+            <p class="hint" id="phone-hint">Pour l'afficher sur votre site. Nous ne vous appelons pas sans votre accord.</p>
+          </div>
+        </div>
+        <div class="field mt-6">
+          <label class="cfg-consent">
+            <input type="checkbox" name="consent" value="1" required class="check" aria-describedby="err-consent" />
+            <span>J'accepte que ces informations servent à préparer mon aperçu, selon la <a class="link" href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>. Aucune publicité, aucune revente.</span>
+          </label>
+          <p class="field-error" id="err-consent" data-error-for="consent" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
+        </div>
+
+        <div class="cfg-final">
+          <p class="cfg-final-row"><span>Votre site <strong data-sum-plan>{PLANS[plan].name}</strong>, paiement unique</span><strong class="price" data-sum-total>{euro(site)}</strong></p>
+          <p class="cfg-final-meta" data-sum-split>{euro(deposit(site))} à l'aperçu validé, {euro(balance(site))} à la livraison</p>
+          <p class="cfg-final-meta" data-sum-subline>Sans l'option {SUBSCRIPTION.name}</p>
+        </div>
+
+        <div class="cfg-nav cfg-nav-last">
+          <button type="button" class="btn btn-secondary btn-lg" data-prev><ArrowLeft class="size-4" aria-hidden="true" /> Retour</button>
+          <div class="cfg-send">
+            <button type="submit" class="btn btn-leaf btn-lg" data-submit><span data-submit-label>Recevoir mon aperçu gratuit</span> <ArrowRight class="size-4" aria-hidden="true" /></button>
+            <p class="cfg-free"><ShieldCheck class="size-4" aria-hidden="true" />Rien à payer aujourd'hui</p>
+          </div>
+        </div>
+        <p class="cfg-after">Un code arrive ensuite par e-mail pour confirmer votre adresse. Votre aperçu suit sous 48&nbsp;h.</p>
       </fieldset>
     </div>
 
-    <!-- summary -->
-    <aside class="lg:sticky lg:top-24 lg:self-start">
-      <div class="card p-6">
-        <p class="text-[12.5px] font-medium text-muted">Votre estimation</p>
-        <p class="mt-1 text-[22px] font-semibold" data-sum-name>{PLANS[chosen].name}</p>
-        <dl class="mt-5 grid gap-2.5 text-[14px]">
-          <div class="flex justify-between"><dt class="text-muted">Aperçu d'une page</dt><dd class="font-medium text-mint-ink">Gratuit</dd></div>
-          <div class="flex justify-between"><dt class="text-muted">Acompte, s'il vous plaît</dt><dd class="tabular-nums" data-sum-deposit>{euro(PLANS[chosen].site / 2)}</dd></div>
-          <div class="flex justify-between"><dt class="text-muted">Solde, à la mise en ligne</dt><dd class="tabular-nums" data-sum-balance>{euro(PLANS[chosen].site / 2)}</dd></div>
-          <div class="flex justify-between border-t border-line pt-2.5 font-semibold"><dt>Votre site</dt><dd class="tabular-nums" data-sum-total>{euro(PLANS[chosen].site)}</dd></div>
-          <div class="flex justify-between text-muted" data-sum-sub hidden><dt>{SUBSCRIPTION.name}</dt><dd class="tabular-nums">{euro(SUBSCRIPTION.monthly)} / mois</dd></div>
-        </dl>
-        <button type="submit" class="btn btn-primary btn-lg mt-6 w-full">Recevoir mon aperçu gratuit <ArrowRight class="size-4" /></button>
-        <p class="mt-3 text-center text-[12.5px] font-medium text-mint-ink">Rien à payer aujourd'hui</p>
-        <ul class="mt-5 grid gap-2 border-t border-line pt-5 text-[12.5px] text-muted">
-          <li class="flex gap-2"><ShieldCheck class="size-3.5 shrink-0" />Paiements sécurisés par Stripe, plus tard</li>
-          <li class="flex gap-2"><Lock class="size-3.5 shrink-0" />Site et domaine à votre nom</li>
-        </ul>
+    <!-- summary: sticky on a computer, opened from the bottom bar on a phone -->
+    <aside class="cfg-aside" aria-label="Récapitulatif">
+      <div class="cfg-summary glass" id="cfg-summary">
+        <figure class="mini" data-mini data-theme={theme.id} data-hero={layout.hero} data-shape={layout.shape} data-mood={layout.mood} style={lookVars(theme.look)}>
+          <div class="mini-chrome" aria-hidden="true"><i></i><i></i><i></i><span class="mini-url" data-mini-url>votre-site.be</span></div>
+          <div class="mini-site" aria-hidden="true">
+            <div class="mini-nav">
+              <span class="mini-brand"><img class="mini-logo" alt="" data-mini-logo hidden /><b class="mini-mark"></b><span data-mini-name>{company || 'Votre entreprise'}</span></span>
+              <span class="mini-links"><i></i><i></i><i></i></span>
+              <span class="mini-cta"></span>
+            </div>
+            <div class="mini-hero">
+              <div class="mini-copy">
+                <span class="mini-title" data-mini-title>{THEME_SAMPLE[theme.id]}</span>
+                <span class="mini-line"></span>
+                <span class="mini-line is-short"></span>
+                <span class="mini-btn"></span>
+              </div>
+              <div class="mini-media"><span class="mini-sun"></span><span class="mini-hill is-back"></span><span class="mini-hill"></span></div>
+            </div>
+            <div class="mini-cards"><i></i><i></i><i></i></div>
+          </div>
+          <figcaption class="mini-caption">Aperçu indicatif · <span data-mini-caption>{caption}</span></figcaption>
+        </figure>
+
+        <section class="cfg-block" aria-labelledby="sum-site-title">
+          <p class="cfg-block-kicker" id="sum-site-title">Votre site · paiement unique</p>
+          <p class="cfg-block-main"><span class="cfg-block-plan" data-sum-plan>{PLANS[plan].name}</span><span class="price cfg-block-price" data-sum-total>{euro(site)}</span></p>
+          <dl class="cfg-rows">
+            <div><dt>Aperçu de la page d'accueil</dt><dd class="cfg-free-dd">Gratuit</dd></div>
+            <div><dt>Acompte, à l'aperçu validé</dt><dd class="num" data-sum-deposit>{euro(deposit(site))}</dd></div>
+            <div><dt>Solde, à la livraison</dt><dd class="num" data-sum-balance>{euro(balance(site))}</dd></div>
+          </dl>
+          <p class="cfg-facts"><span data-sum-theme>{theme.name}</span> · <span data-sum-pages>{pagesNow} pages</span> · <span data-sum-langs>{defaultLangs.map((l) => LANG_SHORT[l]).join(', ')}</span></p>
+        </section>
+
+        <section class="cfg-block cfg-block-sub" aria-labelledby="sum-sub-title">
+          <p class="cfg-block-kicker" id="sum-sub-title"><Leaf class="size-3.5" aria-hidden="true" />{SUBSCRIPTION.name} · abonnement facultatif</p>
+          <label class="cfg-sub-row cfg-js-only">
+            <input type="checkbox" class="switch" data-sub-mirror />
+            <span><strong>{euro(SUBSCRIPTION.monthly)}&nbsp;/&nbsp;mois</strong>, ajouter à ma commande</span>
+          </label>
+          <p class="cfg-nojs-only cfg-block-text">{euro(SUBSCRIPTION.monthly)}&nbsp;/&nbsp;mois, à cocher à l'étape&nbsp;1.</p>
+          <p class="cfg-block-text">Démarre à la mise en ligne, sans engagement.</p>
+        </section>
+
+        <p class="cfg-free cfg-free-lg"><ShieldCheck class="size-4" aria-hidden="true" />Rien à payer aujourd'hui</p>
       </div>
     </aside>
-  </form>
 
-  <script>
-    // live summary and the page limit of the chosen pack
-    const form = document.getElementById('order') as HTMLFormElement;
-    const euro = (c: number) => (c / 100).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR', minimumFractionDigits: c % 100 ? 2 : 0 });
-    const $ = (s: string) => form.querySelector(s) as HTMLElement;
-    function update() {
-      const plan = form.querySelector<HTMLInputElement>('input[name=plan]:checked');
-      if (!plan) return;
-      const price = Number(plan.dataset.price), max = Number(plan.dataset.max);
-      $('[data-sum-name]').textContent = plan.dataset.name || '';
-      $('[data-sum-deposit]').textContent = euro(Math.round(price / 2));
-      $('[data-sum-balance]').textContent = euro(price - Math.round(price / 2));
-      $('[data-sum-total]').textContent = euro(price);
-      ($('[data-sum-sub]') as HTMLElement).hidden = !form.querySelector<HTMLInputElement>('input[name=tranquillite]')?.checked;
-      const boxes = [...form.querySelectorAll<HTMLInputElement>('input[name=pages]')];
-      // keep only the first pages allowed when switching to a smaller pack
-      let n = 0;
-      boxes.forEach((b) => { if (b.checked && ++n > max) { b.checked = false; n--; } });
-      boxes.forEach((b) => (b.disabled = !b.checked && n >= max));
-      $('[data-pages-count]').textContent = String(n);
-      $('[data-pages-max]').textContent = String(max);
-      const shop = form.querySelector<HTMLInputElement>('[data-feature="Boutique en ligne (Diamant)"] input');
-      if (shop) { shop.disabled = plan.value !== 'diamant'; if (shop.disabled) shop.checked = false; }
-    }
-    form.addEventListener('change', update);
-    update();
-  </script>
+    <dialog class="dialog cfg-sheet" id="cfg-sheet" aria-labelledby="cfg-sheet-title">
+      <div class="dialog-head">
+        <h2 class="dialog-title" id="cfg-sheet-title">Votre récapitulatif</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="Fermer le récapitulatif"><X class="size-5" aria-hidden="true" /></button>
+      </div>
+      <div class="dialog-body" data-sheet-body></div>
+    </dialog>
+
+    <div class="cfg-bar" data-bar>
+      <div class="min-w-0">
+        <p class="cfg-bar-main"><span data-sum-plan>{PLANS[plan].name}</span> · <strong class="price" data-sum-total>{euro(site)}</strong></p>
+        <p class="cfg-bar-sub" data-sum-barline>Rien à payer aujourd'hui</p>
+      </div>
+      <button type="button" class="btn btn-secondary" data-sheet-open aria-haspopup="dialog" aria-controls="cfg-sheet">Récapitulatif <ChevronUp class="size-4" aria-hidden="true" /></button>
+    </div>
+  </form>
 </Site>
+
+<script>
+  import '../scripts/commander.ts';
+</script>
+
+<style is:global>
+  /* ── configurator (/commander) ───────────────────────────── */
+  .cfg-layout { display: grid; gap: 2rem; padding-bottom: 4rem; }
+  @media (min-width: 1024px) { .cfg-layout { grid-template-columns: minmax(0, 1fr) 22.5rem; gap: 2.5rem; align-items: start; } }
+  .cfg-main { display: grid; gap: 1.25rem; min-width: 0; }
+  .cfg-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .js .cfg-nojs-only, html:not(.js) .cfg-js-only { display: none; }
+
+  /* stepper: one step at a time with JS; plain jump links without it */
+  .cfg-stepper { display: grid; gap: 0.875rem; padding: 1rem 1rem 0.875rem; border: 1px solid var(--glass-edge); border-radius: var(--radius-2xl); background: rgb(255 255 255 / 0.62); box-shadow: var(--shadow-raised); }
+  @media (min-width: 640px) { .cfg-stepper { padding: 1.125rem 1.5rem 1rem; } }
+  .cfg-stepper .step-link[aria-disabled="true"] { pointer-events: none; }
+  .cfg-meter { height: 2px; overflow: hidden; border-radius: 2px; background: var(--color-line-2); }
+  .cfg-meter > span { display: block; width: 100%; height: 100%; background: var(--opal); transform: scaleX(var(--p, 0.143)); transform-origin: left center; transition: transform var(--dur-scene) var(--ease-out); }
+  html:not(.js) .cfg-meter { display: none; }
+
+  /* steps */
+  .cfg-step { min-width: 0; margin: 0; padding: 1.25rem; border-radius: var(--radius-3xl); scroll-margin-top: calc(var(--header-h) + 1rem); }
+  @media (min-width: 640px) { .cfg-step { padding: 2rem; } }
+  .js .cfg-step:not(.is-current) { display: none; }
+  .cfg-head { display: grid; gap: 0.375rem; margin-bottom: 1.5rem; padding: 0; }
+  /* ui.css floats legends and clears only the next sibling; a hidden note can sit in between */
+  .cfg-step > legend ~ *, .cfg-group > legend ~ * { clear: both; }
+  .cfg-count { font-size: 12px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--color-moss); }
+  .cfg-title { font-family: var(--font-display); font-size: clamp(1.875rem, 1.5rem + 1.2vw, 2.5rem); font-weight: 500; line-height: 1.05; letter-spacing: -0.012em; }
+  .cfg-title:focus { outline: none; }
+  .cfg-lead { max-width: 60ch; font-size: 15px; line-height: 1.55; color: var(--color-ink-2); }
+  /* no margin here: the mt-* utilities of the markup must win */
+  .cfg-group { min-width: 0; padding: 0; border: 0; }
+  .cfg-group-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.875rem; font-size: 15px; font-weight: 600; color: var(--color-ink); }
+  .cfg-shape-group + .cfg-shape-group { margin-top: 1.75rem; }
+  .cfg-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--color-line-2); }
+  html:not(.js) .cfg-nav [data-next], html:not(.js) .cfg-nav [data-prev] { display: none; }
+  html:not(.js) .cfg-nav:not(.cfg-nav-last) { display: none; }
+  .cfg-nav [data-next] { margin-left: auto; }
+  @media (max-width: 479px) {
+    .cfg-nav .btn { flex: 1 1 auto; }
+    .cfg-nav > span:empty { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cfg-step.cfg-in-fwd { animation: cfg-in-fwd 520ms var(--ease-out) both; }
+    .cfg-step.cfg-in-back { animation: cfg-in-back 520ms var(--ease-out) both; }
+  }
+  @keyframes cfg-in-fwd { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+  @keyframes cfg-in-back { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+  .cfg-note { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.625rem 0.75rem; margin-bottom: 1.5rem; padding: 0.875rem 1rem; border: 1px solid rgb(201 184 242 / 0.7); border-radius: var(--radius-xl); background: var(--color-lavender-soft); color: var(--color-lavender-ink); font-size: 14px; line-height: 1.5; }
+  .cfg-note > p { flex: 1 1 14rem; min-width: 0; margin: 0; }
+  .cfg-note .btn { margin-left: auto; }
+
+  /* 1. level */
+  .cfg-plans { display: grid; gap: 0.75rem; }
+  @media (min-width: 768px) { .cfg-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .cfg-plan { display: flex; flex-direction: column; gap: 0.25rem; padding: 1.125rem 1.125rem 1.25rem; }
+  .cfg-plan-badge { display: flex; min-height: 1.5rem; margin-bottom: 0.5rem; padding-right: 2rem; }
+  .cfg-plan-name { font-family: var(--font-display); font-size: 1.875rem; font-weight: 500; line-height: 1; color: var(--color-ink); }
+  .cfg-plan-label { font-size: 13px; color: var(--color-muted); }
+  .cfg-plan-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; margin-top: 0.75rem; }
+  .cfg-plan-price .price { font-size: 1.625rem; }
+  .cfg-plan-once { font-size: 12.5px; color: var(--color-muted); }
+  .cfg-plan-pitch { margin-top: 0.5rem; font-size: 13.5px; line-height: 1.45; color: var(--color-ink-2); }
+  .cfg-feats { display: grid; gap: 0.4375rem; margin-top: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--color-line-2); }
+  .cfg-feat { display: flex; gap: 0.5rem; font-size: 13px; line-height: 1.4; color: var(--color-ink-2); }
+  .cfg-feat svg { margin-top: 0.125rem; flex-shrink: 0; color: var(--color-leaf); }
+  .cfg-sub { display: flex; gap: 1rem; margin-top: 1.5rem; padding: 1.125rem 1.25rem; border: 1px dashed rgb(63 125 92 / 0.45); border-radius: var(--radius-2xl); background: linear-gradient(120deg, rgb(220 239 226 / 0.75), rgb(230 245 249 / 0.6)); }
+  .cfg-sub-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 14px; background: #fff; color: var(--color-leaf); box-shadow: var(--shadow-raised); }
+  .cfg-sub-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-moss); }
+  .cfg-sub-row { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-size: 15px; color: var(--color-ink); cursor: pointer; }
+  .cfg-sub-text { max-width: 62ch; font-size: 13.5px; line-height: 1.55; color: var(--color-ink-2); }
+  @media (max-width: 479px) { .cfg-sub-icon { display: none; } }
+
+  /* 2. theme */
+  .cfg-themes { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 560px) { .cfg-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .cfg-theme { display: flex; flex-direction: column; padding: 0.75rem 0.75rem 0.875rem; }
+  .cfg-cover { display: flex; flex-direction: column; gap: 0.25rem; cursor: pointer; }
+  .cfg-cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .cfg-theme .choice-mark { top: 1.375rem; right: 1.375rem; z-index: 1; }
+  .cfg-theme-name { margin-top: 0.625rem; font-size: 15px; font-weight: 600; color: var(--color-ink); }
+  .cfg-theme-mood { font-weight: 400; color: var(--color-muted); }
+  .cfg-theme-for { font-size: 13px; color: var(--color-muted); }
+  .cfg-theme-demo {
+    position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.375rem; align-self: flex-start;
+    min-height: 2.75rem; margin: 0.125rem 0 -0.5rem; padding: 0 0.25rem; border-radius: 8px;
+    color: var(--color-ink); font-size: 13.5px; font-weight: 500; text-decoration: underline; text-decoration-color: rgb(43 47 69 / 0.3); text-underline-offset: 4px;
+  }
+  @media (hover: hover) { .cfg-theme-demo:hover { text-decoration-color: currentColor; } }
+
+  /* theme thumbnails and the live mini preview share the fonts of each theme */
+  .thumb, .mini { --m-radius: 10px; --m-btn: 999px; --m-font: var(--font-sans); --m-weight: 600; --m-style: normal; --m-case: none; --m-track: -0.01em; }
+  :is(.thumb, .mini)[data-theme="lumen"] { --m-font: Georgia, "Times New Roman", serif; --m-weight: 600; }
+  :is(.thumb, .mini)[data-theme="nacre"] { --m-font: var(--font-display); --m-weight: 500; --m-style: italic; --m-track: 0; }
+  :is(.thumb, .mini)[data-theme="chene"] { --m-font: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; --m-weight: 800; --m-case: uppercase; }
+  :is(.thumb, .mini)[data-theme="canopee"] { --m-font: var(--font-sans); --m-weight: 600; --m-track: -0.03em; }
+  .thumb {
+    position: relative; display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: auto 1fr auto; gap: 0.375rem 0.625rem;
+    height: 7.5rem; padding: 0.625rem 0.75rem 0.75rem; overflow: hidden; border: 1px solid var(--color-line-2); border-radius: 14px;
+    background: var(--m-bg); color: var(--m-ink);
+  }
+  .thumb-nav { grid-column: 1 / -1; display: flex; gap: 0.375rem; }
+  .thumb-nav i { width: 1.25rem; height: 0.25rem; border-radius: 2px; background: color-mix(in srgb, var(--m-ink) 25%, transparent); }
+  .thumb-nav i:first-child { width: 2rem; background: var(--m-ink); }
+  .thumb-title { align-self: center; font-family: var(--m-font); font-weight: var(--m-weight); font-style: var(--m-style); text-transform: var(--m-case); letter-spacing: var(--m-track); font-size: 15px; line-height: 1.05; }
+  .thumb-btn { grid-row: 3; width: 3.25rem; height: 0.875rem; border-radius: 999px; background: var(--m-accent); }
+  .thumb-media { grid-column: 2; grid-row: 2 / 4; border-radius: 10px; background: radial-gradient(circle at 70% 30%, color-mix(in srgb, var(--m-accent2) 45%, #fff) 0 16%, transparent 17%), linear-gradient(160deg, var(--m-bg2), color-mix(in srgb, var(--m-accent2) 70%, var(--m-bg2))); }
+  .thumb[data-theme="chene"] .thumb-btn, .thumb[data-theme="chene"] .thumb-media { border-radius: 0; }
+  .thumb[data-theme="nacre"] .thumb-btn, .thumb[data-theme="nacre"] .thumb-media { border-radius: 2px; }
+
+  /* 3. structure */
+  .cfg-opts { display: grid; gap: 0.625rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 480px) { .cfg-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cfg-opts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .cfg-opt { display: grid; gap: 0.25rem; align-content: start; padding: 0.75rem 0.875rem 0.875rem; }
+  @media (max-width: 479px) {
+    .cfg-opt { grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: 0.875rem; align-items: center; padding-right: 2.75rem; }
+    .cfg-opt > .cfg-glyph, .cfg-opt > .cfg-swatches { grid-row: span 2; margin-bottom: 0; }
+  }
+  .cfg-glyph { display: block; width: 100%; max-width: 8.5rem; height: auto; margin-bottom: 0.5rem; }
+  .cfg-glyph .g-frame { fill: var(--color-pearl); stroke: var(--color-line); }
+  .cfg-glyph .g-ink { fill: var(--color-ink); }
+  .cfg-glyph .g-soft { fill: var(--color-stone); }
+  .cfg-glyph .g-accent { fill: var(--color-leaf); }
+  .cfg-glyph .g-media { fill: var(--color-canopy); stroke: var(--color-fern); }
+  .cfg-glyph .g-line { fill: none; stroke: var(--color-lagoon-ink); stroke-width: 2.5; stroke-linecap: round; }
+  .cfg-opt-name { font-size: 14.5px; font-weight: 600; color: var(--color-ink); }
+  .cfg-opt-hint { font-size: 12.5px; line-height: 1.4; color: var(--color-muted); }
+  .cfg-opt .choice-mark { top: 0.75rem; right: 0.75rem; }
+
+  /* 4. pages (also the features of step 6) */
+  .cfg-count-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+  .cfg-count-bar { flex: 1 1 8rem; max-width: 14rem; }
+  .cfg-pages { display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 560px) { .cfg-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .cfg-page {
+    position: relative; display: flex; align-items: flex-start; gap: 0.75rem; min-height: 3.25rem; padding: 0.875rem;
+    border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: #fff; cursor: pointer;
+    transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+  }
+  .cfg-page > .check { margin-top: 0.0625rem; }
+  @media (hover: hover) { label.cfg-page:hover { border-color: var(--color-stone); } }
+  .cfg-page:has(input:checked) { border-color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
+  .cfg-page:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cfg-page:has(input:disabled) { cursor: not-allowed; background: var(--color-pearl); }
+  .cfg-page:has(input:disabled) .cfg-page-text { opacity: 0.62; }
+  .cfg-page.is-locked { cursor: default; border-style: dashed; border-color: var(--color-fern); background: rgb(220 239 226 / 0.35); }
+  .cfg-page-lock { display: grid; place-items: center; width: 1.125rem; height: 1.125rem; flex-shrink: 0; margin-top: 0.0625rem; color: var(--color-moss); }
+  .cfg-page-text { display: grid; gap: 0.125rem; min-width: 0; }
+  .cfg-page-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--color-ink); }
+  .cfg-page-name .badge { height: 1.25rem; font-size: 11px; }
+  .cfg-page-hint { font-size: 12.5px; line-height: 1.4; color: var(--color-muted); }
+  .cfg-chip { height: 2.75rem; padding: 0 1rem; }
+  .cfg-chip-check { display: none; }
+  .cfg-chip:has(input:checked) .cfg-chip-check { display: block; }
+
+  /* 5. colours and logo */
+  .cfg-swatches { display: flex; gap: 0.375rem; margin-bottom: 0.5rem; }
+  .cfg-swatches i { width: 1.75rem; height: 1.75rem; border: 1px solid rgb(43 47 69 / 0.14); border-radius: 999px; transition: background-color var(--dur-micro) var(--ease-out); }
+  .cfg-colors { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  @media (min-width: 560px) { .cfg-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .cfg-color { display: flex; gap: 0.5rem; }
+  .cfg-picker { width: 3.25rem; height: 2.75rem; flex-shrink: 0; padding: 0.25rem; border: 1px solid var(--color-edge); border-radius: var(--radius-xl); background: #fff; cursor: pointer; }
+  .cfg-picker::-webkit-color-swatch-wrapper { padding: 0; }
+  .cfg-picker::-webkit-color-swatch { border: 0; border-radius: 9px; }
+  .cfg-picker::-moz-color-swatch { border: 0; border-radius: 9px; }
+  .cfg-picker:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cfg-hex { font-family: var(--font-mono); text-transform: lowercase; }
+  .cfg-drop { position: relative; display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border: 1px dashed var(--color-edge); border-radius: var(--radius-2xl); background: rgb(255 255 255 / 0.7); }
+  .cfg-drop:focus-within { border-color: var(--focus); box-shadow: 0 0 0 4px rgb(201 184 242 / 0.35); }
+  .cfg-drop-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 14px; background: var(--color-mist); color: var(--color-moss); }
+  .cfg-drop-text { display: grid; gap: 0.0625rem; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--color-muted); }
+  .cfg-drop-text strong { font-size: 14.5px; font-weight: 600; color: var(--color-ink); }
+  .cfg-file { min-width: 0; border: 0; background: transparent; }
+  .cfg-file:focus { box-shadow: none; }
+  /* with JS: the real input covers the zone (click and native drop), our French text shows through */
+  .js .cfg-file { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+  html:not(.js) .cfg-drop-text { display: none; }
+  .js .cfg-drop { min-height: 4.25rem; transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
+  @media (hover: hover) { .js .cfg-drop:hover { border-color: var(--color-leaf); background: rgb(220 239 226 / 0.35); } }
+  .cfg-again { display: flex; align-items: flex-start; gap: 0.375rem; margin-top: 0.375rem; font-size: 12.5px; font-weight: 500; color: var(--color-lagoon-ink); }
+  .cfg-drop-swap,.cfg-drop:has(+ .cfg-logo:not([hidden])) .cfg-drop-new { display: none; }
+  .cfg-drop:has(+ .cfg-logo:not([hidden])) .cfg-drop-swap { display: inline; }
+  .cfg-drop.is-over { border-style: solid; border-color: var(--color-leaf); background: rgb(220 239 226 / 0.55); }
+  .cfg-logo { display: flex; align-items: center; gap: 0.875rem; margin-top: 0.75rem; padding: 0.625rem 0.625rem 0.625rem 0.75rem; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: #fff; }
+  .cfg-logo-thumb { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; flex-shrink: 0; overflow: hidden; border-radius: 12px; background: repeating-conic-gradient(var(--color-line-2) 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
+  .cfg-logo-thumb img { max-width: 85%; max-height: 85%; object-fit: contain; }
+  .cfg-logo-meta { display: grid; flex: 1 1 auto; min-width: 0; }
+  .cfg-logo-name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+  .cfg-logo-size { font-size: 12.5px; color: var(--color-muted); }
+
+  /* 7. you */
+  .cfg-consent { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 14px; line-height: 1.5; color: var(--color-ink-2); cursor: pointer; }
+  .cfg-consent .check { margin-top: 0.125rem; }
+  .cfg-final { display: grid; gap: 0.25rem; margin-top: 1.75rem; padding: 1rem 1.125rem; border-radius: var(--radius-xl); background: var(--color-mist); }
+  .cfg-final-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; font-size: 15px; color: var(--color-ink); }
+  .cfg-final-row .price { font-size: 1.25rem; }
+  .cfg-final-meta { font-size: 13px; color: var(--color-muted); }
+  /* "Retour" lines up with the send button, not with the button and its note */
+  .cfg-nav-last { align-items: flex-start; }
+  .cfg-send { display: grid; justify-items: end; gap: 0.5rem; margin-left: auto; }
+  @media (max-width: 479px) {
+    .cfg-send { width: 100%; justify-items: stretch; }
+    .cfg-send .btn { width: 100%; }
+    .cfg-nav-last [data-prev] { order: 2; }
+  }
+  .cfg-free { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; font-size: 13px; font-weight: 600; color: var(--color-moss); }
+  .cfg-after { margin-top: 1rem; font-size: 13px; line-height: 1.5; color: var(--color-muted); }
+  [data-submit][aria-busy="true"] { opacity: 0.8; pointer-events: none; }
+
+  /* summary */
+  .cfg-aside { min-width: 0; }
+  @media (min-width: 1024px) {
+    .cfg-aside { position: sticky; top: calc(var(--header-h) + 1rem); }
+    .cfg-aside .cfg-summary { max-height: calc(100dvh - var(--header-h) - 2rem); overflow-y: auto; scrollbar-width: thin; }
+  }
+  .js .cfg-aside { display: none; }
+  @media (min-width: 1024px) { .js .cfg-aside { display: block; } }
+  .cfg-summary { display: grid; gap: 0.875rem; padding: 1rem; border-radius: var(--radius-3xl); }
+  .cfg-sheet .cfg-summary { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cfg-block { display: grid; gap: 0.5rem; padding: 1rem 1.125rem; border: 1px solid var(--color-line); border-radius: var(--radius-2xl); background: #fff; }
+  .cfg-block-kicker { display: flex; align-items: center; gap: 0.375rem; font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); }
+  .cfg-block-main { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+  .cfg-block-plan { font-family: var(--font-display); font-size: 1.75rem; font-weight: 500; line-height: 1; color: var(--color-ink); }
+  .cfg-block-price { font-size: 1.5rem; }
+  .cfg-rows { display: grid; gap: 0.375rem; margin: 0.25rem 0 0; padding-top: 0.625rem; border-top: 1px solid var(--color-line-2); font-size: 13.5px; }
+  .cfg-rows > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+  .cfg-rows dt { color: var(--color-muted); }
+  .cfg-rows dd { margin: 0; color: var(--color-ink); font-weight: 500; white-space: nowrap; }
+  .cfg-rows .cfg-free-dd { color: var(--color-moss); }
+  .cfg-facts { font-size: 12.5px; color: var(--color-muted); }
+  .cfg-block-sub { border-style: dashed; border-color: rgb(63 125 92 / 0.45); background: linear-gradient(120deg, rgb(220 239 226 / 0.6), rgb(230 245 249 / 0.45)); }
+  .cfg-block-sub .cfg-block-kicker { color: var(--color-moss); }
+  .cfg-block-sub .cfg-sub-row { font-size: 14px; }
+  .cfg-block-text { font-size: 13px; line-height: 1.5; color: var(--color-ink-2); }
+  .cfg-free-lg { width: 100%; padding: 0.25rem 0 0.125rem; font-size: 14px; }
+
+  /* mini preview of the client's site */
+  .mini { margin: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-2xl); background: #fff; box-shadow: var(--shadow-raised); }
+  .mini[data-shape="square"] { --m-radius: 0px; --m-btn: 0px; }
+  .mini[data-shape="soft"] { --m-radius: 6px; --m-btn: 5px; }
+  .mini[data-shape="round"] { --m-radius: 14px; --m-btn: 999px; }
+  .mini-chrome { display: flex; align-items: center; gap: 0.25rem; height: 1.5rem; padding: 0 0.625rem; border-bottom: 1px solid var(--color-line-2); background: var(--color-pearl); }
+  .mini-chrome > i { width: 0.375rem; height: 0.375rem; border-radius: 999px; background: var(--color-stone); }
+  .mini-url { flex: 1 1 auto; min-width: 0; margin-left: 0.5rem; overflow: hidden; padding: 0.0625rem 0.5rem; border-radius: 999px; background: #fff; color: var(--color-muted); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-site { display: grid; gap: 0.5rem; padding: 0.5rem 0.625rem 0.75rem; background: var(--m-bg); color: var(--m-ink); transition: background-color 400ms var(--ease-out); }
+  .mini-nav { display: flex; align-items: center; gap: 0.5rem; height: 1.25rem; }
+  .mini-brand { display: flex; align-items: center; gap: 0.3125rem; min-width: 0; max-width: 52%; font-family: var(--m-font); font-weight: var(--m-weight); font-style: var(--m-style); text-transform: var(--m-case); font-size: 10px; line-height: 1; white-space: nowrap; }
+  .mini-brand > span { overflow: hidden; text-overflow: ellipsis; }
+  .mini-mark { width: 0.75rem; height: 0.75rem; flex-shrink: 0; border-radius: calc(var(--m-radius) / 2 + 2px); background: var(--m-accent); }
+  .mini-logo { width: auto; max-width: 3.5rem; height: 1rem; flex-shrink: 0; object-fit: contain; }
+  .mini-logo:not([hidden]) + .mini-mark { display: none; }
+  .mini-links { display: flex; gap: 0.3125rem; margin-left: auto; }
+  .mini-links i { width: 1rem; height: 0.1875rem; border-radius: 2px; background: color-mix(in srgb, var(--m-ink) 30%, transparent); }
+  .mini-cta { width: 1.875rem; height: 0.75rem; flex-shrink: 0; border-radius: var(--m-btn); background: var(--m-accent); }
+  .mini-hero { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 0.625rem; min-height: 7.25rem; padding: 0.625rem; overflow: hidden; border-radius: var(--m-radius); background: var(--m-bg2); }
+  .mini-copy { position: relative; z-index: 3; display: grid; gap: 0.3125rem; justify-items: start; min-width: 0; }
+  .mini-title { font-family: var(--m-font); font-weight: var(--m-weight); font-style: var(--m-style); text-transform: var(--m-case); letter-spacing: var(--m-track); font-size: 15px; line-height: 1.02; overflow-wrap: anywhere; }
+  .mini-line { width: 90%; height: 0.1875rem; border-radius: 2px; background: color-mix(in srgb, currentColor 30%, transparent); }
+  .mini-line.is-short { width: 60%; }
+  .mini-btn { width: 3.25rem; height: 0.875rem; margin-top: 0.1875rem; border-radius: var(--m-btn); background: var(--m-accent); box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--m-accent) 70%, transparent); }
+  .mini-media { position: relative; align-self: stretch; min-height: 6rem; overflow: hidden; border-radius: var(--m-radius); background: linear-gradient(170deg, color-mix(in srgb, var(--m-accent2) 28%, #fff), color-mix(in srgb, var(--m-accent2) 62%, var(--m-bg2))); }
+  .mini-sun { position: absolute; top: 18%; right: 20%; width: 1.375rem; height: 1.375rem; border-radius: 999px; background: color-mix(in srgb, var(--m-accent2) 25%, #fff); box-shadow: 0 0 18px 6px rgb(255 255 255 / 0.55); }
+  .mini-hill { position: absolute; left: -20%; right: -10%; bottom: -55%; height: 95%; border-radius: 50%; background: color-mix(in srgb, var(--m-accent) 78%, var(--m-ink)); }
+  .mini-hill.is-back { left: 30%; right: -40%; bottom: -45%; height: 90%; background: color-mix(in srgb, var(--m-accent) 45%, var(--m-accent2)); opacity: 0.85; }
+  .mini-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; }
+  .mini-cards i { height: 1.875rem; border: 1px solid color-mix(in srgb, var(--m-ink) 10%, transparent); border-radius: var(--m-radius); background: color-mix(in srgb, var(--m-bg) 70%, #fff); }
+  .mini-cards i::before { content: ""; display: block; width: 45%; height: 0.1875rem; margin: 0.5rem 0 0 0.4375rem; border-radius: 2px; background: color-mix(in srgb, var(--m-accent) 80%, transparent); }
+  /* hero layouts */
+  .mini[data-hero="bleed"] .mini-hero { grid-template-columns: minmax(0, 1fr); align-items: end; color: #fff; }
+  .mini[data-hero="bleed"] .mini-media { position: absolute; inset: 0; border-radius: inherit; }
+  .mini[data-hero="bleed"] .mini-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 25%, rgb(0 0 0 / 0.5)); }
+  .mini[data-hero="bleed"] .mini-copy { max-width: 72%; }
+  .mini[data-hero="bleed"] .mini-line { background: rgb(255 255 255 / 0.65); }
+  .mini[data-hero="center"] .mini-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.5rem; text-align: center; }
+  .mini[data-hero="center"] .mini-copy { justify-items: center; width: 82%; }
+  .mini[data-hero="center"] .mini-media { width: 100%; min-height: 2.75rem; }
+  /* Chêne: the theme's dark hero */
+  .mini[data-theme="chene"]:not([data-hero="bleed"]) .mini-hero { background: var(--m-ink); color: var(--m-bg); }
+  .mini-caption { padding: 0.5rem 0.75rem; border-top: 1px solid var(--color-line-2); font-size: 12px; line-height: 1.4; color: var(--color-muted); }
+  /* the lively mood moves, the calm one stays still */
+  @media (prefers-reduced-motion: no-preference) {
+    .mini[data-mood="vive"] .mini-sun { animation: mini-float 3.2s ease-in-out infinite alternate; }
+    .mini[data-mood="vive"] .mini-hill.is-back { animation: mini-drift 4.4s ease-in-out infinite alternate; }
+    .mini[data-mood="vive"] .mini-cards i { animation: mini-rise 2.6s ease-in-out infinite alternate; }
+    .mini[data-mood="vive"] .mini-cards i:nth-child(2) { animation-delay: 0.3s; }
+    .mini[data-mood="vive"] .mini-cards i:nth-child(3) { animation-delay: 0.6s; }
+  }
+  @keyframes mini-float { from { transform: translateY(0); } to { transform: translateY(-6px) scale(1.06); } }
+  @keyframes mini-drift { from { transform: translateX(0); } to { transform: translateX(-10%); } }
+  @keyframes mini-rise { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+
+  /* phone and tablet: a bottom bar opens the summary in a sheet */
+  .cfg-bar { display: none; }
+  @media (max-width: 1023px) {
+    .js .cfg-bar {
+      position: fixed; inset: auto 0 0; z-index: 35; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--glass-edge); background: rgb(251 251 249 / 0.9);
+      -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: 0 -12px 30px -18px rgb(43 47 69 / 0.35);
+    }
+    .js body:has(.cfg-bar) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  }
+  .cfg-bar-main { overflow: hidden; font-size: 15px; color: var(--color-ink); text-overflow: ellipsis; white-space: nowrap; }
+  .cfg-bar-main .price { font-size: 16px; }
+  .cfg-bar-sub { overflow: hidden; font-size: 12px; color: var(--color-moss); text-overflow: ellipsis; white-space: nowrap; }
+  .cfg-bar .btn { flex-shrink: 0; }
+</style>

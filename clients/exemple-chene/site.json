@@ -1,38 +1,38 @@
 {
-  "$comment": "Exemple de référence Diamant (thème Chêne, 3D « shards », accueil centré, boutique, 2 pages sur mesure ; français + néerlandais). Entreprise, avis et liens de paiement fictifs, photos Unsplash. Ne jamais publier tel quel.",
+  "$comment": "Démo du studio, formule Diamant (thème Canopée, entrée en brume, 3D « orbs », boutique, une page sur mesure ; français + néerlandais), publiée sous /realisations/exemple-chene/ par « npm run site -- demos ». Entreprise et avis fictifs (bandeau de démo, formulaire et boutique sans paiement), photos Unsplash.",
   "project_id": "",
+  "demo": true,
   "plan": "diamant",
-  "theme": "chene",
+  "theme": "canopee",
   "status": "draft",
   "site_url": "",
   "languages": ["fr", "nl"],
   "pages": ["accueil", "services", "a-propos", "galerie", "avis", "boutique", "faq", "contact"],
-  "colors": { "accent": "#a2602a" },
-  "design": { "hero": "center", "shape": "square", "font": "archivo", "scene": "shards", "palette": { "accent2": "#d79a5b" } },
+  "colors": { "accent": "#2f6b4f", "accent2": "#79c2d4" },
+  "design": { "hero": "split", "mood": "vive", "scene": "orbs" },
   "brand": {
     "name": "Chêne Clair",
     "tagline": { "fr": "Menuiserie sur mesure", "nl": "Schrijnwerkerij op maat" },
-    "phone": "+32 2 000 00 02",
+    "phone": "",
     "email": "devis@chene-clair.example",
-    "address": "Rue de l'Exemple 7, 1190 Forest",
-    "company_number": "BE 0000.000.000",
+    "address": "Place Saint-Denis, 1190 Forest",
     "maps_embed": "https://www.openstreetmap.org/export/embed.html?bbox=4.31%2C50.80%2C4.34%2C50.82&layer=mapnik",
     "instagram": "",
     "facebook": ""
   },
   "seo": {
-    "title": { "fr": "Chêne Clair — Menuisier sur mesure à Bruxelles", "nl": "Chêne Clair — Schrijnwerker op maat in Brussel" },
+    "title": { "fr": "Chêne Clair · Menuisier sur mesure à Forest", "nl": "Chêne Clair · Schrijnwerker op maat in Vorst" },
     "description": {
-      "fr": "Menuiserie sur mesure à Bruxelles : cuisines, escaliers, dressings et rangements en bois massif. Devis gratuit sous 48 h.",
-      "nl": "Schrijnwerkerij op maat in Brussel: keukens, trappen, dressings en kasten in massief hout. Gratis offerte binnen 48 uur."
+      "fr": "Menuiserie sur mesure à Forest : cuisines, escaliers, dressings et rangements en bois massif issu de forêts gérées. Devis gratuit sous 48 h.",
+      "nl": "Schrijnwerkerij op maat in Vorst: keukens, trappen, dressings en kasten in massief hout uit beheerde bossen. Gratis offerte binnen 48 uur."
     }
   },
   "hero": {
-    "kicker": { "fr": "Menuisier à Bruxelles", "nl": "Schrijnwerker in Brussel" },
-    "title": { "fr": "Du bois massif, fait sur mesure pour votre maison.", "nl": "Massief hout, op maat gemaakt voor uw huis." },
+    "kicker": { "fr": "Menuisier à Forest", "nl": "Schrijnwerker in Vorst" },
+    "title": { "fr": "Du bois massif, dessiné pour votre maison.", "nl": "Massief hout, ontworpen voor uw huis." },
     "text": {
-      "fr": "Cuisines, escaliers, dressings et bibliothèques fabriqués dans notre atelier à Forest, puis posés chez vous. Un seul interlocuteur du premier croquis à la pose.",
-      "nl": "Keukens, trappen, dressings en boekenkasten, gemaakt in ons atelier in Vorst en bij u geplaatst. Eén aanspreekpunt van de eerste schets tot de plaatsing."
+      "fr": "Cuisines, escaliers, dressings et bibliothèques fabriqués dans notre atelier de Forest, avec du bois de forêts gérées, puis posés chez vous. Un seul interlocuteur, du premier croquis à la pose.",
+      "nl": "Keukens, trappen, dressings en boekenkasten, gemaakt in ons atelier in Vorst met hout uit beheerde bossen en bij u geplaatst. Eén aanspreekpunt, van de eerste schets tot de plaatsing."
     },
     "image": "hero",
     "image_alt": { "fr": "Cuisine en bois massif avec îlot central", "nl": "Keuken in massief hout met kookeiland" },
@@ -49,35 +49,97 @@
   ],
   "promises": [
     { "title": { "fr": "Devis en 48 h", "nl": "Offerte binnen 48 u" }, "text": { "fr": "Un plan et un prix détaillé, qui ne bouge plus ensuite.", "nl": "Een plan en een gedetailleerde prijs die daarna niet meer verandert." } },
-    { "title": { "fr": "Bois massif", "nl": "Massief hout" }, "text": { "fr": "Chêne, noyer et frêne issus de forêts gérées durablement.", "nl": "Eik, notelaar en es uit duurzaam beheerde bossen." } },
+    { "title": { "fr": "Bois de forêts gérées", "nl": "Hout uit beheerde bossen" }, "text": { "fr": "Chêne, noyer et frêne certifiés, huiles végétales, chutes revalorisées.", "nl": "Gecertificeerde eik, notelaar en es, plantaardige oliën, restjes hergebruikt." } },
     { "title": { "fr": "Pose par l'atelier", "nl": "Plaatsing door het atelier" }, "text": { "fr": "Pas de sous-traitance : ceux qui fabriquent posent.", "nl": "Geen onderaanneming: wie maakt, plaatst ook." } }
   ],
   "offer": {
     "kind": "services",
     "title": { "fr": "Ce que nous fabriquons", "nl": "Wat we maken" },
-    "intro": { "fr": "Tout est dessiné pour votre pièce et fabriqué dans notre atelier de Forest.", "nl": "Alles wordt ontworpen voor uw ruimte en gemaakt in ons atelier in Vorst." },
+    "intro": { "fr": "Tout est dessiné pour votre pièce et fabriqué dans notre atelier de Forest. La visite et le devis sont gratuits.", "nl": "Alles wordt ontworpen voor uw ruimte en gemaakt in ons atelier in Vorst. Het bezoek en de offerte zijn gratis." },
     "groups": [
-      { "name": { "fr": "Cuisines", "nl": "Keukens" }, "items": [
-        { "name": { "fr": "Façades et plans de travail", "nl": "Fronten en werkbladen" }, "desc": { "fr": "Au centimètre près, en bois massif", "nl": "Op de centimeter, in massief hout" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
-        { "name": { "fr": "Îlot central", "nl": "Kookeiland" }, "desc": { "fr": "Rangements, coin repas, plaque intégrée", "nl": "Opbergruimte, eethoek, ingebouwde kookplaat" }, "price": { "fr": "sur devis", "nl": "op offerte" } }
-      ] },
-      { "name": { "fr": "Escaliers", "nl": "Trappen" }, "items": [
-        { "name": { "fr": "Escalier droit ou quart tournant", "nl": "Rechte trap of kwarttrap" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
-        { "name": { "fr": "Escalier suspendu", "nl": "Zwevende trap" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
-        { "name": { "fr": "Rénovation de marches", "nl": "Renovatie van treden" }, "price": { "fr": "dès 90 € la marche", "nl": "vanaf 90 € per trede" } }
-      ] },
-      { "name": { "fr": "Rangements", "nl": "Opbergen" }, "items": [
-        { "name": { "fr": "Dressing et placard sous pente", "nl": "Dressing en kast onder schuin dak" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
-        { "name": { "fr": "Bibliothèque murale", "nl": "Wandboekenkast" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
-        { "name": { "fr": "Petites réparations", "nl": "Kleine herstellingen" }, "desc": { "fr": "Tiroir qui coince, porte qui frotte", "nl": "Klemmende lade, schurende deur" }, "price": { "fr": "dès 65 €", "nl": "vanaf 65 €" } }
-      ] }
+      {
+        "name": { "fr": "Cuisines", "nl": "Keukens" },
+        "items": [
+          {
+            "name": { "fr": "Cuisines sur mesure", "nl": "Keukens op maat" },
+            "desc": { "fr": "De la première mesure à la dernière poignée, une cuisine dessinée pour votre façon de cuisiner.", "nl": "Van de eerste meting tot de laatste handgreep: een keuken ontworpen voor uw manier van koken." },
+            "price": { "fr": "sur devis", "nl": "op offerte" },
+            "time": { "fr": "4 à 6 semaines", "nl": "4 tot 6 weken" },
+            "slug": { "fr": "cuisines-sur-mesure", "nl": "keukens-op-maat" },
+            "text": [
+              { "fr": "Hauteur du plan de travail, place des tiroirs, éclairage, coin repas : nous partons de vos gestes, pas d'un catalogue. Lors de la visite, nous mesurons la pièce au millimètre et nous regardons comment la lumière y entre.", "nl": "Hoogte van het werkblad, plaats van de lades, verlichting, eethoek: we vertrekken van uw gewoontes, niet van een catalogus. Tijdens het bezoek meten we de ruimte op de millimeter en kijken we hoe het licht binnenvalt." },
+              { "fr": "Vous recevez sous 48 h un plan en trois dimensions et un devis détaillé. Les façades et le plan de travail sont fabriqués à l'atelier en chêne, noyer ou frêne massif, puis notre équipe pose la cuisine en deux à quatre jours.", "nl": "Binnen 48 uur krijgt u een driedimensionaal plan en een gedetailleerde offerte. De fronten en het werkblad worden in het atelier gemaakt uit massieve eik, notelaar of es, daarna plaatst ons team de keuken in twee tot vier dagen." }
+            ],
+            "points": [
+              { "fr": "Visite et plan 3D gratuits", "nl": "Gratis bezoek en 3D-plan" },
+              { "fr": "Bois massif de forêts gérées durablement", "nl": "Massief hout uit duurzaam beheerde bossen" },
+              { "fr": "Électroménager intégré et raccordé", "nl": "Ingebouwde en aangesloten huishoudtoestellen" },
+              { "fr": "Pose et nettoyage par l'atelier", "nl": "Plaatsing en opkuis door het atelier" }
+            ],
+            "image": "cuisine-ilot",
+            "image_alt": { "fr": "Grande cuisine lumineuse avec îlot, Forest", "nl": "Grote lichte keuken met eiland, Vorst" }
+          },
+          { "name": { "fr": "Plans de travail", "nl": "Werkbladen" }, "desc": { "fr": "Remplacement en bois massif huilé", "nl": "Vervanging door geolied massief hout" }, "price": { "fr": "sur devis", "nl": "op offerte" } }
+        ]
+      },
+      {
+        "name": { "fr": "Escaliers", "nl": "Trappen" },
+        "items": [
+          {
+            "name": { "fr": "Escaliers neufs", "nl": "Nieuwe trappen" },
+            "desc": { "fr": "Droit, quart tournant ou suspendu : un escalier solide et silencieux pour des décennies.", "nl": "Recht, kwartdraai of zwevend: een stevige en stille trap voor tientallen jaren." },
+            "price": { "fr": "sur devis", "nl": "op offerte" },
+            "time": { "fr": "3 à 5 semaines", "nl": "3 tot 5 weken" },
+            "slug": { "fr": "escaliers-neufs", "nl": "nieuwe-trappen" },
+            "text": [
+              { "fr": "Nous calculons chaque marche pour un pas confortable, en tenant compte de la hauteur sous plafond et de la place disponible. Vous choisissez l'essence, la finition et le garde-corps, en bois, en acier ou en verre.", "nl": "We berekenen elke trede voor een comfortabele stap, rekening houdend met de plafondhoogte en de beschikbare ruimte. U kiest de houtsoort, de afwerking en de leuning, in hout, staal of glas." },
+              { "fr": "L'escalier est entièrement assemblé à l'atelier pour vérifier chaque assemblage, puis démonté et posé chez vous en une à deux journées. Pas de grincement : les marches sont collées et vissées.", "nl": "De trap wordt volledig in het atelier samengesteld om elke verbinding te controleren, daarna gedemonteerd en bij u geplaatst in één à twee dagen. Geen gekraak: de treden worden gelijmd en geschroefd." }
+            ],
+            "points": [
+              { "fr": "Calcul des marches sur mesure", "nl": "Treden op maat berekend" },
+              { "fr": "Garde-corps bois, acier ou verre", "nl": "Leuning in hout, staal of glas" },
+              { "fr": "Montage à blanc à l'atelier", "nl": "Proefmontage in het atelier" },
+              { "fr": "Pose en une à deux journées", "nl": "Plaatsing in één à twee dagen" }
+            ],
+            "image": "escalier-suspendu",
+            "image_alt": { "fr": "Escalier suspendu avec garde-corps en acier, Woluwe", "nl": "Zwevende trap met stalen leuning, Woluwe" }
+          },
+          {
+            "name": { "fr": "Rénovation d'escaliers", "nl": "Renovatie van trappen" },
+            "desc": { "fr": "Des marches qui grincent ou s'usent, reprises sans tout démonter.", "nl": "Krakende of versleten treden, hersteld zonder alles af te breken." },
+            "price": { "fr": "dès 90 € la marche", "nl": "vanaf 90 € per trede" },
+            "time": { "fr": "1 à 3 jours", "nl": "1 tot 3 dagen" },
+            "slug": { "fr": "renovation-escaliers", "nl": "renovatie-trappen" },
+            "text": [
+              { "fr": "Un vieil escalier en bois a souvent une belle structure. Nous resserrons les assemblages qui grincent, nous remplaçons les marches trop usées et nous ponçons le reste avant de le huiler ou de le vernir.", "nl": "Een oude houten trap heeft vaak een mooie structuur. We zetten krakende verbindingen vast, vervangen te versleten treden en schuren de rest voordat we hem oliën of vernissen." },
+              { "fr": "La plupart des rénovations se font en une à trois journées, pendant lesquelles l'étage reste accessible. Nous protégeons les sols et nous aspirons la poussière chaque soir.", "nl": "De meeste renovaties duren één tot drie dagen, en de verdieping blijft al die tijd bereikbaar. We beschermen de vloeren en zuigen elke avond het stof op." }
+            ],
+            "points": [
+              { "fr": "Diagnostic gratuit sur place", "nl": "Gratis diagnose ter plaatse" },
+              { "fr": "Grincements supprimés", "nl": "Gekraak verdwijnt" },
+              { "fr": "Ponçage et finition huilée ou vernie", "nl": "Schuren en afwerking met olie of vernis" },
+              { "fr": "Étage accessible pendant les travaux", "nl": "Verdieping bereikbaar tijdens de werken" }
+            ],
+            "image": "cage-escalier",
+            "image_alt": { "fr": "Cage d'escalier en bois rénovée, Etterbeek", "nl": "Gerenoveerde houten trappenhal, Etterbeek" }
+          }
+        ]
+      },
+      {
+        "name": { "fr": "Rangements", "nl": "Opbergen" },
+        "items": [
+          { "name": { "fr": "Dressing et placard sous pente", "nl": "Dressing en kast onder schuin dak" }, "desc": { "fr": "Chaque centimètre utilisé, même sous les combles", "nl": "Elke centimeter benut, ook onder het dak" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
+          { "name": { "fr": "Bibliothèque murale", "nl": "Wandboekenkast" }, "desc": { "fr": "Du sol au plafond, avec échelle si besoin", "nl": "Van vloer tot plafond, met ladder indien nodig" }, "price": { "fr": "sur devis", "nl": "op offerte" } },
+          { "name": { "fr": "Petites réparations", "nl": "Kleine herstellingen" }, "desc": { "fr": "Tiroir qui coince, porte qui frotte", "nl": "Klemmende lade, schurende deur" }, "price": { "fr": "dès 65 €", "nl": "vanaf 65 €" } }
+        ]
+      }
     ]
   },
   "about": {
     "title": { "fr": "Un atelier, une équipe, du premier croquis à la pose", "nl": "Eén atelier, één team, van schets tot plaatsing" },
     "text": [
       { "fr": "Nous venons chez vous, gratuitement, pour prendre les mesures et comprendre votre besoin. Vous recevez un plan et un devis détaillé sous 48 h.", "nl": "We komen gratis bij u langs om de maten te nemen en uw wensen te begrijpen. Binnen 48 uur krijgt u een plan en een gedetailleerde offerte." },
-      { "fr": "Tout est fabriqué dans notre atelier de Forest, puis notre équipe pose et nettoie le chantier. Vous n'avez rien à faire.", "nl": "Alles wordt gemaakt in ons atelier in Vorst, daarna plaatst ons team alles en ruimt de werf op. U hoeft niets te doen." }
+      { "fr": "Tout est fabriqué dans notre atelier de Forest avec du bois de forêts gérées, puis notre équipe pose et nettoie le chantier. Les chutes deviennent planches à découper et petits objets pour notre boutique.", "nl": "Alles wordt gemaakt in ons atelier in Vorst met hout uit beheerde bossen, daarna plaatst ons team alles en ruimt de werf op. Restjes worden snijplanken en kleine voorwerpen voor onze winkel." }
     ],
     "image": "about",
     "image_alt": { "fr": "Outils de menuiserie accrochés au mur de l'atelier", "nl": "Schrijnwerkersgereedschap aan de muur van het atelier" },
@@ -101,50 +163,58 @@
   "reviews": {
     "google_url": "",
     "items": [
-      { "author": "Marc D.", "rating": 5, "source": "Google", "text": { "fr": "Devis reçu en deux jours, prix respecté au centime, et une cuisine magnifique.", "nl": "Offerte binnen twee dagen, prijs tot op de cent gerespecteerd, en een prachtige keuken." } },
-      { "author": "Lies M.", "rating": 5, "source": "Google", "text": { "fr": "Notre vieil escalier grinçait depuis des années : il est comme neuf.", "nl": "Onze oude trap kraakte al jaren: hij is weer als nieuw." } },
-      { "author": "Karim T.", "rating": 5, "source": "Google", "text": { "fr": "Une équipe soigneuse qui laisse le chantier propre. Je recommande.", "nl": "Een zorgvuldig team dat de werf netjes achterlaat. Aanrader." } }
+      { "author": "Marc D.", "rating": 5, "text": { "fr": "Devis reçu en deux jours, prix respecté au centime, et une cuisine magnifique.", "nl": "Offerte binnen twee dagen, prijs tot op de cent gerespecteerd, en een prachtige keuken." } },
+      { "author": "Lies M.", "rating": 5, "text": { "fr": "Notre vieil escalier grinçait depuis des années : il est comme neuf.", "nl": "Onze oude trap kraakte al jaren: hij is weer als nieuw." } },
+      { "author": "Karim T.", "rating": 5, "text": { "fr": "Une équipe soigneuse qui laisse le chantier propre. Je recommande.", "nl": "Een zorgvuldig team dat de werf netjes achterlaat. Aanrader." } }
     ]
   },
   "shop": {
     "intro": { "fr": "De petits objets en bois massif, faits avec les chutes de nos chantiers.", "nl": "Kleine voorwerpen in massief hout, gemaakt met restjes van onze werven." },
     "note": { "fr": "Retrait gratuit à l'atelier de Forest, ou livraison à Bruxelles (7 €) sous 5 jours ouvrables.", "nl": "Gratis afhalen in het atelier in Vorst, of levering in Brussel (7 €) binnen 5 werkdagen." },
     "items": [
-      { "name": { "fr": "Planche à découper en chêne", "nl": "Snijplank in eik" }, "desc": { "fr": "40 × 25 cm, huilée, pièce unique", "nl": "40 × 25 cm, geolied, uniek exemplaar" }, "price": "49 €", "image": "cuisine-bois", "buy_url": "https://buy.stripe.com/exemple-planche", "badge": { "fr": "Pièce unique", "nl": "Uniek" } },
-      { "name": { "fr": "Étagère murale en noyer", "nl": "Wandplank in notelaar" }, "desc": { "fr": "80 cm, fixations invisibles fournies", "nl": "80 cm, onzichtbare bevestiging inbegrepen" }, "price": "120 €", "image": "about", "buy_url": "https://buy.stripe.com/exemple-etagere" },
-      { "name": { "fr": "Bon cadeau atelier", "nl": "Cadeaubon atelier" }, "desc": { "fr": "Valable 1 an sur tous nos travaux", "nl": "1 jaar geldig op al onze werken" }, "price": { "fr": "dès 50 €", "nl": "vanaf 50 €" }, "image": "cuisine-claire", "buy_url": "https://buy.stripe.com/exemple-bon" }
+      { "name": { "fr": "Planche à découper en chêne", "nl": "Snijplank in eik" }, "desc": { "fr": "40 × 25 cm, huilée, pièce unique", "nl": "40 × 25 cm, geolied, uniek exemplaar" }, "price": "49 €", "image": "cuisine-bois", "image_alt": { "fr": "Bois de chêne huilé, comme celui de la planche", "nl": "Geolied eikenhout, zoals dat van de snijplank" }, "buy_url": "", "badge": { "fr": "Pièce unique", "nl": "Uniek" } },
+      { "name": { "fr": "Étagère murale en noyer", "nl": "Wandplank in notelaar" }, "desc": { "fr": "80 cm, fixations invisibles fournies", "nl": "80 cm, onzichtbare bevestiging inbegrepen" }, "price": "120 €", "image": "about", "image_alt": { "fr": "L'atelier où les étagères sont fabriquées", "nl": "Het atelier waar de wandplanken gemaakt worden" }, "buy_url": "" },
+      { "name": { "fr": "Bon cadeau atelier", "nl": "Cadeaubon atelier" }, "desc": { "fr": "Valable 1 an sur tous nos travaux", "nl": "1 jaar geldig op al onze werken" }, "price": { "fr": "dès 50 €", "nl": "vanaf 50 €" }, "image": "cuisine-claire", "image_alt": { "fr": "Cuisine en frêne clair réalisée par l'atelier", "nl": "Keuken in licht essenhout, gemaakt door het atelier" }, "buy_url": "" }
     ]
   },
   "extra_pages": [
     {
-      "key": "cuisines",
-      "label": { "fr": "Cuisines", "nl": "Keukens" },
-      "slug": { "fr": "cuisines-sur-mesure", "nl": "keukens-op-maat" },
-      "title": { "fr": "Cuisines sur mesure en bois massif", "nl": "Keukens op maat in massief hout" },
-      "intro": { "fr": "De la première mesure à la dernière poignée, une cuisine dessinée pour votre pièce et votre façon de cuisiner.", "nl": "Van de eerste meting tot de laatste handgreep: een keuken ontworpen voor uw ruimte en uw manier van koken." },
-      "image": "cuisine-ilot",
-      "image_alt": { "fr": "Cuisine ouverte lumineuse avec îlot", "nl": "Lichte open keuken met eiland" },
+      "key": "atelier",
+      "label": { "fr": "L'atelier", "nl": "Het atelier" },
+      "slug": { "fr": "notre-atelier", "nl": "ons-atelier" },
+      "title": { "fr": "Un atelier de quartier, du bois qui a une histoire", "nl": "Een buurtatelier, hout met een verhaal" },
+      "intro": { "fr": "Chêne Clair travaille à Forest depuis 2014. Voici comment nous choisissons le bois et comment nous menons un chantier.", "nl": "Chêne Clair werkt sinds 2014 in Vorst. Zo kiezen we ons hout en zo pakken we een werf aan." },
+      "image": "cuisine-claire",
+      "image_alt": { "fr": "Cuisine en frêne clair fabriquée à l'atelier", "nl": "Keuken in licht essenhout, gemaakt in het atelier" },
       "sections": [
-        { "title": { "fr": "Pensée pour votre façon de cuisiner", "nl": "Ontworpen voor uw manier van koken" }, "text": [{ "fr": "Hauteur du plan de travail, place des tiroirs, éclairage : nous partons de vos gestes, pas d'un catalogue.", "nl": "Hoogte van het werkblad, plaats van de lades, verlichting: we vertrekken van uw gewoontes, niet van een catalogus." }], "image": "cuisine-claire", "image_alt": { "fr": "Cuisine en frêne clair", "nl": "Keuken in licht essenhout" } },
-        { "title": { "fr": "Des bois qui vieillissent bien", "nl": "Hout dat mooi ouder wordt" }, "text": [{ "fr": "Chêne, noyer ou frêne, huilés ou vernis : nous vous montrons les échantillons chez vous, à la lumière de votre pièce.", "nl": "Eik, notelaar of es, geolied of gevernist: we tonen u de stalen bij u thuis, in het licht van uw ruimte." }], "image": "cuisine-bois", "image_alt": { "fr": "Cuisine rustique en bois", "nl": "Rustieke houten keuken" } }
-      ]
-    },
-    {
-      "key": "escaliers",
-      "label": { "fr": "Escaliers", "nl": "Trappen" },
-      "slug": { "fr": "escaliers-bois", "nl": "houten-trappen" },
-      "title": { "fr": "Escaliers en bois, neufs ou rénovés", "nl": "Houten trappen, nieuw of gerenoveerd" },
-      "intro": { "fr": "Droit, quart tournant, suspendu : un escalier solide, silencieux et beau pour des décennies.", "nl": "Recht, kwartdraai, zwevend: een stevige, stille en mooie trap voor tientallen jaren." },
-      "sections": [
-        { "title": { "fr": "Escaliers neufs", "nl": "Nieuwe trappen" }, "text": [{ "fr": "Nous calculons chaque marche pour un pas confortable, puis tout est assemblé à l'atelier avant la pose.", "nl": "We berekenen elke trede voor een comfortabele stap; alles wordt in het atelier samengesteld vóór de plaatsing." }], "image": "escalier-suspendu", "image_alt": { "fr": "Escalier suspendu", "nl": "Zwevende trap" } },
-        { "title": { "fr": "Rénovation", "nl": "Renovatie" }, "text": [{ "fr": "Marches qui grincent ou usées : nous les reprenons sans tout démonter, souvent en une journée.", "nl": "Krakende of versleten treden: we herstellen ze zonder alles af te breken, vaak in één dag." }], "image": "cage-escalier", "image_alt": { "fr": "Cage d'escalier rénovée", "nl": "Gerenoveerde trappenhal" } }
+        {
+          "title": { "fr": "Du bois choisi, des chutes qui servent", "nl": "Gekozen hout, restjes die dienen" },
+          "text": [
+            { "fr": "Notre chêne, notre noyer et notre frêne viennent de forêts gérées durablement en Belgique et en France. Nous les finissons à l'huile végétale, sans solvant.", "nl": "Onze eik, notelaar en es komen uit duurzaam beheerde bossen in België en Frankrijk. We werken ze af met plantaardige olie, zonder solventen." },
+            { "fr": "Rien ne part à la benne : les chutes deviennent planches à découper, étagères et petits objets, vendus dans notre boutique.", "nl": "Niets belandt in de container: restjes worden snijplanken, wandplanken en kleine voorwerpen, te koop in onze winkel." }
+          ],
+          "image": "cuisine-bois",
+          "image_alt": { "fr": "Façades de cuisine en bois massif huilé", "nl": "Keukenfronten in geolied massief hout" }
+        },
+        {
+          "title": { "fr": "Un chantier tenu, du premier jour au dernier", "nl": "Een werf onder controle, van dag één tot de laatste dag" },
+          "text": [
+            { "fr": "Avant de commencer, nous protégeons les sols et les meubles. Chaque soir, nous rangeons et nous aspirons. Le dernier jour, nous faisons le tour du chantier avec vous.", "nl": "Voor we beginnen, beschermen we vloeren en meubels. Elke avond ruimen we op en zuigen we stof. Op de laatste dag lopen we samen met u de werf rond." },
+            { "fr": "Vous avez un seul numéro à appeler pendant toute la durée des travaux, et c'est celui de la personne qui a dessiné votre projet.", "nl": "U heeft één nummer om te bellen tijdens de hele werf, en dat is het nummer van wie uw project heeft ontworpen." }
+          ],
+          "image": "escalier",
+          "image_alt": { "fr": "Escalier en chêne massif posé par l'atelier", "nl": "Trap in massieve eik, geplaatst door het atelier" }
+        }
       ]
     }
   ],
   "faq": [
     { "q": { "fr": "La visite et le devis sont-ils payants ?", "nl": "Zijn het bezoek en de offerte betalend?" }, "a": { "fr": "Non, la visite et le devis sont gratuits et sans engagement.", "nl": "Nee, het bezoek en de offerte zijn gratis en vrijblijvend." } },
     { "q": { "fr": "Combien de temps pour une cuisine ?", "nl": "Hoe lang duurt een keuken?" }, "a": { "fr": "Comptez 4 à 6 semaines de fabrication, puis 2 à 4 jours de pose.", "nl": "Reken op 4 tot 6 weken productie, daarna 2 tot 4 dagen plaatsing." } },
-    { "q": { "fr": "Travaillez-vous en dehors de Bruxelles ?", "nl": "Werkt u ook buiten Brussel?" }, "a": { "fr": "Oui, jusqu'à 30 km de l'atelier, dans le Brabant wallon et flamand.", "nl": "Ja, tot 30 km van het atelier, in Waals- en Vlaams-Brabant." } }
+    { "q": { "fr": "Travaillez-vous en dehors de Bruxelles ?", "nl": "Werkt u ook buiten Brussel?" }, "a": { "fr": "Oui, jusqu'à 30 km de l'atelier, dans le Brabant wallon et flamand.", "nl": "Ja, tot 30 km van het atelier, in Waals- en Vlaams-Brabant." } },
+    { "q": { "fr": "D'où vient votre bois ?", "nl": "Waar komt uw hout vandaan?" }, "a": { "fr": "De forêts gérées durablement en Belgique et en France. Nous vous montrons les échantillons chez vous, à la lumière de votre pièce.", "nl": "Uit duurzaam beheerde bossen in België en Frankrijk. We tonen u de stalen bij u thuis, in het licht van uw ruimte." } },
+    { "q": { "fr": "Comment se passe le paiement ?", "nl": "Hoe verloopt de betaling?" }, "a": { "fr": "Un acompte de 30 % à la commande, le solde à la fin de la pose, après le tour du chantier avec vous.", "nl": "Een voorschot van 30 % bij de bestelling, het saldo na de plaatsing, nadat we samen de werf hebben rondgelopen." } },
+    { "q": { "fr": "Vos travaux sont-ils garantis ?", "nl": "Zijn uw werken gewaarborgd?" }, "a": { "fr": "Oui, nos fabrications sont garanties dix ans, la quincaillerie selon la garantie du fabricant.", "nl": "Ja, onze maakwerken hebben tien jaar garantie, het beslag volgens de garantie van de fabrikant." } }
   ],
   "hours": { "mon": "08:00-17:00", "tue": "08:00-17:00", "wed": "08:00-17:00", "thu": "08:00-17:00", "fri": "08:00-16:00", "sat": "", "sun": "", "note": { "fr": "Visites chez vous sur rendez-vous, aussi le samedi matin.", "nl": "Bezoeken bij u thuis op afspraak, ook op zaterdagochtend." } },
   "areas": ["Forest", "Uccle", "Ixelles", "Saint-Gilles", "Etterbeek", "Woluwe", "Schaerbeek", "Anderlecht", "Waterloo", "Linkebeek"],

@@ -32,13 +32,13 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       const pay = await one<any>(env, 'SELECT * FROM payments WHERE id = ?', String(f.get('id') || ''));
       if (!pay) return go('erreur', 'Paiement introuvable.');
       await paymentPaid(env, pay.id, 'test-admin');
-      return go('ok', `Mode test : paiement de ${euro(pay.amount)} simulé.`);
+      return go('ok', `Mode test : paiement de ${euro(pay.amount)} simulé.`);
     }
     if (action === 'simulate_month') {
       const p = await one<any>(env, 'SELECT * FROM projects WHERE id = ?', String(f.get('project') || ''));
-      if (!p) return go('erreur', 'Projet introuvable.');
+      if (!p) return go('erreur', 'Commande introuvable.');
       await subscriptionRenewed(env, p.id, SUBSCRIPTION.monthly, `test-${Date.now()}`);
-      return go('ok', `Mode test : mois de Tranquillité (${euro(SUBSCRIPTION.monthly)}) simulé.`);
+      return go('ok', `Mode test : mois de Tranquillité (${euro(SUBSCRIPTION.monthly)}) simulé.`);
     }
     return go('erreur', 'Action inconnue.');
   } catch (e: any) {

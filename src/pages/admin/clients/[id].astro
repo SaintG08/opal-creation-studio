@@ -1,172 +1,421 @@
 ---
-// One client's file: project status, payments (validate a bank transfer, remind), Tranquillité on/off,
-// access to the delivered site, the production brief for Claude Code, files and history.
+// One order: the live preview in a device frame, the full brief (structure, colours, logo), the agent in
+// charge of the dossier and of each job, status, payments, Tranquillité, access to the delivered site,
+// the production brief for Claude Code, files and history.
 import Console from '../../../layouts/Console.astro';
-import Steps from '../../../components/ui/Steps.astro';
+import '../_styles/admin.css';
+import StatusBadge from '../../../components/ui/StatusBadge.astro';
+import DeviceFrame from '../../../components/ui/DeviceFrame.astro';
 import { getEnv, isDev } from '../../../lib/env';
 import { one, all, parseList } from '../../../lib/db';
 import { PLANS, SUBSCRIPTION, THEMES, euro, isPlan } from '../../../lib/pricing';
-import { STATUS_LABEL, PAY_LABEL, SUB_LABEL } from '../../../lib/workflow';
+import { STATUS_LABEL, PAY_LABEL, STEPS, stepIndex, subActive, expireSubscriptions } from '../../../lib/workflow';
+import { KIND_LABEL, parseKinds, projectProgress, type AgentKind } from '../../../lib/agents';
+import { parseLayout, splitColors } from '../../../lib/order';
 import { productionBrief } from '../../../lib/brief';
 import { ago, dateFr } from '../../../lib/clientData';
-import { Copy, Download, ExternalLink, Mail, FileText, Image, ShieldCheck, KeyRound } from '@lucide/astro';
+import { Check, Copy, Download, ExternalLink, Mail, FileText, Image, ShieldCheck, KeyRound, Bot, Phone, Eye, History, ClipboardList, Wallet } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
 const dev = isDev(env);
+await expireSubscriptions(env);
 const p = await one<any>(env, 'SELECT * FROM projects WHERE id = ?', Astro.params.id);
-if (!p) return Astro.redirect('/admin/clients?erreur=' + encodeURIComponent('Projet introuvable.'));
-const [c, payments, files, events, openTasks, finalTask] = await Promise.all([
+if (!p) return Astro.redirect('/admin/clients?erreur=' + encodeURIComponent('Commande introuvable.'));
+const [c, payments, files, events, openTasks, finalTask, agentRows] = await Promise.all([
   one<any>(env, 'SELECT * FROM clients WHERE id = ?', p.client_id),
   all<any>(env, 'SELECT * FROM payments WHERE project_id = ? ORDER BY created_at', p.id),
   all<any>(env, 'SELECT * FROM files WHERE project_id = ? ORDER BY created_at DESC', p.id),
   all<any>(env, 'SELECT * FROM events WHERE project_id = ? ORDER BY created_at DESC LIMIT 25', p.id),
-  all<any>(env, "SELECT * FROM tasks WHERE project_id = ? AND stage IN ('validation', 'agents') ORDER BY created_at", p.id),
+  all<any>(env, `SELECT tasks.*, agents.name AS agent_name FROM tasks LEFT JOIN agents ON agents.id = tasks.agent_id
+    WHERE tasks.project_id = ? AND tasks.stage IN ('validation', 'agents') ORDER BY tasks.created_at`, p.id),
   one<any>(env, "SELECT * FROM tasks WHERE project_id = ? AND kind = 'final' AND stage = 'agents' ORDER BY created_at DESC", p.id),
+  all<any>(env, 'SELECT id, name, role, kinds, active FROM agents ORDER BY active DESC, name COLLATE NOCASE'),
 ]);
+const agents = agentRows.map((a) => ({ id: a.id as string, name: a.name as string, role: a.role as string, kinds: parseKinds(a.kinds), active: !!a.active }));
+const activeAgents = agents.filter((a) => a.active);
+const dossierAgent = agents.find((a) => a.id === p.agent_id) || null;
+
 const plan = isPlan(p.plan) ? PLANS[p.plan] : null;
-const theme = THEMES.find((t) => t.id === p.theme);
+const themeName = THEMES.find((t) => t.id === p.theme)?.name || (p.theme === 'canopee' ? 'Canopée' : p.theme || '—');
+const layout = parseLayout(p.layout, p.theme);
+const HERO: Record<string, string> = { split: 'Image et texte côte à côte', bleed: 'Grande image plein cadre', center: 'Texte centré' };
+const SHAPE: Record<string, string> = { square: 'Angles droits', soft: 'Angles adoucis', round: 'Formes arrondies' };
+const MOOD: Record<string, string> = { calme: 'Calme, animations discrètes', vive: 'Vive, plus d\'animations' };
+const colors = splitColors(p.colors);
+const accent2 = /^#[0-9a-f]{6}$/i.test(String(p.accent2 || '')) ? String(p.accent2).toLowerCase() : null;
+const logo = p.logo_file_id ? files.find((f) => f.id === p.logo_file_id) || null : null;
 const brief = productionBrief(p, c, files, finalTask);
 const paid = payments.filter((x) => x.status === 'paye' && x.kind !== 'abonnement').reduce((n, x) => n + x.amount, 0);
 const subPaid = payments.filter((x) => x.status === 'paye' && x.kind === 'abonnement').reduce((n, x) => n + x.amount, 0);
-const slug = String(c?.company || c?.name || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const paidPct = Math.min(100, Math.round((paid / Math.max(1, p.site_price || 1)) * 100));
+const slug = String(c?.company || c?.name || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+const title = c?.company || c?.name || 'Client';
+
+// what can be shown in the frame: the latest stage first
+const sources = [
+  p.live_url && { id: 'live', label: 'Site en ligne', src: p.live_url },
+  p.final_url && { id: 'final', label: 'Site final', src: p.final_url },
+  p.preview_url && { id: 'preview', label: 'Aperçu', src: p.preview_url },
+  !p.preview_url && p.status !== 'brouillon' && { id: 'board', label: 'Planche d\'aperçu', src: `/apercu/${p.id}` },
+].filter(Boolean) as { id: string; label: string; src: string }[];
+
+const brief_rows: [string, string][] = [
+  ['Secteur', p.sector || '—'],
+  ['Objectif', p.objective || '—'],
+  ['Délai', p.deadline || '—'],
+  ['Site actuel', p.current_site || 'Aucun'],
+  ['Nom de domaine', p.domain || 'À définir'],
+  ['Inspirations', p.inspiration || '—'],
+];
+// one measure of progress for the whole admin (the same as on the Agents page)
+const progressPct = Math.round(projectProgress(p.status) * 100);
+const step = stepIndex(p.status);
+const SUB_FREE = ['aucun', 'resilie', null, undefined, ''];
 ---
-<Console area="admin" title={c?.company || c?.name || 'Client'} heading={c?.company || c?.name || 'Client'} lead={`${c?.name} · ${c?.email}${c?.phone ? ` · ${c.phone}` : ''} · client depuis le ${dateFr(p.created_at)}`}>
+<Console area="admin" title={title} heading={title} back={{ href: '/admin/clients', label: 'Commandes' }} wide
+  lead={[c?.company ? c?.name : null, c?.email, c?.phone, `commande du ${dateFr(p.created_at)}`].filter(Boolean).join(' · ')}>
+  <Fragment slot="meta">
+    <StatusBadge kind="plan" value={p.plan} />
+    <StatusBadge kind="project" value={p.status} />
+    {(subActive(p.sub_status) || (p.sub_status && p.sub_status !== 'aucun')) && <StatusBadge kind="sub" value={p.sub_status} />}
+    {dossierAgent && <span class="badge badge-neutral"><Bot class="size-3" aria-hidden="true" />{dossierAgent.name}</span>}
+  </Fragment>
   <div slot="actions" class="flex flex-wrap gap-2">
-    <a class="btn btn-secondary btn-sm" href={`mailto:${c?.email}`}><Mail class="size-3.5" />Écrire</a>
-    {(p.preview_url || p.status !== 'brouillon') && <a class="btn btn-secondary btn-sm" href={p.preview_url || `/apercu/${p.id}`} target="_blank"><ExternalLink class="size-3.5" />Aperçu</a>}
-    {p.live_url && <a class="btn btn-secondary btn-sm" href={p.live_url} target="_blank"><ExternalLink class="size-3.5" />Site en ligne</a>}
+    {c?.email && <a class="btn btn-secondary btn-sm" href={`mailto:${c.email}`}><Mail class="size-3.5" aria-hidden="true" />Écrire</a>}
+    {c?.phone && <a class="btn btn-secondary btn-sm" href={`tel:${String(c.phone).replace(/[^\d+]/g, '')}`}><Phone class="size-3.5" aria-hidden="true" />Appeler</a>}
   </div>
 
-  <div class="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-    <div class="grid content-start gap-5">
-      <section class="card p-6">
-        <Steps status={p.status} />
-        <form method="POST" action="/api/admin/project" class="mt-6 flex flex-wrap items-end gap-2 border-t border-line pt-5">
-          <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="status" />
-          <div class="min-w-56 flex-1"><label class="label" for="status">Changer le statut à la main</label>
-            <select class="select" id="status" name="status">{Object.entries(STATUS_LABEL).map(([k, v]) => <option value={k} selected={k === p.status}>{v}</option>)}</select></div>
-          <button class="btn btn-secondary" type="submit">Appliquer</button>
-        </form>
-        <p class="mt-2 text-[12px] text-faint">À utiliser pour corriger une situation : le parcours normal avance tout seul avec tes validations et les paiements.</p>
+  <section class="card mb-5" aria-labelledby="preview-title">
+    <div class="card-head">
+      <h2 id="preview-title" class="card-title flex items-center gap-2"><Eye class="size-4" aria-hidden="true" />Aperçu du site</h2>
+      {sources.length > 1 && (
+        <div class="tabs tabs-sm fin-js-only" role="group" aria-label="Version affichée" data-preview-switch>
+          {sources.map((s, i) => <button type="button" class="tab" aria-pressed={i === 0 ? 'true' : 'false'} data-src={s.src} data-label={s.label}>{s.label}</button>)}
+        </div>
+      )}
+    </div>
+    <div class="card-body">
+      {sources.length ? (
+        <DeviceFrame id="client-preview" src={sources[0].src} title={`${sources[0].label} du site de ${title}`} height="min(72vh, 640px)" openLabel="Ouvrir" />
+      ) : (
+        <div class="empty">
+          <span class="empty-icon"><Eye class="size-6" aria-hidden="true" /></span>
+          <p class="empty-title">Pas encore d'aperçu</p>
+          <p class="empty-text">L'aperçu s'affichera ici dès que le client aura confirmé son adresse e-mail.</p>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+    <div class="grid grid-cols-1 min-w-0 gap-5">
+      <section class="card" aria-labelledby="cdc-title">
+        <div class="card-head">
+          <h2 id="cdc-title" class="card-title flex items-center gap-2"><ClipboardList class="size-4" aria-hidden="true" />Cahier des charges</h2>
+          <span class="text-[12.5px] text-muted">Réponses du configurateur</span>
+        </div>
+        <div class="card-body">
+          <dl class="dl">
+            <dt>Niveau</dt><dd>{plan ? `${plan.name} · ${euro(p.site_price || plan.site)}` : p.plan}</dd>
+            <dt>Thème</dt><dd>{themeName}</dd>
+            <dt>Structure</dt><dd>{HERO[layout.hero]} · {SHAPE[layout.shape]} · {MOOD[layout.mood]}</dd>
+            <dt>Couleurs</dt>
+            <dd>
+              <span class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {colors.accent && <span class="inline-flex items-center gap-1.5"><span class="size-5 rounded-md border border-line" style={`background:${colors.accent}`} aria-hidden="true"></span><span class="font-mono text-[12.5px]">{colors.accent}</span><span class="text-[12px] text-muted">principale</span></span>}
+                {accent2 && <span class="inline-flex items-center gap-1.5"><span class="size-5 rounded-md border border-line" style={`background:${accent2}`} aria-hidden="true"></span><span class="font-mono text-[12.5px]">{accent2}</span><span class="text-[12px] text-muted">accent</span></span>}
+                {!colors.accent && !accent2 && !colors.note && <span class="text-muted">À proposer d'après le métier</span>}
+              </span>
+              {colors.note && <span class="mt-1 block text-ink-2">{colors.note}</span>}
+            </dd>
+            <dt>Logo</dt>
+            <dd>
+              {logo ? (
+                <a href={`/api/files/${logo.id}`} target="_blank" rel="noopener" class="group inline-flex max-w-full items-center gap-3 rounded-xl">
+                  <span class="grid size-20 shrink-0 place-items-center rounded-xl border border-line bg-[repeating-conic-gradient(#f2f5f3_0_25%,#fff_0_50%)] bg-[length:12px_12px] p-2">
+                    <img src={`/api/files/${logo.id}`} alt={`Logo de ${title}`} class="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block truncate text-[13px] group-hover:underline">{logo.name}</span>
+                    <span class="block text-[12px] text-muted">{String(logo.type || '').replace('image/', '').replace('svg+xml', 'svg').toUpperCase()} · {Math.max(1, Math.round((logo.size || 0) / 1024))}&nbsp;Ko</span>
+                  </span>
+                </a>
+              ) : <span class="text-muted">Pas de logo envoyé</span>}
+            </dd>
+            <dt>Pages</dt><dd>{parseList(p.pages).join(', ') || '—'}</dd>
+            <dt>Fonctions</dt><dd>{parseList(p.features).join(', ') || 'Aucune'}</dd>
+            <dt>Langues du site</dt><dd>{parseList(p.languages).join(', ') || '—'}</dd>
+            <dt>Langue d'échange</dt><dd>{c?.lang || 'Français'}</dd>
+            <dt>{SUBSCRIPTION.name}</dt><dd>{p.sub_wanted || subActive(p.sub_status) ? 'Choisie' : 'Non choisie'}</dd>
+            {brief_rows.map(([k, v]) => <><dt>{k}</dt><dd class="whitespace-pre-line">{v}</dd></>)}
+          </dl>
+        </div>
       </section>
 
-      {openTasks.length > 0 && (
-        <section class="card-flat p-5">
-          <h2 class="text-[14px] font-semibold">En cours pour ce client</h2>
-          <ul class="mt-3 grid gap-2 text-[13.5px]">
-            {openTasks.map((t) => <li class="flex items-center justify-between gap-3"><span>{t.title}</span><a class="text-[12.5px] link" href={t.kind === 'modification' ? '/admin/demandes' : '/admin/production'}>{t.stage === 'validation' ? 'À valider' : 'En fabrication'}</a></li>)}
-          </ul>
-        </section>
-      )}
-
-      <section id="brief" class="card scroll-mt-24 p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 class="text-[15px] font-semibold">Brief de production</h2><p class="mt-0.5 text-[13px] text-muted">Prêt à coller dans Claude Code, dans le dossier du studio, pour fabriquer le site.</p></div>
+      <section id="brief" class="card scroll-mt-24" aria-labelledby="brief-title">
+        <div class="card-head">
+          <div>
+            <h2 id="brief-title" class="card-title">Brief de production</h2>
+            <p class="mt-0.5 text-[13px] text-muted">À coller dans Claude Code, dans le dossier du studio, pour fabriquer le site.</p>
+          </div>
           <div class="flex gap-2">
-            <button class="btn btn-primary btn-sm" type="button" data-copy="brief-text"><Copy class="size-3.5" /><span>Copier</span></button>
-            <button class="btn btn-secondary btn-sm" type="button" data-download="brief-text" data-name={`brief-${slug}.md`}><Download class="size-3.5" />.md</button>
+            <button class="btn btn-primary btn-sm" type="button" data-copy="#brief-text"><Copy class="size-3.5" aria-hidden="true" /><span data-copy-label>Copier</span></button>
+            <button class="btn btn-secondary btn-sm" type="button" data-download="brief-text" data-name={`brief-${slug}.md`}><Download class="size-3.5" aria-hidden="true" />.md</button>
           </div>
         </div>
-        <textarea id="brief-text" readonly aria-label="Brief de production" class="textarea mt-4 h-80 font-mono text-[12px] leading-relaxed">{brief}</textarea>
+        <div class="card-body">
+          <textarea id="brief-text" readonly aria-label="Brief de production" class="textarea h-72 font-mono text-[12px] leading-relaxed">{brief}</textarea>
+        </div>
       </section>
 
-      <section class="card overflow-hidden">
-        <h2 class="px-6 pt-6 text-[15px] font-semibold">Paiements</h2>
-        {payments.length === 0 ? <p class="px-6 pt-2 pb-6 text-[14px] text-muted">Aucun paiement demandé pour l'instant.</p> : (
-          <div class="mt-3 overflow-x-auto"><table class="table">
-            <thead><tr><th>Paiement</th><th>Montant</th><th>Statut</th><th class="text-right">Actions</th></tr></thead>
-            <tbody>
-              {payments.map((x) => (
-                <tr>
-                  <td>{PAY_LABEL[x.kind] || x.kind}<span class="block text-[12px] text-muted">{dateFr(x.paid_at || x.created_at)}{x.receipt_no ? ` · ${x.receipt_no}` : ''}</span></td>
-                  <td class="tabular-nums">{euro(x.amount)}</td>
-                  <td>{x.status === 'paye' ? <span class="badge badge-mint">Payé</span> : <span class="badge badge-butter">En attente</span>}</td>
-                  <td class="text-right">
-                    {x.status === 'paye' ? <a class="text-[12.5px] link" href={`/recu/${x.id}`} target="_blank">Reçu</a> : (
-                      <div class="flex justify-end gap-1.5">
-                        <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-ghost btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
-                        <form method="POST" action="/api/admin/payment" onsubmit="return confirm('Confirmer que ce paiement a bien été reçu (virement, espèces) ? La suite du parcours se lance.')"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="mark_paid" type="submit">Marquer payé</button></form>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+      <section class="card overflow-hidden" aria-labelledby="pay-title">
+        <div class="card-head"><h2 id="pay-title" class="card-title flex items-center gap-2"><Wallet class="size-4" aria-hidden="true" />Paiements</h2></div>
+        {payments.length === 0 ? <p class="card-body text-[14px] text-muted">Aucun paiement demandé pour l'instant.</p> : (
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th scope="col">Paiement</th><th scope="col" class="num">Montant</th><th scope="col" class="hidden sm:table-cell">Statut</th><th scope="col" class="text-right"><span class="sr-only sm:not-sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {payments.map((x) => (
+                  <tr>
+                    <td>
+                      {PAY_LABEL[x.kind] || x.kind}
+                      <span class="block text-[12px] text-muted">{dateFr(x.paid_at || x.created_at)}{x.receipt_no ? <span class="whitespace-nowrap"> · {x.receipt_no}</span> : ''}</span>
+                      <span class="mt-1.5 block sm:hidden">{x.status === 'annule' ? <span class="badge badge-off">Annulé</span> : <StatusBadge kind="payment" value={x.status} />}</span>
+                    </td>
+                    <td class="num whitespace-nowrap">{euro(x.amount)}</td>
+                    <td class="hidden sm:table-cell">{x.status === 'annule' ? <span class="badge badge-off">Annulé</span> : <StatusBadge kind="payment" value={x.status} />}</td>
+                    <td class="text-right">
+                      {x.status === 'paye' && <a class="link inline-flex min-h-11 items-center text-[12.5px]" href={`/recu/${x.id}`} target="_blank">Reçu<span class="sr-only"> {PAY_LABEL[x.kind] || x.kind}</span></a>}
+                      {x.status === 'en_attente' && (
+                        <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:justify-end">
+                          <form method="POST" action="/api/admin/payment"><input type="hidden" name="id" value={x.id} /><button class="btn btn-ghost btn-sm" name="action" value="remind" type="submit">Relancer</button></form>
+                          <form method="POST" action="/api/admin/payment" data-confirm="Confirmer ce paiement ?" data-confirm-text="À utiliser pour un virement ou des espèces bien reçus. La suite du parcours démarre aussitôt." data-confirm-ok="Marquer payé"><input type="hidden" name="id" value={x.id} /><button class="btn btn-secondary btn-sm" name="action" value="mark_paid" type="submit">Marquer payé</button></form>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
-      <section class="card-flat p-6">
-        <h2 class="text-[15px] font-semibold">Historique</h2>
-        <ol class="mt-4 grid gap-2.5">
-          {events.map((e) => <li class="flex gap-3 text-[13px]"><span class="w-24 shrink-0 text-faint">{ago(e.created_at)}</span><span class="text-muted">{e.actor}</span><span class="flex-1">{e.message}</span></li>)}
-        </ol>
+      <section class="card" aria-labelledby="hist-title">
+        <div class="card-head"><h2 id="hist-title" class="card-title flex items-center gap-2"><History class="size-4" aria-hidden="true" />Historique</h2></div>
+        <div class="card-body">
+          {events.length === 0 ? <p class="text-[14px] text-muted">Rien pour l'instant.</p> : (
+            <ol class="timeline">
+              {events.map((e, i) => (
+                <li class:list={['timeline-item', { 'is-latest': i === 0 }]}>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <div class="min-w-0">
+                    <p class="timeline-text">{e.message}</p>
+                    <p class="timeline-time">{ago(e.created_at)} · {e.actor === 'toi' ? 'studio' : e.actor}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </section>
     </div>
 
-    <div class="grid content-start gap-5">
-      <section class="card p-6">
-        <p class="text-[12.5px] font-medium text-muted">Commande</p>
-        <p class="mt-1 text-[18px] font-semibold">Pack {plan?.name} · {euro(p.site_price || 0)}</p>
-        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-line-2"><div class="h-full rounded-full bg-mint" style={`width:${Math.min(100, Math.round((paid / Math.max(1, p.site_price || 1)) * 100))}%`}></div></div>
-        <p class="mt-1.5 text-[12.5px] text-muted">{euro(paid)} encaissés{subPaid ? ` · ${euro(subPaid)} de ${SUBSCRIPTION.name}` : ''}</p>
-        <dl class="mt-4 grid gap-2 border-t border-line pt-4 text-[13px]">
-          {[['Style', theme?.name || p.theme], ['Métier', p.sector || '—'], ['Pages', parseList(p.pages).join(', ')], ['Fonctions', parseList(p.features).join(', ') || '—'], ['Langues', parseList(p.languages).join(', ')], ['Domaine', p.domain || '—'], ['Langue d\'échange', c?.lang || '—']].map(([k, v]) => (
-            <div class="grid grid-cols-[96px_1fr] gap-2"><dt class="text-muted">{k}</dt><dd>{v}</dd></div>
-          ))}
-        </dl>
+    <div class="grid grid-cols-1 min-w-0 gap-5">
+      <section class="card" aria-labelledby="agent-title">
+        <div class="card-head"><h2 id="agent-title" class="card-title flex items-center gap-2"><Bot class="size-4" aria-hidden="true" />Agent du dossier</h2></div>
+        <div class="card-body grid grid-cols-1 gap-4">
+          <form method="POST" action="/api/admin/agents" class="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="action" value="assign_project" /><input type="hidden" name="project" value={p.id} />
+            <div class="field min-w-0 flex-1 basis-44">
+              <label class="label" for="dossier-agent">Agent attitré</label>
+              <select class="select" id="dossier-agent" name="agent">
+                <option value="" selected={!p.agent_id}>File commune</option>
+                {activeAgents.map((a) => <option value={a.id} selected={a.id === p.agent_id}>{a.name}{a.role ? ` · ${a.role}` : ''}</option>)}
+                {dossierAgent && !dossierAgent.active && <option value={dossierAgent.id} selected disabled>{dossierAgent.name} (désactivé)</option>}
+              </select>
+            </div>
+            <button class="btn btn-secondary" type="submit">Enregistrer</button>
+          </form>
+          <p class="hint -mt-2">Ses prochaines tâches iront à cet agent, et les tâches pas encore commencées lui sont confiées tout de suite.</p>
+          {activeAgents.length === 0 && <p class="note">Aucun agent actif. <a class="link" href="/admin/agents#nouvel-agent">Créer un agent</a></p>}
+          {openTasks.length > 0 && (
+            <div class="border-t border-line-2 pt-4">
+              <p class="card-label mb-2">Tâches ouvertes</p>
+              <ul class="grid grid-cols-1 gap-3">
+                {openTasks.map((t) => (
+                  <li class="grid grid-cols-1 gap-2">
+                    <div class="flex items-start justify-between gap-3 text-[13.5px]">
+                      <span class="min-w-0">
+                        <span class="block font-medium">{t.title}</span>
+                        <span class="block text-[12px] text-muted">{KIND_LABEL[t.kind as AgentKind] || t.kind} · {t.stage === 'validation' ? 'à valider' : t.status === 'en_cours' ? 'en cours' : 'à faire'}{t.agent_name ? ` · ${t.agent_name}` : ''}</span>
+                      </span>
+                      <a class="link inline-flex min-h-11 shrink-0 items-center text-[12.5px]" href={t.kind === 'modification' ? '/admin/demandes' : '/admin/production'}>{t.stage === 'validation' ? 'Valider' : 'Voir'}</a>
+                    </div>
+                    {t.stage === 'agents' && (
+                      <form method="POST" action="/api/admin/agents" class="flex items-center gap-2">
+                        <input type="hidden" name="action" value="assign_task" /><input type="hidden" name="task" value={t.id} />
+                        <select class="select select-sm" name="agent" aria-label={`Agent pour ${t.title}`}>
+                          <option value="" selected={!t.agent_id}>File commune</option>
+                          {activeAgents.map((a) => <option value={a.id} selected={a.id === t.agent_id}>{a.name}{a.kinds.includes(t.kind as AgentKind) ? '' : ' (autre type)'}</option>)}
+                        </select>
+                        <button class="btn btn-secondary btn-sm shrink-0" type="submit">Attribuer</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       </section>
 
-      <section class="card p-6">
-        <div class="flex items-center justify-between">
-          <h2 class="flex items-center gap-2 text-[15px] font-semibold"><ShieldCheck class="size-4" />{SUBSCRIPTION.name}</h2>
-          {p.sub_status === 'actif' ? <span class="badge badge-mint">Active</span> : <span class="badge badge-neutral">{p.sub_status ? SUB_LABEL[p.sub_status] || p.sub_status : p.sub_wanted ? 'Choisie' : 'Non souscrite'}</span>}
+      <section class="card" aria-labelledby="status-title">
+        <div class="card-head"><h2 id="status-title" class="card-title">Avancement</h2></div>
+        <div class="card-body">
+          <div class="grid gap-4">
+            <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+              <div class="min-w-0">
+                <p class="card-label">Statut du projet</p>
+                <p class="mt-1 font-display text-[26px] leading-[1.1] font-medium tracking-[-0.01em]">{STATUS_LABEL[p.status] || p.status}</p>
+              </div>
+              <span class="num text-[13px] font-medium text-muted">{progressPct}&nbsp;%</span>
+            </div>
+            <div class="progress progress-leaf" role="progressbar" aria-label="Avancement du dossier" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progressPct}>
+              <div class="progress-bar" style={`transform:scaleX(${progressPct / 100})`}></div>
+            </div>
+            <ol class="stepper stepper-compact">
+              {STEPS.map((label, i) => {
+                const isDone = i < step || p.status === 'livre';
+                const isNow = i === step && p.status !== 'livre';
+                return (
+                  <li class:list={['step', { 'is-done': isDone }]} aria-current={isNow ? 'step' : undefined}>
+                    <span class="step-dot" aria-hidden="true">{isDone ? <Check /> : i + 1}</span>
+                    <span class="step-label">{label}{isDone && <span class="sr-only"> (terminé)</span>}{isNow && <span class="sr-only"> (en cours)</span>}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <form method="POST" action="/api/admin/project" class="mt-5 flex flex-wrap items-end gap-2 border-t border-line-2 pt-4" data-confirm="Changer le statut à la main ?" data-confirm-text="Le parcours avance tout seul avec vos validations et les paiements. Ce réglage sert à corriger une situation." data-confirm-ok="Appliquer">
+            <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="status" />
+            <div class="field min-w-0 flex-1 basis-44"><label class="label" for="status">Statut</label>
+              <select class="select" id="status" name="status">{Object.entries(STATUS_LABEL).map(([k, v]) => <option value={k} selected={k === p.status}>{v}</option>)}</select></div>
+            <button class="btn btn-secondary" type="submit">Appliquer</button>
+          </form>
         </div>
-        <p class="mt-2 text-[13px] text-muted">{p.sub_status === 'actif' ? `Active depuis le ${dateFr(p.sub_started_at || p.updated_at)}.` : p.sub_wanted ? 'Choisie à la commande : elle sera demandée à la mise en ligne.' : 'Pas d\'abonnement pour ce client.'}</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <form method="POST" action="/api/admin/project"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="subscription" /><input type="hidden" name="on" value={p.sub_status === 'actif' ? '0' : '1'} />
-            <button class={`btn btn-sm ${p.sub_status === 'actif' ? 'btn-danger' : 'btn-primary'}`} type="submit">{p.sub_status === 'actif' ? 'Désactiver' : 'Activer à la main'}</button></form>
-          {dev && p.sub_status === 'actif' && <form method="POST" action="/api/admin/payment"><input type="hidden" name="project" value={p.id} /><button class="btn btn-ghost btn-sm" name="action" value="simulate_month" type="submit">Simuler un mois</button></form>}
-        </div>
-        <p class="mt-2 text-[12px] text-faint">« À la main » : pour un client qui paie par virement. Les paiements Stripe l'activent tout seuls.</p>
       </section>
 
-      <section class="card p-6">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold"><KeyRound class="size-4" />Accès au site livré</h2>
-        <p class="mt-1 text-[13px] text-muted">Le client voit ces informations dans son tableau de bord.</p>
-        <form method="POST" action="/api/admin/project" class="mt-4 grid gap-3">
+      <section class="card" aria-labelledby="order-title">
+        <div class="card-body">
+          <p id="order-title" class="card-label">Achat du site</p>
+          <p class="mt-1 text-[20px] font-semibold tracking-[-0.02em]">{plan?.name || p.plan} · <span class="num">{euro(p.site_price || 0)}</span></p>
+          <div class="progress progress-leaf mt-3" role="progressbar" aria-label="Part du site réglée" aria-valuemin="0" aria-valuemax="100" aria-valuenow={paidPct}><div class="progress-bar" style={`transform:scaleX(${paidPct / 100})`}></div></div>
+          <p class="mt-1.5 text-[12.5px] text-muted"><span class="num">{euro(paid)}</span> encaissés, {paidPct}&nbsp;%{subPaid ? ` · ${euro(subPaid)} de ${SUBSCRIPTION.name}` : ''}</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="sub-title">
+        <div class="card-head">
+          <h2 id="sub-title" class="card-title flex items-center gap-2"><ShieldCheck class="size-4" aria-hidden="true" />{SUBSCRIPTION.name}</h2>
+          {p.sub_status && p.sub_status !== 'aucun' ? <StatusBadge kind="sub" value={p.sub_status} /> : <span class="badge badge-off">{p.sub_wanted ? 'Choisie' : 'Non souscrite'}</span>}
+        </div>
+        <div class="card-body">
+          <p class="text-[13.5px] text-ink-2">
+            {p.sub_status === 'actif' && `Active depuis le ${dateFr(p.sub_started_at || p.updated_at)}.`}
+            {p.sub_status === 'resiliation_prevue' && `Résiliation prévue : le service s'arrête le ${dateFr(p.sub_cancel_at || Date.now())}.`}
+            {p.sub_status === 'impaye' && 'Le dernier prélèvement a échoué. Le client a reçu un rappel.'}
+            {p.sub_status === 'a_activer' && 'Le site est en ligne : le premier mois attend son paiement.'}
+            {p.sub_status === 'resilie' && 'L\'abonnement est arrêté. Le site reste au client.'}
+            {SUB_FREE.includes(p.sub_status) && p.sub_status !== 'resilie' && (p.sub_wanted ? 'Choisie à la commande : elle sera demandée à la mise en ligne.' : 'Pas d\'abonnement pour ce client.')}
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            {p.sub_status === 'actif' && (
+              <form method="POST" action="/api/admin/project" data-confirm="Résilier à la fin du mois payé ?" data-confirm-text="Le client garde le service jusqu'à la fin de la période déjà payée, puis aucun prélèvement ne suit. Il reçoit un e-mail." data-confirm-ok="Résilier" data-confirm-tone="danger">
+                <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="sub_cancel" />
+                <button class="btn btn-danger btn-sm" type="submit">Résilier en fin de mois</button>
+              </form>
+            )}
+            {p.sub_status === 'resiliation_prevue' && (
+              <form method="POST" action="/api/admin/project">
+                <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="sub_resume" />
+                <button class="btn btn-secondary btn-sm" type="submit">Annuler la résiliation</button>
+              </form>
+            )}
+            {subActive(p.sub_status) ? (
+              <form method="POST" action="/api/admin/project" data-confirm="Arrêter Tranquillité tout de suite ?" data-confirm-text="Réservé à un abonnement payé hors Stripe. Pour un abonnement Stripe, préférez la résiliation en fin de mois." data-confirm-ok="Arrêter" data-confirm-tone="danger">
+                <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="subscription" /><input type="hidden" name="on" value="0" />
+                <button class="btn btn-ghost btn-sm" type="submit">Arrêter à la main</button>
+              </form>
+            ) : (
+              <form method="POST" action="/api/admin/project">
+                <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="subscription" /><input type="hidden" name="on" value="1" />
+                <button class="btn btn-primary btn-sm" type="submit">Activer à la main</button>
+              </form>
+            )}
+            {dev && subActive(p.sub_status) && <form method="POST" action="/api/admin/payment"><input type="hidden" name="project" value={p.id} /><button class="btn btn-ghost btn-sm" name="action" value="simulate_month" type="submit">Simuler un mois</button></form>}
+          </div>
+          <p class="hint">« À la main » sert aux clients qui paient par virement. Les paiements Stripe activent l'abonnement tout seuls.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="access-title">
+        <div class="card-head"><h2 id="access-title" class="card-title flex items-center gap-2"><KeyRound class="size-4" aria-hidden="true" />Accès au site livré</h2></div>
+        <form method="POST" action="/api/admin/project" class="card-body grid grid-cols-1 gap-3">
+          <p class="-mt-1 text-[13px] text-muted">Le client voit ces informations dans son espace.</p>
           <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="access" />
-          <div><label class="label" for="live_url">Adresse du site</label><input class="input" id="live_url" name="live_url" value={p.live_url || ''} placeholder="https://…" /></div>
-          <div><label class="label" for="access_notes">Identifiants et liens utiles</label><textarea class="textarea font-mono text-[12.5px]" id="access_notes" name="access_notes" placeholder={'Administration : https://…/admin\nIdentifiant : …\nHébergement : compte Cloudflare (invitation envoyée)'}>{p.access_notes || ''}</textarea>
-            <p class="hint">Jamais de mot de passe ici : le client le crée lui-même à la première connexion.</p></div>
+          <div class="field"><label class="label" for="live_url">Adresse du site</label><input class="input" type="url" id="live_url" name="live_url" value={p.live_url || ''} placeholder="https://" /></div>
+          <div class="field"><label class="label" for="access_notes">Liens et identifiants utiles</label><textarea class="textarea font-mono text-[12.5px]" id="access_notes" name="access_notes" maxlength="1500" placeholder={'Administration : https://…/admin\nIdentifiant : …\nHébergement : compte Cloudflare (invitation envoyée)'}>{p.access_notes || ''}</textarea>
+            <p class="hint">Jamais de mot de passe ici : le client crée le sien à la première connexion.</p></div>
           <button class="btn btn-secondary w-fit" type="submit">Enregistrer</button>
         </form>
       </section>
 
-      <section class="card p-6">
-        <h2 class="text-[15px] font-semibold">Fichiers du client <span class="text-[13px] font-normal text-muted">{files.length}</span></h2>
-        {files.length === 0 ? <p class="mt-2 text-[13px] text-muted">Aucun fichier déposé.</p> : (
-          <ul class="mt-3 grid gap-1.5">{files.map((f) => <li class="flex items-center gap-2 text-[13px]">{String(f.type).startsWith('image/') ? <Image class="size-3.5 text-muted" /> : <FileText class="size-3.5 text-muted" />}<a class="flex-1 truncate hover:underline" href={`/api/files/${f.id}`} target="_blank">{f.name}</a></li>)}</ul>
-        )}
+      <section class="card" aria-labelledby="files-title">
+        <div class="card-head"><h2 id="files-title" class="card-title">Fichiers du client</h2><span class="num text-[13px] text-muted">{files.length}</span></div>
+        <div class="card-body">
+          {files.length === 0 ? <p class="text-[13.5px] text-muted">Aucun fichier envoyé.</p> : (
+            <ul class="grid grid-cols-1 gap-1">
+              {files.map((f) => (
+                <li>
+                  <a class="flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-[13.5px] hover:bg-mist" href={`/api/files/${f.id}`} target="_blank" rel="noopener">
+                    {String(f.type).startsWith('image/') ? <Image class="size-4 shrink-0 text-muted" aria-hidden="true" /> : <FileText class="size-4 shrink-0 text-muted" aria-hidden="true" />}
+                    <span class="min-w-0 flex-1 truncate">{f.name}</span>
+                    {f.id === p.logo_file_id && <span class="badge badge-progress">Logo</span>}
+                    <ExternalLink class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </div>
   </div>
 
   <script>
-    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-      const t = document.getElementById(b.dataset.copy!) as HTMLTextAreaElement;
-      try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); }
-      const label = b.querySelector('span');
-      if (label) { label.textContent = 'Copié'; setTimeout(() => (label.textContent = 'Copier'), 1800); }
-    }));
+    // brief as a .md file
     document.querySelectorAll<HTMLButtonElement>('[data-download]').forEach((b) => b.addEventListener('click', () => {
-      const t = document.getElementById(b.dataset.download!) as HTMLTextAreaElement;
+      const t = document.getElementById(b.dataset.download || '') as HTMLTextAreaElement | null;
+      if (!t) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([t.value], { type: 'text/markdown;charset=utf-8' }));
       a.download = b.dataset.name || 'brief.md';
       a.click();
-      URL.revokeObjectURL(a.href);
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }));
+    // preview: switch between the online site, the final site and the preview in the same frame
+    const sw = document.querySelector('[data-preview-switch]');
+    const frame = document.getElementById('client-preview');
+    if (sw && frame) {
+      sw.addEventListener('click', (e) => {
+        const b = (e.target as Element | null)?.closest<HTMLButtonElement>('button[data-src]');
+        if (!b || b.getAttribute('aria-pressed') === 'true') return;
+        sw.querySelectorAll('button[data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        frame.dispatchEvent(new CustomEvent('device:src', { detail: { src: b.dataset.src } }));
+        frame.querySelector('iframe')?.setAttribute('title', `${b.dataset.label || 'Aperçu'} du site`);
+      });
+    }
   </script>
 </Console>

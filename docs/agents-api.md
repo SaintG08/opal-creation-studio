@@ -1,25 +1,76 @@
 # API des agents
 
-L'espace admin (`/admin`) est l'endroit où tout se passe. Les agents IA y prennent leur travail et y rendent leurs résultats, qui arrivent dans ta boîte de validation.
+Les agents IA prennent leur travail dans le studio et y rendent leurs résultats. Chaque résultat arrive dans **Production › À valider** (`/admin/production`) : rien ne part chez le client sans votre validation.
+
+## Les agents nommés
+
+Chaque agent est créé dans **Agents** (`/admin/agents`), avec :
+
+- un nom (par exemple « Iris ») et un rôle (« Designer et intégratrice ») ;
+- les types de tâches qu'il prend : `apercu`, `final`, `livraison`, `modification` ;
+- son propre jeton, au format `oag_…`.
+
+Le jeton n'est affiché **qu'une seule fois**, à la création ou à la régénération. Le studio n'en garde que l'empreinte SHA-256. Un jeton perdu se remplace par **Nouveau jeton** : l'ancien cesse aussitôt de fonctionner.
+
+**Désactiver** un agent refuse son jeton immédiatement. Ses tâches non rendues reviennent dans la file commune.
 
 ## Authentification
 
 Chaque appel porte l'en-tête :
 
 ```
-Authorization: Bearer <AGENT_TOKEN>
+Authorization: Bearer <jeton de l'agent>
 ```
 
-`AGENT_TOKEN` est dans `.dev.vars` (local) ou dans les secrets Cloudflare (en ligne). Ne le donne jamais à un client.
+Le jeton partagé `AGENT_TOKEN` (dans `.dev.vars` en local, dans les secrets Cloudflare en ligne) reste accepté. Il agit comme un « agent historique » qui voit toutes les tâches, comme avant. Ne donnez jamais un jeton à un client.
+
+Une réponse `401` signifie que le jeton manque, qu'il est inconnu ou que l'agent est désactivé.
+
+## Qui voit quoi
+
+Un agent nommé voit :
+
+1. les tâches qui lui sont attribuées ;
+2. les tâches de la file commune (sans agent) dont le type fait partie de ses types.
+
+Il ne voit jamais les tâches attribuées à un autre agent. Pour lui, elles n'existent pas (réponse `404`).
+
+Vous attribuez une tâche depuis **Agents**, **Production** ou la fiche d'une commande. Vous pouvez aussi confier tout un dossier à un agent (fiche de la commande › **Agent du dossier**) : ses prochaines tâches iront directement à cet agent.
 
 ## 1. Lire le travail en attente
 
 ```
 GET /api/agent/jobs
-GET /api/agent/jobs?kind=apercu        (apercu | final | livraison | modification | video)
+GET /api/agent/jobs?kind=apercu        (apercu | final | livraison | modification)
 ```
 
-Réponse : une liste de tâches, chacune avec la configuration du client (formule, thème, couleurs, pages, fonctions, langues, objectif, métier, domaine…), sa langue d'échange et les consignes (`instructions`, par exemple la correction demandée).
+Réponse :
+
+```json
+{
+  "agent": { "id": "ag_…", "name": "Iris", "role": "Designer", "kinds": ["apercu", "final"], "shared": false },
+  "jobs": [
+    {
+      "id": "t_…", "kind": "apercu", "status": "a_faire", "title": "Aperçu gratuit — Maison Lumen",
+      "assigned_to": null,
+      "instructions": { "theme": "lumen", "instruction": "mettre la vitrine en avant" },
+      "quality": { "…": "…" },
+      "project": {
+        "id": "pr_…", "plan": "opale", "theme": "canopee",
+        "accent": "#3f7d5c", "accent2": "#c9b8f2", "colors_note": "tons de mon logo",
+        "layout": { "hero": "bleed", "shape": "soft", "mood": "calme" },
+        "logo": { "id": "f_…", "url": "https://…/api/agent/files/f_…" },
+        "pages": ["Accueil", "Contact"], "features": [], "languages": ["Français", "Nederlands"],
+        "objective": "…", "sector": "…", "domain": "…", "inspiration": "…",
+        "preview_url": null, "final_url": null,
+        "client": { "name": "…", "company": "…", "language": "Français" }
+      }
+    }
+  ]
+}
+```
+
+`assigned_to` vaut `null` pour une tâche de la file commune. Sinon, il indique l'agent qui l'a (`me: true` si c'est vous).
 
 ## 2. Prendre une tâche
 
@@ -28,28 +79,52 @@ POST /api/agent/jobs/<id>
 {"action": "start"}
 ```
 
+La tâche passe « en cours ». Si elle était dans la file commune, elle vous est attribuée. Quand deux agents prennent la même tâche au même moment, le premier la garde et le second reçoit une réponse `409`.
+
 ## 3. Rendre le résultat
 
 ```
 POST /api/agent/jobs/<id>
-{"action": "result", "url": "https://…", "summary": "Ce qui a été fait, en une phrase", "agent": "Designer"}
+{"action": "result", "url": "https://…", "summary": "Ce qui a été fait, en une phrase"}
 ```
 
-`url` = l'aperçu, le site final, le site en ligne, la page modifiée ou la vidéo. Uniquement des liens `https://`.
-La tâche passe dans **« À valider »**. Quand tu cliques sur ✅, le client reçoit automatiquement le résultat dans son espace et l'e-mail correspondant.
+- `url` : l'aperçu, le site final, le site en ligne ou la page modifiée. Seuls les liens `https://` sont acceptés.
+- La tâche passe dans **À valider**, avec le nom de l'agent. Quand vous validez, le client reçoit le résultat dans son espace, avec l'e-mail correspondant.
+- Avec le jeton partagé, le champ facultatif `"agent": "Designer"` donne le nom affiché dans l'historique.
+
+## 4. Fichiers du client
+
+```
+GET /api/agent/files/<id de la tâche>     liste des fichiers (logo, photos), avec leur lien
+GET /api/agent/files/<id du fichier>      le fichier lui-même
+```
+
+Le logo téléversé au configurateur porte `"logo": true` dans la liste. Un logo SVG est toujours servi en téléchargement, jamais affiché tel quel.
+
+## 5. Déposer un fichier
+
+```
+POST /api/agent/upload/<id de la tâche>
+Content-Type: image/webp            (mp4, txt, jpeg, png ou webp ; 95 Mo maximum)
+X-File-Name: accueil-mobile.webp
+<le fichier brut>
+```
+
+Réponse : `{ "id": "f_…", "url": "https://…/api/files/f_…" }`. Le lien s'ouvre pour le client et pour l'admin.
 
 ## Ce que fait chaque type de tâche
 
-| Type | Quand elle apparaît | Ce que l'agent rend | Après ta validation |
+| Type | Quand elle apparaît | Ce que l'agent rend | Après votre validation |
 |---|---|---|---|
-| `apercu` | Le client a confirmé son compte, ou demande un ajustement | Lien vers l'aperçu d'une page | Le client voit l'aperçu et peut payer l'acompte |
-| `final` | Acompte payé, ou corrections demandées | Lien vers le site complet | Le client vérifie et peut payer le solde |
-| `livraison` | Solde payé | Lien du site en ligne | Le site est marqué « En ligne », l'abonnement démarre |
-| `modification` | Demande d'un abonné | Lien vers la page modifiée | Le client est prévenu |
-| `video` | Commande d'un abonné | Lien vers la vidéo | Le client est prévenu |
+| `apercu` | Le client a confirmé son compte, ou demande un ajustement | Lien vers l'aperçu | Le client voit l'aperçu et peut régler l'acompte |
+| `final` | Acompte payé, ou corrections demandées | Lien vers le site complet | Le client vérifie et peut régler le solde |
+| `livraison` | Solde payé | Lien du site en ligne | Le site passe « En ligne » et Tranquillité démarre si elle a été choisie |
+| `modification` | Demande d'un abonné Tranquillité | Lien vers la page modifiée | Le client est prévenu |
+
+Une correction demandée depuis **À valider** revient à l'agent qui avait fait le travail.
 
 ## Exemple avec Claude Code
 
-Demande à un agent Claude Code : « Lis les tâches `apercu` sur l'API des agents, construis l'aperçu d'une page à partir du thème et de la configuration, publie-le en aperçu sur Cloudflare Pages, puis rends le lien avec l'action `result`. »
+Donnez à l'agent son jeton, puis demandez-lui : « Lis tes tâches `apercu` sur l'API des agents, prends la première avec `start`, construis l'aperçu à partir du thème, de la structure et des couleurs du projet, publie-le sur Cloudflare Pages, puis rends le lien avec l'action `result`. »
 
-Tant que les agents ne sont pas branchés, tu peux tout faire à la main depuis `/admin` : sur chaque tâche « Chez les agents », bouton **Saisir le résultat à la main**.
+Sans agent branché, tout se fait à la main depuis **Production** : sur chaque tâche « En fabrication », le bouton **Rendre le résultat à la main** envoie un lien en validation.

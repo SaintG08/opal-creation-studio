@@ -14,9 +14,10 @@ export const LANG_NAME: Record<Lang, string> = {
 export const LOCALE: Record<Lang, string> = { fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB', es: 'es-ES', pt: 'pt-PT', it: 'it-IT' };
 
 export const PAGE_IDS = ['accueil', 'services', 'a-propos', 'galerie', 'avis', 'tarifs', 'equipe', 'actualites', 'boutique', 'faq', 'contact'] as const;
-/** "x:<key>" = a page made for the client (extra_pages in site.json, Opale and Diamant) */
-export type PageId = (typeof PAGE_IDS)[number] | 'merci' | 'confidentialite' | `x:${string}`;
-export type FixedPage = Exclude<PageId, `x:${string}`>;
+/** "x:<key>" = a page made for the client (extra_pages in site.json, Opale and Diamant);
+ *  "s:<key>" = the page of a service sheet (an offer item with a slug), under the services page */
+export type PageId = (typeof PAGE_IDS)[number] | 'merci' | 'confidentialite' | `x:${string}` | `s:${string}`;
+export type FixedPage = Exclude<PageId, `x:${string}` | `s:${string}`>;
 
 /** Configurator page names → page ids. */
 export const PAGE_CODE: Record<string, PageId> = {
@@ -144,6 +145,20 @@ export const UI = {
     'Este conteúdo vem de um serviço externo: só é carregado se clicar.',
     'Questo contenuto proviene da un servizio esterno: si carica solo se cliccate.'),
   privacyTitle: row('Vie privée', 'Privacy', 'Privacy', 'Privacidad', 'Privacidade', 'Privacy'),
+  // service sheets (services/<slug>)
+  included: row('Ce qui est compris', 'Wat inbegrepen is', 'What is included', 'Qué incluye', 'O que está incluído', 'Cosa è incluso'),
+  price: row('Prix', 'Prijs', 'Price', 'Precio', 'Preço', 'Prezzo'),
+  duration: row('Durée', 'Duur', 'Duration', 'Duración', 'Duração', 'Durata'),
+  seeAlso: row('À découvrir aussi', 'Ontdek ook', 'See also', 'Descubra también', 'Descubra também', 'Scopri anche'),
+  backTo: row('Retour : {page}', 'Terug: {page}', 'Back: {page}', 'Volver: {page}', 'Voltar: {page}', 'Torna a: {page}'),
+  askTitle: row('Une question sur cette prestation ?', 'Een vraag over deze dienst?', 'A question about this service?', '¿Una pregunta sobre este servicio?', 'Uma pergunta sobre este serviço?', 'Una domanda su questo servizio?'),
+  askText: row('Écrivez-nous ou appelez-nous : nous vous répondons rapidement.', 'Schrijf of bel ons: we antwoorden snel.', 'Write or call us: we reply quickly.', 'Escríbanos o llámenos: le respondemos enseguida.', 'Escreva-nos ou ligue-nos: respondemos rapidamente.', 'Scriveteci o chiamateci: vi rispondiamo in fretta.'),
+  askWrite: row('Écrivez-nous : nous vous répondons rapidement.', 'Schrijf ons: we antwoorden snel.', 'Write to us: we reply quickly.', 'Escríbanos: le respondemos enseguida.', 'Escreva-nos: respondemos rapidamente.', 'Scriveteci: vi rispondiamo in fretta.'),
+  // studio demos (fictional businesses)
+  demo: row('Site de démonstration : entreprise fictive, réalisé par Opal Creation Studio.', 'Demowebsite: fictief bedrijf, gemaakt door Opal Creation Studio.', 'Demo website: fictional business, made by Opal Creation Studio.', 'Sitio de demostración: empresa ficticia, creado por Opal Creation Studio.', 'Site de demonstração: empresa fictícia, criado pela Opal Creation Studio.', 'Sito dimostrativo: attività fittizia, realizzato da Opal Creation Studio.'),
+  demoShort: row('Démo : entreprise fictive.', 'Demo: fictief bedrijf.', 'Demo: fictional business.', 'Demo: empresa ficticia.', 'Demo: empresa fictícia.', 'Demo: attività fittizia.'),
+  demoCta: row('Composer le vôtre', 'Stel de uwe samen', 'Design yours', 'Diseñe el suyo', 'Crie o seu', 'Componete il vostro'),
+  demoForm: row('Formulaire de démonstration : rien n\'est envoyé.', 'Demoformulier: er wordt niets verstuurd.', 'Demo form: nothing is sent.', 'Formulario de demostración: no se envía nada.', 'Formulário de demonstração: nada é enviado.', 'Modulo dimostrativo: non viene inviato nulla.'),
   privacy: {
     fr: ['{name} est responsable des données envoyées par le formulaire de ce site (nom, e-mail, téléphone, message). Elles servent uniquement à vous répondre et ne sont ni vendues ni utilisées pour de la publicité.', 'Elles sont conservées le temps nécessaire pour traiter votre demande, au maximum deux ans. Le formulaire est géré par notre prestataire Opal Creation Studio, qui les traite pour notre compte.', 'Ce site n\'utilise aucun cookie publicitaire ni outil de suivi.', 'Vous pouvez demander à consulter, corriger ou supprimer vos données en écrivant à {email}. Vous pouvez aussi vous adresser à l\'Autorité de protection des données (autoriteprotectiondonnees.be).'],
     nl: ['{name} is verantwoordelijk voor de gegevens die via het formulier van deze website worden verstuurd (naam, e-mail, telefoon, bericht). Ze dienen alleen om u te antwoorden en worden niet verkocht of voor reclame gebruikt.', 'Ze worden bewaard zolang nodig is om uw vraag te behandelen, maximaal twee jaar. Het formulier wordt beheerd door onze dienstverlener Opal Creation Studio, die de gegevens in onze naam verwerkt.', 'Deze website gebruikt geen reclamecookies of trackingtools.', 'U kunt uw gegevens inkijken, laten verbeteren of laten verwijderen door te schrijven naar {email}. U kunt zich ook wenden tot de Gegevensbeschermingsautoriteit (gegevensbeschermingsautoriteit.be).'],

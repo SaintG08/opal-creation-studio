@@ -1,42 +1,42 @@
 {
-  "$comment": "Exemple de référence du kit (formule Quartz, thème Lumen, français + néerlandais). Entreprise fictive, photos Unsplash.",
+  "$comment": "Démo du studio, formule Quartz (thème Lumen, français + néerlandais), publiée sous /realisations/exemple-lumen/ par « npm run site -- demos ». Entreprise fictive (bandeau de démo, formulaire sans envoi), photos Unsplash.",
   "project_id": "",
+  "demo": true,
   "plan": "quartz",
   "theme": "lumen",
   "status": "draft",
   "site_url": "",
   "languages": ["fr", "nl"],
   "pages": ["accueil", "services", "contact"],
-  "colors": { "accent": "#b35730" },
+  "colors": { "accent": "#b35730", "accent2": "#e3a86b" },
   "brand": {
     "name": "Maison Lumen",
     "tagline": { "fr": "Café & brunch", "nl": "Koffie & brunch" },
-    "phone": "+32 2 000 00 00",
+    "phone": "",
     "email": "bonjour@maison-lumen.example",
-    "address": "Rue de l'Exemple 12, 1050 Ixelles",
-    "company_number": "BE 0000.000.000",
+    "address": "Place Flagey, 1050 Ixelles",
     "booking_url": "",
-    "instagram": "@maisonlumen",
+    "instagram": "",
     "facebook": ""
   },
   "seo": {
-    "title": { "fr": "Maison Lumen — Café & brunch à Ixelles", "nl": "Maison Lumen — Koffie & brunch in Elsene" },
+    "title": { "fr": "Maison Lumen · Café & brunch à Ixelles", "nl": "Maison Lumen · Koffie & brunch in Elsene" },
     "description": {
-      "fr": "Café de quartier et brunch toute la journée à Ixelles : café de spécialité, pâtisseries maison et produits locaux.",
-      "nl": "Buurtcafé met de hele dag brunch in Elsene: specialty coffee, huisgemaakt gebak en lokale producten."
+      "fr": "Café de quartier et brunch toute la journée à Ixelles : café de spécialité, pâtisseries maison et produits de petits producteurs belges.",
+      "nl": "Buurtcafé met de hele dag brunch in Elsene: specialty coffee, huisgemaakt gebak en producten van kleine Belgische producenten."
     }
   },
   "hero": {
     "kicker": { "fr": "Ixelles · depuis 2019", "nl": "Elsene · sinds 2019" },
     "title": { "fr": "Le brunch qui donne envie de se lever le dimanche.", "nl": "De brunch waarvoor je op zondag graag opstaat." },
     "text": {
-      "fr": "Café de spécialité, pâtisseries faites chaque matin et produits de petits producteurs belges. Servi toute la journée.",
-      "nl": "Specialty coffee, elke ochtend vers gebak en producten van kleine Belgische producenten. De hele dag geserveerd."
+      "fr": "Café de spécialité, pâtisseries faites chaque matin et produits de petits producteurs belges. Servi toute la journée, sur place ou à emporter.",
+      "nl": "Specialty coffee, elke ochtend vers gebak en producten van kleine Belgische producenten. De hele dag geserveerd, ter plaatse of om mee te nemen."
     },
     "image": "hero",
     "image_alt": { "fr": "Table de brunch avec croissants, œufs et cafés vue du dessus", "nl": "Brunchtafel met croissants, eieren en koffie, van bovenaf gezien" },
-    "cta": { "label": { "fr": "Réserver une table", "nl": "Een tafel reserveren" }, "href": "tel" },
-    "cta2": { "label": { "fr": "Voir la carte", "nl": "Bekijk de menukaart" }, "href": "page:services" }
+    "cta": { "label": { "fr": "Voir la carte", "nl": "Bekijk de menukaart" }, "href": "page:services" },
+    "cta2": { "label": { "fr": "Réserver une table", "nl": "Een tafel reserveren" }, "href": "page:contact" }
   },
   "promises": [
     { "title": { "fr": "Tout est fait maison", "nl": "Alles huisgemaakt" }, "text": { "fr": "Pâtisseries, granola et sirops préparés sur place chaque matin.", "nl": "Gebak, granola en siropen worden elke ochtend ter plaatse gemaakt." } },
@@ -54,7 +54,7 @@
           { "name": { "fr": "Toast avocat & œuf poché", "nl": "Toast avocado & gepocheerd ei" }, "desc": { "fr": "Pain au levain, avocat, œuf poché, graines, piment doux", "nl": "Zuurdesembrood, avocado, gepocheerd ei, zaden, zachte peper" }, "price": "14,50 €", "tag": { "fr": "Végé", "nl": "Veggie" } },
           { "name": { "fr": "Œufs Bénédicte", "nl": "Eggs Benedict" }, "desc": { "fr": "Muffin maison, jambon d'Ardenne, sauce hollandaise", "nl": "Huisgemaakte muffin, Ardense ham, hollandaisesaus" }, "price": "15,00 €" },
           { "name": { "fr": "Pancakes du dimanche", "nl": "Zondagse pancakes" }, "desc": { "fr": "Fruits rouges, sirop d'érable, crème fouettée", "nl": "Rood fruit, ahornsiroop, slagroom" }, "price": "12,50 €", "tag": { "fr": "Végé", "nl": "Veggie" } },
-          { "name": { "fr": "Formule Lumen", "nl": "Lumen-formule" }, "desc": { "fr": "Boisson chaude, jus pressé, viennoiserie et plat au choix", "nl": "Warme drank, vers sap, koffiekoek en gerecht naar keuze" }, "price": "24,00 €" }
+          { "name": { "fr": "Granola maison", "nl": "Huisgemaakte granola" }, "desc": { "fr": "Yaourt grec, fruits de saison, miel de Bruxelles", "nl": "Griekse yoghurt, seizoensfruit, Brusselse honing" }, "price": "8,50 €" }
         ]
       },
       {
@@ -62,7 +62,7 @@
         "items": [
           { "name": "Espresso", "desc": { "fr": "Torréfaction bruxelloise", "nl": "Gebrand in Brussel" }, "price": "2,80 €" },
           { "name": "Cappuccino", "desc": { "fr": "Lait entier ou boisson d'avoine", "nl": "Volle melk of haverdrank" }, "price": "3,90 €" },
-          { "name": "Flat white", "desc": { "fr": "Double ristretto, lait velouté", "nl": "Dubbele ristretto, fluweelzachte melk" }, "price": "4,20 €" },
+          { "name": { "fr": "Flat white", "nl": "Flat white" }, "desc": { "fr": "Double ristretto, lait velouté", "nl": "Dubbele ristretto, fluweelzachte melk" }, "price": "4,20 €" },
           { "name": { "fr": "Latte vanille maison", "nl": "Latte met huisgemaakte vanille" }, "desc": { "fr": "Sirop de vanille fait sur place", "nl": "Vanillesiroop, ter plaatse gemaakt" }, "price": "4,80 €" }
         ]
       },
@@ -70,8 +70,67 @@
         "name": { "fr": "Douceurs", "nl": "Zoetigheden" },
         "items": [
           { "name": { "fr": "Croissant au beurre", "nl": "Botercroissant" }, "desc": { "fr": "Cuit chaque matin", "nl": "Elke ochtend vers gebakken" }, "price": "2,50 €" },
-          { "name": "Banana bread", "desc": { "fr": "Noix de pécan, beurre salé", "nl": "Pecannoten, gezouten boter" }, "price": "4,50 €", "tag": { "fr": "Maison", "nl": "Huisgemaakt" } },
+          { "name": { "fr": "Banana bread", "nl": "Bananenbrood" }, "desc": { "fr": "Noix de pécan, beurre salé", "nl": "Pecannoten, gezouten boter" }, "price": "4,50 €", "tag": { "fr": "Maison", "nl": "Huisgemaakt" } },
           { "name": { "fr": "Gâteau du jour", "nl": "Taart van de dag" }, "desc": { "fr": "Demandez au comptoir", "nl": "Vraag het aan de toog" }, "price": "5,00 €" }
+        ]
+      },
+      {
+        "name": { "fr": "Pour vos occasions", "nl": "Voor uw gelegenheden" },
+        "items": [
+          {
+            "name": { "fr": "Brunch du week-end", "nl": "Weekendbrunch" },
+            "desc": { "fr": "Le samedi et le dimanche, une formule complète, salée et sucrée.", "nl": "Op zaterdag en zondag een volledige formule, hartig en zoet." },
+            "price": { "fr": "24 € par personne", "nl": "24 € per persoon" },
+            "slug": { "fr": "brunch-du-week-end", "nl": "weekendbrunch" },
+            "text": [
+              { "fr": "Le week-end, nous servons la formule Lumen : une boisson chaude, un jus pressé, une viennoiserie, l'assiette salée de votre choix et une petite douceur pour finir. Tout est préparé le matin même, dans notre cuisine ouverte.", "nl": "In het weekend serveren we de Lumen-formule: een warme drank, vers geperst sap, een koffiekoek, het hartige gerecht van uw keuze en iets zoets als afsluiter. Alles wordt dezelfde ochtend bereid, in onze open keuken." },
+              { "fr": "Vous venez en famille ou entre amis ? Écrivez-nous quelques jours avant : nous gardons la grande table près de la fenêtre et nous adaptons les assiettes aux enfants comme aux personnes végétariennes.", "nl": "Komt u met het gezin of met vrienden? Schrijf ons enkele dagen vooraf: we houden de grote tafel aan het raam vrij en passen de borden aan voor kinderen en vegetariërs." }
+            ],
+            "points": [
+              { "fr": "Boisson chaude et jus pressé compris", "nl": "Warme drank en vers sap inbegrepen" },
+              { "fr": "Assiette salée au choix sur la carte brunch", "nl": "Hartig gerecht naar keuze van de brunchkaart" },
+              { "fr": "Options végétariennes et sans gluten", "nl": "Vegetarische en glutenvrije opties" },
+              { "fr": "Assiette adaptée pour les enfants", "nl": "Aangepast bord voor kinderen" }
+            ],
+            "image": "benedict",
+            "image_alt": { "fr": "Œufs Bénédicte servis pour le brunch", "nl": "Eggs Benedict geserveerd voor de brunch" }
+          },
+          {
+            "name": { "fr": "Privatiser la salle", "nl": "De zaal afhuren" },
+            "desc": { "fr": "Anniversaire, réunion d'équipe ou fête de famille : la salle est à vous.", "nl": "Verjaardag, teamvergadering of familiefeest: de zaal is van u." },
+            "price": { "fr": "sur devis", "nl": "op offerte" },
+            "slug": { "fr": "privatiser-la-salle", "nl": "zaal-afhuren" },
+            "text": [
+              { "fr": "Le lundi, jour de fermeture, ou en soirée, la salle de Maison Lumen peut accueillir jusqu'à 40 personnes. Nous composons le menu avec vous, du simple goûter au brunch complet, avec ou sans service à table.", "nl": "Op maandag, onze sluitingsdag, of 's avonds kan de zaal van Maison Lumen tot 40 personen ontvangen. We stellen het menu samen met u op, van een eenvoudig vieruurtje tot een volledige brunch, met of zonder bediening aan tafel." },
+              { "fr": "Indiquez-nous la date, le nombre de personnes et l'occasion. Vous recevez dans la journée une proposition écrite, avec un prix par personne qui ne bouge plus ensuite.", "nl": "Geef ons de datum, het aantal personen en de gelegenheid door. U ontvangt dezelfde dag een schriftelijk voorstel, met een prijs per persoon die daarna niet meer verandert." }
+            ],
+            "points": [
+              { "fr": "Jusqu'à 40 personnes, terrasse comprise", "nl": "Tot 40 personen, terras inbegrepen" },
+              { "fr": "Menu composé avec vous", "nl": "Menu samen met u opgesteld" },
+              { "fr": "Gâteau d'anniversaire sur commande", "nl": "Verjaardagstaart op bestelling" },
+              { "fr": "Décoration installée avant l'arrivée des invités", "nl": "Versiering geplaatst vóór de gasten aankomen" }
+            ],
+            "image": "comptoir",
+            "image_alt": { "fr": "La salle et le comptoir du café, prêts à accueillir un groupe", "nl": "De zaal en de toog van het café, klaar voor een groep" }
+          },
+          {
+            "name": { "fr": "Plateaux à emporter", "nl": "Schotels om mee te nemen" },
+            "desc": { "fr": "Viennoiseries, tartines et café en thermos pour le bureau ou la maison.", "nl": "Koffiekoeken, boterhammen en koffie in thermos voor kantoor of thuis." },
+            "price": { "fr": "dès 9 € par personne", "nl": "vanaf 9 € per persoon" },
+            "slug": { "fr": "plateaux-a-emporter", "nl": "schotels-om-mee-te-nemen" },
+            "text": [
+              { "fr": "Une réunion à 9 h, des invités à la maison ? Nous préparons des plateaux de viennoiseries, de tartines sur pain au levain et de douceurs, avec du café en thermos et des gobelets pour toute l'équipe.", "nl": "Een vergadering om 9 uur, gasten thuis? We maken schotels met koffiekoeken, boterhammen op zuurdesembrood en zoetigheden, met koffie in thermos en bekers voor het hele team." },
+              { "fr": "Commandez la veille avant midi par le formulaire de contact. Vous passez prendre le tout à l'heure convenue, prêt à servir et emballé dans du carton recyclable.", "nl": "Bestel de dag ervoor vóór de middag via het contactformulier. U haalt alles op het afgesproken uur op, klaar om te serveren en verpakt in recycleerbaar karton." }
+            ],
+            "points": [
+              { "fr": "Commande la veille avant midi", "nl": "Bestellen de dag ervoor vóór de middag" },
+              { "fr": "De 6 à 30 personnes", "nl": "Van 6 tot 30 personen" },
+              { "fr": "Café en thermos avec gobelets", "nl": "Koffie in thermos met bekers" },
+              { "fr": "Emballages recyclables", "nl": "Recycleerbare verpakkingen" }
+            ],
+            "image": "cafes",
+            "image_alt": { "fr": "Quatre cafés avec latte art prêts à partir", "nl": "Vier koffies met latte art, klaar om mee te nemen" }
+          }
         ]
       }
     ]
@@ -86,8 +145,8 @@
     "image_alt": { "fr": "Salle lumineuse avec tables en bois", "nl": "Lichte zaal met houten tafels" },
     "facts": [
       { "value": "100 %", "label": { "fr": "fait maison", "nl": "huisgemaakt" } },
-      { "value": "40", "label": { "fr": "places + terrasse", "nl": "plaatsen + terras" } },
-      { "value": { "fr": "7j/7", "nl": "7/7" }, "label": { "fr": "brunch toute la journée", "nl": "de hele dag brunch" } }
+      { "value": "40", "label": { "fr": "places et une terrasse", "nl": "plaatsen en een terras" } },
+      { "value": { "fr": "6 j/7", "nl": "6/7" }, "label": { "fr": "brunch toute la journée", "nl": "de hele dag brunch" } }
     ]
   },
   "gallery": {
@@ -101,6 +160,13 @@
       { "src": "cafes", "alt": { "fr": "Quatre cafés avec latte art vus du dessus", "nl": "Vier koffies met latte art, van bovenaf gezien" } }
     ]
   },
+  "faq": [
+    { "q": { "fr": "Faut-il réserver ?", "nl": "Moet ik reserveren?" }, "a": { "fr": "En semaine, il y a presque toujours une table. Le week-end, nous ne prenons pas de réservation : premier arrivé, premier servi.", "nl": "Op weekdagen is er bijna altijd een tafel vrij. In het weekend nemen we geen reservaties aan: wie eerst komt, eerst maalt." } },
+    { "q": { "fr": "Avez-vous des options végétariennes et sans gluten ?", "nl": "Heeft u vegetarische en glutenvrije opties?" }, "a": { "fr": "Oui. Une bonne partie de la carte est végétarienne, et nous avons du pain sans gluten pour toutes les tartines.", "nl": "Ja. Een groot deel van de kaart is vegetarisch, en we hebben glutenvrij brood voor alle boterhammen." } },
+    { "q": { "fr": "Peut-on venir avec des enfants ?", "nl": "Mag ik met kinderen komen?" }, "a": { "fr": "Bien sûr. Nous avons des chaises hautes et une petite assiette brunch pour les moins de 10 ans.", "nl": "Natuurlijk. We hebben kinderstoelen en een klein brunchbord voor kinderen jonger dan 10 jaar." } },
+    { "q": { "fr": "Le café est-il accessible en fauteuil roulant ?", "nl": "Is het café toegankelijk met een rolstoel?" }, "a": { "fr": "Oui, l'entrée est de plain-pied et les toilettes sont adaptées.", "nl": "Ja, de ingang is gelijkvloers en het toilet is aangepast." } },
+    { "q": { "fr": "Quels moyens de paiement acceptez-vous ?", "nl": "Welke betaalmiddelen aanvaardt u?" }, "a": { "fr": "Bancontact, cartes de crédit, paiement sans contact et espèces.", "nl": "Bancontact, kredietkaarten, contactloos betalen en contant geld." } }
+  ],
   "hours": {
     "mon": "",
     "tue": "08:00-17:00",

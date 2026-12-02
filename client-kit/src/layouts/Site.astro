@@ -7,7 +7,7 @@ import '../styles/motion.css';
 import '../styles/diamant.css';
 import fonts from '@font/preload';
 import Motion from '../components/Motion.astro';
-import { site, t, href, has, langs, DEFAULT, pageLabel, resolve, colorVars, year, motion, diamant, navPages } from '../lib/site';
+import { site, t, href, langs, DEFAULT, pageLabel, resolve, colorVars, year, motion, diamant, vive, navPages, asset, img, BASE } from '../lib/site';
 import { UI, LANG_NAME, LOCALE, DAYS, type Lang, type PageId } from '../lib/i18n';
 
 interface Props { page: PageId; lang: Lang; title?: string; description?: string; noindex?: boolean }
@@ -21,6 +21,12 @@ const indexable = site.status === 'live' && !noindex;
 const nav = navPages();
 const cta = b.booking_url ? { label: UI.book[lang], href: b.booking_url } : b.phone ? { label: UI.call[lang], href: resolve('tel', lang) } : { label: UI.contactUs[lang], href: resolve(undefined, lang) };
 const other = langs.length > 1 ? langs : [];
+const heroImg = img(site.hero.image);
+const logo = img(b.logo);
+const htmlClass = [motion && 'motion', diamant && 'diamant', vive && 'vive'].filter(Boolean).join(' ') || undefined;
+// Diamant: the mist plays when a visitor arrives on the home page, not when they come back to it from inside the site
+const mistGate = diamant && page === 'accueil';
+const themeColor = { chene: '#1c1d1b', nacre: '#24382f', lumen: '#2e2019', canopee: '#f6f8f4' }[site.theme] || '#ffffff';
 
 // structured data for Google (local business: address, phone, opening hours)
 const DAY_SCHEMA = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -31,13 +37,13 @@ const hours = site.hours ? DAYS.flatMap((d, i) => String(site.hours?.[d] || '').
 const ld = page === 'accueil' ? {
   '@context': 'https://schema.org', '@type': 'LocalBusiness', name, description: desc,
   url: canonicalBase, telephone: b.phone, email: b.email, address: b.address,
-  image: site.hero.image && canonicalBase ? `${canonicalBase}/img/${site.hero.image}.webp` : undefined,
+  image: heroImg && canonicalBase ? `${canonicalBase}${heroImg.full}` : undefined,
   openingHoursSpecification: hours.length ? hours : undefined,
   sameAs: [b.instagram, b.facebook].filter((x) => x && x.startsWith('http')),
 } : null;
 ---
 <!doctype html>
-<html lang={lang} style={colorVars()} class={diamant ? 'motion diamant' : motion ? 'motion' : undefined}>
+<html lang={lang} style={colorVars()} class={htmlClass} data-base={mistGate ? BASE : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -48,6 +54,11 @@ const ld = page === 'accueil' ? {
     {motion && (
       <script is:inline>
         (function(d){var n=navigator,c=n.connection||{},rm=matchMedia('(prefers-reduced-motion: reduce)').matches,s=false;try{s=sessionStorage.getItem('ocs-lite')==='1'}catch(e){}if(d.classList.contains('diamant')&&(rm||c.saveData||/2g/.test(c.effectiveType||'')||(n.deviceMemory&&n.deviceMemory<=2)||(n.hardwareConcurrency&&n.hardwareConcurrency<=2)||s))d.classList.add('lite');if('IntersectionObserver'in window&&!rm){d.classList.add('anim');setTimeout(function(){if(!window.__ocsMotion)d.classList.remove('anim')},3000)}})(document.documentElement)
+      </script>
+    )}
+    {mistGate && (
+      <script is:inline>
+        (function(d){try{var r=document.referrer,u=r&&new URL(r);if(location.hash||(u&&u.origin===location.origin&&u.pathname.indexOf(d.dataset.base)===0))d.classList.add('mist-off')}catch(e){}})(document.documentElement)
       </script>
     )}
     <title>{fullTitle}</title>
@@ -61,17 +72,25 @@ const ld = page === 'accueil' ? {
     <meta property="og:description" content={desc} />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content={LOCALE[lang].replace('-', '_')} />
-    {site.hero.image && canonicalBase && <meta property="og:image" content={`${canonicalBase}/img/${site.hero.image}.webp`} />}
-    <meta name="theme-color" content={site.theme === 'chene' ? '#1c1d1b' : site.theme === 'nacre' ? '#24382f' : '#2e2019'} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {heroImg && canonicalBase && <meta property="og:image" content={`${canonicalBase}${heroImg.full}`} />}
+    <meta name="theme-color" content={themeColor} />
+    <link rel="icon" href={asset('favicon.svg')} type="image/svg+xml" />
     {ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
   </head>
   <body>
     <a class="skip" href="#main">{UI.skip[lang]}</a>
+    {site.demo && (
+      <div class="demo-bar">
+        <div class="wrap">
+          <p><span class="demo-long">{UI.demo[lang]}</span><span class="demo-short">{UI.demoShort[lang]}</span></p>
+          <a href={`/commander?pack=${site.plan}&theme=${site.theme}`} target="_top">{UI.demoCta[lang]} →</a>
+        </div>
+      </div>
+    )}
     <header class:list={['hd', { many: nav.length > 6 }]}>
       <div class="wrap bar">
         <a href={href('accueil', lang)} class="logo" aria-label={`${name}, ${pageLabel('accueil', lang)}`}>
-          {b.logo ? <img src={`/img/${b.logo}.webp`} alt={name} height="44" /> : <>{name}{b.tagline && <small>{t(b.tagline, lang)}</small>}</>}
+          {logo ? <img src={logo.src} alt={name} height="44" width={Math.round((44 * logo.width) / logo.height)} /> : <>{name}{b.tagline && <small>{t(b.tagline, lang)}</small>}</>}
         </a>
         <nav class="nav" aria-label={UI.menu[lang]}>
           {nav.map((p) => <a href={href(p, lang)} aria-current={p === page ? 'page' : undefined}>{pageLabel(p, lang)}</a>)}

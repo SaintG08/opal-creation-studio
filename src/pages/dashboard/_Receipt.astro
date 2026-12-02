@@ -1,0 +1,14 @@
+---
+// Link to the printable receipt of a paid payment (/recu/<id>). Short label on a phone, receipt number above.
+// The leading "_" keeps this file out of the routes.
+import { FileText } from '@lucide/astro';
+interface Props { pay: { id: string; receipt_no?: string | null } }
+const { pay } = Astro.props;
+const no = pay.receipt_no || '';
+---
+<a class="btn btn-ghost btn-sm" href={`/recu/${pay.id}`} target="_blank" rel="noopener">
+  <FileText class="size-4" aria-hidden="true" />
+  <span class="sm:hidden">Reçu{no && <span class="sr-only"> {no}</span>}</span>
+  <span class="hidden sm:inline">{no || 'Reçu'}</span>
+  <span class="sr-only">{no ? ', reçu' : ''} (nouvel onglet)</span>
+</a>

@@ -1,0 +1,35 @@
+---
+// Diamant: the mist intro over the first screen (shared/mist-intro.ts), in the client's two colours.
+// Automatic on every Diamant site. A veil drawn by the server covers the first screen from the very first
+// paint; the module then takes over: pearly veils part, light shafts cross, then everything clears (≈ 3.5 s).
+// Reduced motion or light mode: a short fade. Walking back to the home page from inside the site: no mist.
+// Without JavaScript the veil is not shown at all; if the module never loads, a 5 s safety fade clears it.
+import { mistVeilCss } from '@shared/mist-intro';
+import { mistColors } from '../lib/site';
+const colors = mistColors();
+---
+<div class="mist-veil" aria-hidden="true" data-colors={JSON.stringify(colors)} style={`background:${mistVeilCss(colors)}`}></div>
+<noscript><style is:inline>.mist-veil{display:none}</style></noscript>
+<style is:global>
+  .mist-veil { position: absolute; inset: 0; z-index: var(--mist-z, 30); pointer-events: none; animation: ocs-mist-safety 300ms 5s forwards; }
+  .mist-off .mist-veil { display: none; }
+  @keyframes ocs-mist-safety { to { opacity: 0; visibility: hidden; } }
+  @media print { .mist-veil, .mist-intro { display: none !important; } }
+</style>
+<script>
+  const veil = document.querySelector<HTMLElement>('.mist-veil');
+  const hero = veil?.parentElement;
+  const root = document.documentElement;
+  if (veil && hero && !root.classList.contains('mist-off')) {
+    let colors: string[] = [];
+    try { colors = JSON.parse(veil.dataset.colors || '[]'); } catch { /* the module falls back on its own pastels */ }
+    const lite = root.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    veil.style.animation = 'none'; // the script is here: the module decides when the veil goes
+    import('@shared/mist-intro')
+      .then(({ mountMistIntro }) => {
+        const intro = mountMistIntro({ container: hero, colors, veil, lite });
+        intro.done.then(() => root.classList.add('mist-done'));
+      })
+      .catch(() => veil.remove());
+  }
+</script>

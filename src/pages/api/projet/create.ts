@@ -1,65 +1,109 @@
 // Order form (/commander): creates the client (unconfirmed) and a draft project, then sends the confirmation code.
-// The site price is recomputed here; the Tranquillité option is only noted (it starts at launch).
+// The form is multipart (optional logo). Every answer is checked by src/lib/order.ts, the same rules the page applies
+// step by step. The site price is recomputed from pricing.ts; the Tranquillité option is only noted (it starts at launch).
 import type { APIRoute } from 'astro';
 import { getEnv, isDev } from '../../../lib/env';
 import { one, run, uid, now } from '../../../lib/db';
-import { createCode, normalizeEmail, isEmail } from '../../../lib/auth';
+import { createCode } from '../../../lib/auth';
 import { mail, sendEmail } from '../../../lib/email';
-import { PLANS, isPlan, THEMES, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, sitePrice, SUBSCRIPTION } from '../../../lib/pricing';
+import { validateOrder, orderColumns, clientColumns, inspectLogo, LOGO_MAX_BYTES } from '../../../lib/order';
 
 export const prerender = false;
 
-const clean = (v: FormDataEntryValue | null, max = 600) => String(v ?? '').trim().slice(0, max);
-const pick = (vals: FormDataEntryValue[], allowed: string[]) => vals.map(String).filter((v) => allowed.includes(v));
+// the logo (2 MB) plus the text answers; anything bigger is not a real order
+const MAX_BODY = LOGO_MAX_BYTES + 512 * 1024;
 
-export const POST: APIRoute = async ({ request, locals, redirect }) => {
+export const POST: APIRoute = async ({ request, locals, redirect, url }) => {
+  // forms may only be posted from this site (the middleware checks it too)
+  const origin = request.headers.get('origin');
+  if (origin && origin !== url.origin) return new Response('Origine refusée.', { status: 403 });
+
   const env = getEnv(locals);
-  const f = await request.formData();
-  const back = (msg: string) => redirect(`/commander?erreur=${encodeURIComponent(msg)}`, 303);
+  // the page reopens the step of the first problem (?etape=) and restores the answers kept in the browser
+  const back = (msg: string, step?: number) =>
+    redirect(`/commander?erreur=${encodeURIComponent(msg)}${step ? `&etape=${step}` : ''}`, 303);
 
-  if (clean(f.get('website'))) return redirect('/merci', 303); // honeypot: bots fill hidden fields
+  if (Number(request.headers.get('content-length') || 0) > MAX_BODY) return back('Logo : 2 Mo maximum.', 5);
+  let f: FormData;
+  try {
+    f = await request.formData();
+  } catch {
+    return back('Le formulaire n\'a pas pu être lu. Merci de réessayer.');
+  }
 
-  const email = normalizeEmail(clean(f.get('email'), 200));
-  const name = clean(f.get('name'), 120);
-  const plan = clean(f.get('plan'), 20);
-  const theme = clean(f.get('theme'), 20);
-  if (!isEmail(email)) return back('Adresse e-mail invalide.');
-  if (!name) return back('Indiquez votre nom.');
-  if (!isPlan(plan)) return back('Choisissez un pack.');
-  if (!THEMES.some((t) => t.id === theme)) return back('Choisissez un style.');
-  if (!clean(f.get('sector'), 160)) return back('Indiquez votre métier et votre commune.');
-  if (!f.get('consent')) return back('Merci d\'accepter la politique de confidentialité.');
+  if (String(f.get('website') ?? '').trim()) return redirect('/merci', 303); // honeypot: bots fill hidden fields
 
-  const pages = pick(f.getAll('pages'), PAGE_OPTIONS);
-  const features = pick(f.getAll('features'), FEATURE_OPTIONS);
-  const languages = pick(f.getAll('languages'), LANG_OPTIONS);
-  if (!pages.length) return back('Choisissez au moins une page.');
-  if (pages.length > PLANS[plan].maxPages) return back(`Le pack ${PLANS[plan].name} comprend ${PLANS[plan].maxPages} pages au maximum.`);
-  if (!languages.length) return back('Choisissez au moins une langue.');
-  const exchange = LANG_OPTIONS.includes(clean(f.get('lang'))) ? clean(f.get('lang')) : 'Français';
-  const subWanted = f.get('tranquillite') ? 1 : 0;
+  // the colour pickers only count when the client chose "Mes couleurs"; otherwise the theme keeps its own
+  if (f.get('palette') !== 'custom') {
+    f.delete('accent');
+    f.delete('accent2');
+  }
 
-  let client = await one<any>(env, 'SELECT * FROM clients WHERE email = ?', email);
+  const result = validateOrder(f);
+  if ('errors' in result) {
+    const first = result.errors[0];
+    return back(first.message, first.step);
+  }
+  const d = result.data;
+
+  // the logo's real bytes are checked before anything is written
+  let logo: { file: File; type: string; ext: string } | null = null;
+  if (d.logo) {
+    const file = f.get('logo');
+    if (!(file instanceof File)) return back('Logo : le fichier n\'a pas pu être lu.', 5);
+    const check = await inspectLogo(file);
+    if (!check.ok) return back('error' in check ? check.error : 'Logo : fichier refusé.', 5);
+    logo = { file, type: check.type, ext: check.ext };
+  }
+
+  const c = clientColumns(d);
+  let client = await one<any>(env, 'SELECT * FROM clients WHERE email = ?', c.email);
   if (!client) {
     client = { id: uid('c_') };
     await run(env, 'INSERT INTO clients (id, email, name, company, phone, lang, verified, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)',
-      client.id, email, name, clean(f.get('company'), 160), clean(f.get('phone'), 40), exchange, now());
+      client.id, c.email, c.name, c.company, c.phone, c.lang, now());
   }
 
-  await run(env,
-    `INSERT INTO projects (id, client_id, plan, theme, colors, pages, features, languages, objective, deadline, domain, sector,
-      current_site, inspiration, status, site_price, monthly_price, discount, sub_wanted, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'brouillon', ?, ?, 0, ?, ?, ?)`,
-    uid('pr_'), client.id, plan, theme, clean(f.get('colors'), 200), JSON.stringify(pages), JSON.stringify(features),
-    JSON.stringify(languages), clean(f.get('objective'), 1500), clean(f.get('deadline'), 80), clean(f.get('domain'), 120),
-    clean(f.get('sector'), 160), clean(f.get('current_site'), 200), clean(f.get('inspiration'), 400),
-    sitePrice(plan), subWanted ? SUBSCRIPTION.monthly : 0, subWanted, now(), now());
+  const projectId = uid('pr_');
+  const at = now();
 
-  const code = await createCode(env, email, 'client');
+  // the logo goes to R2 first; if storage fails, the order is still saved, without the logo
+  let logoId: string | null = null;
+  if (logo) {
+    const id = uid('f_');
+    const key = `projects/${projectId}/${id}-logo.${logo.ext}`;
+    try {
+      await env.FILES.put(key, await logo.file.arrayBuffer(), {
+        httpMetadata: { contentType: logo.type, contentDisposition: `attachment; filename="logo.${logo.ext}"` },
+      });
+      // files.type keeps the real MIME type (the file routes serve the file with it);
+      // projects.logo_file_id is what marks this file as the logo
+      await run(env, 'INSERT INTO files (id, project_id, key, name, size, type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        id, projectId, key, (d.logo?.name || `logo.${logo.ext}`).slice(-160), logo.file.size, logo.type, at);
+      logoId = id;
+    } catch {
+      logoId = null;
+    }
+  }
+
+  const cols: Record<string, unknown> = {
+    id: projectId,
+    client_id: client.id,
+    ...orderColumns(d),
+    logo_file_id: logoId,
+    status: 'brouillon',
+    discount: 0,
+    created_at: at,
+    updated_at: at,
+  };
+  const names = Object.keys(cols);
+  await run(env, `INSERT INTO projects (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`, ...names.map((k) => cols[k]));
+
+  const code = await createCode(env, c.email, 'client');
   if (code) {
     const m = mail.code(env, code);
-    await sendEmail(env, email, m.subject, m.html);
+    await sendEmail(env, c.email, m.subject, m.html);
   }
   const dev = isDev(env) && code ? `&dev=${code}` : '';
-  return redirect(`/login/verifier?email=${encodeURIComponent(email)}&nouveau=1${dev}`, 303);
+  return redirect(`/login/verifier?email=${encodeURIComponent(c.email)}&nouveau=1${dev}`, 303);
 };

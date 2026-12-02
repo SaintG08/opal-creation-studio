@@ -4,7 +4,7 @@ import Site from '../layouts/Site.astro';
 import Hero from '../components/Hero.astro';
 import Blocks from '../components/Blocks.astro';
 import Img from '../components/Img.astro';
-import { site, t, fill, allPages, has, href, pageLabel, resolve, motion, diamant, extra } from '../lib/site';
+import { site, t, fill, allPages, has, href, pageLabel, resolve, motion, diamant, extra, fiche, img } from '../lib/site';
 import { UI, type Lang, type PageId } from '../lib/i18n';
 
 export function getStaticPaths() {
@@ -38,7 +38,15 @@ const HEAD: Partial<Record<PageId, { title: string; intro?: string; block?: stri
   contact: { title: t(site.contact?.title, lang) || pageLabel('contact', lang), intro: t(site.contact?.text, lang) },
 };
 const x = extra(page);
-const head = x ? { title: t(x.title, lang), intro: t(x.intro, lang) } : HEAD[page];
+const f = fiche(page);
+const head = x ? { title: t(x.title, lang), intro: t(x.intro, lang) } : f ? undefined : HEAD[page];
+// a service sheet: its photo, long text, what is included, price, and a way to ask
+const fPic = f ? img(f.item.image) : null;
+const ask = [
+  has('contact') && { label: UI.writeUs[lang], href: href('contact', lang), main: true },
+  b.booking_url && { label: UI.book[lang], href: b.booking_url, main: !has('contact') },
+  b.phone && { label: `${UI.call[lang]} ${b.phone}`, href: resolve('tel', lang), main: false },
+].filter(Boolean).slice(0, 2) as { label: string; href: string; main: boolean }[];
 const endpoint = site.form_endpoint || 'https://opalcreationstudio.com/api/site-form';
 const privacyVars = { name: b.name, email: b.email || '' };
 // Opale+: booking calendar and map, loaded only on click (no third-party request before)
@@ -48,7 +56,7 @@ const embeds = [
 ].filter(Boolean) as { src: string; label: string; ratio: string }[];
 const titles: Partial<Record<PageId, string>> ={ merci: UI.thanksTitle[lang], confidentialite: UI.privacyTitle[lang] };
 ---
-<Site page={page} lang={lang} title={page === 'accueil' ? undefined : head?.title || titles[page]} noindex={page === 'merci'}>
+<Site page={page} lang={lang} title={page === 'accueil' ? undefined : f ? t(f.item.name, lang) : head?.title || titles[page]} description={f ? t(f.item.desc, lang) : undefined} noindex={page === 'merci'}>
   {page === 'accueil' && (
     <>
       <Hero lang={lang} />
@@ -69,6 +77,48 @@ const titles: Partial<Record<PageId, string>> ={ merci: UI.thanksTitle[lang], co
     </section>
   )}
   {head?.block && <Blocks block={head.block} lang={lang} />}
+  {f && (
+    <>
+      <section class="page-head fiche-head">
+        <div class="wrap">
+          <p class="crumbs"><a href={href('services', lang)}>← {fill(UI.backTo[lang], { page: pageLabel('services', lang) })}</a></p>
+          <p class="kicker">{t(f.group, lang)}</p>
+          <h1>{t(f.item.name, lang)}</h1>
+          {f.item.desc && <p>{t(f.item.desc, lang)}</p>}
+        </div>
+      </section>
+      <section class="section">
+        <div class:list={['wrap', 'fiche', { 'no-pic': !fPic }]}>
+          {fPic && <div class="fiche-media" data-r="zoom"><Img name={f.item.image} alt={t(f.item.image_alt, lang) || t(f.item.name, lang)} sizes="(max-width: 860px) 100vw, 50vw" eager /></div>}
+          <div class="fiche-body" data-r>
+            {(f.item.text ?? []).map((para) => <p>{t(para, lang)}</p>)}
+            {!!f.item.points?.length && (
+              <>
+                <h2>{UI.included[lang]}</h2>
+                <ul class="points">{f.item.points.map((pt) => <li>{t(pt, lang)}</li>)}</ul>
+              </>
+            )}
+            {(f.item.price || f.item.time) && (
+              <dl class="fiche-facts">
+                {f.item.price && <div><dt>{UI.price[lang]}</dt><dd>{t(f.item.price, lang)}</dd></div>}
+                {f.item.time && <div><dt>{UI.duration[lang]}</dt><dd>{t(f.item.time, lang)}</dd></div>}
+              </dl>
+            )}
+            {ask.length > 0 && (
+              <div class="ask">
+                <h2>{UI.askTitle[lang]}</h2>
+                <p>{b.phone ? UI.askText[lang] : UI.askWrite[lang]}</p>
+                <div class="actions">
+                  {ask.map((a) => <a class:list={['btn', a.main ? 'btn-main' : 'btn-line']} href={a.href} rel={a.href.startsWith('http') ? 'noopener' : undefined}>{a.label}</a>)}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+      <Blocks block="others" lang={lang} exclude={f.key} alt />
+    </>
+  )}
   {x && (
     <>
       {x.image && <section class="section x-cover"><div class="wrap"><Img name={x.image} alt={t(x.image_alt, lang)} sizes="(max-width: 1200px) 100vw, 1160px" eager class="x-cover-img" /></div></section>}
@@ -98,20 +148,34 @@ const titles: Partial<Record<PageId, string>> ={ merci: UI.thanksTitle[lang], co
           </p>
           {b.booking_url && <p><a class="btn btn-main" href={b.booking_url} rel="noopener">{UI.book[lang]}</a></p>}
         </div>
-        <form class="form" method="post" action={endpoint}>
-          <input type="hidden" name="site" value={site.project_id || ''} />
-          <input type="hidden" name="lang" value={lang} />
-          <input type="hidden" name="back" value={href('merci', lang)} />
-          <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
-          <div class="row">
-            <label>{UI.fName[lang]}<input name="name" required maxlength="120" autocomplete="name" /></label>
-            <label>{UI.fEmail[lang]}<input name="email" type="email" required maxlength="160" autocomplete="email" /></label>
-          </div>
-          <label>{UI.fPhone[lang]}<input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
-          <label>{UI.fMessage[lang]}<textarea name="message" rows="6" required maxlength="3000"></textarea></label>
-          <small>{UI.fConsent[lang]} <a href={href('confidentialite', lang)}>{UI.privacyTitle[lang]}</a></small>
-          <button type="submit" class="btn btn-main">{UI.fSend[lang]}</button>
-        </form>
+        {site.contact?.form !== false && (site.demo ? (
+          // studio demo: the fields have no name, so nothing leaves the page; the visitor lands on the thank-you page
+          <form class="form" method="get" action={href('merci', lang)}>
+            <div class="row">
+              <label>{UI.fName[lang]}<input required maxlength="120" autocomplete="name" /></label>
+              <label>{UI.fEmail[lang]}<input type="email" required maxlength="160" autocomplete="email" /></label>
+            </div>
+            <label>{UI.fPhone[lang]}<input type="tel" maxlength="40" autocomplete="tel" /></label>
+            <label>{UI.fMessage[lang]}<textarea rows="6" required maxlength="3000"></textarea></label>
+            <p class="demo-note">{UI.demoForm[lang]}</p>
+            <button type="submit" class="btn btn-main">{UI.fSend[lang]}</button>
+          </form>
+        ) : (
+          <form class="form" method="post" action={endpoint}>
+            <input type="hidden" name="site" value={site.project_id || ''} />
+            <input type="hidden" name="lang" value={lang} />
+            <input type="hidden" name="back" value={href('merci', lang)} />
+            <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+            <div class="row">
+              <label>{UI.fName[lang]}<input name="name" required maxlength="120" autocomplete="name" /></label>
+              <label>{UI.fEmail[lang]}<input name="email" type="email" required maxlength="160" autocomplete="email" /></label>
+            </div>
+            <label>{UI.fPhone[lang]}<input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
+            <label>{UI.fMessage[lang]}<textarea name="message" rows="6" required maxlength="3000"></textarea></label>
+            <small>{UI.fConsent[lang]} <a href={href('confidentialite', lang)}>{UI.privacyTitle[lang]}</a></small>
+            <button type="submit" class="btn btn-main">{UI.fSend[lang]}</button>
+          </form>
+        ))}
       </div>
       {motion && embeds.length > 0 && (
         <div class="wrap embeds">

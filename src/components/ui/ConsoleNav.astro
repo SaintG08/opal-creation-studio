@@ -1,0 +1,42 @@
+---
+// Navigation of the client space and the admin space (Console.astro): grouped links with live counters,
+// then help, the signed-in address and sign-out. Rendered in the sidebar (computer) and in the drawer (phone).
+import { LogOut, ExternalLink, LifeBuoy } from '@lucide/astro';
+
+interface ConsoleItem { href: string; label: string; icon: any; n?: number; alert?: boolean; match?: string[] }
+interface ConsoleGroup { label?: string; items: ConsoleItem[] }
+interface Props { groups: ConsoleGroup[]; path: string; area: 'client' | 'admin'; email?: string }
+const { groups, path, area, email = '' } = Astro.props;
+const ROOTS = ['/admin', '/dashboard'];
+const isOn = (it: ConsoleItem) =>
+  [it.href, ...(it.match || [])].some((h) => path === h || (!ROOTS.includes(h) && path.startsWith(`${h}/`)));
+const initial = (email.trim()[0] || 'O').toUpperCase();
+---
+<div class="flex min-h-0 flex-1 flex-col">
+  <nav class="min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label={area === 'admin' ? 'Navigation du studio' : 'Navigation de votre espace'}>
+    {groups.map((g) => (
+      <div class="grid grid-cols-1 gap-1">
+        {g.label && <p class="console-group px-2.5">{g.label}</p>}
+        {g.items.map((it) => (
+          <a href={it.href} class="console-link" aria-current={isOn(it) ? 'page' : undefined}>
+            <it.icon aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">{it.label}</span>
+            {!!it.n && <span class:list={['console-count', { 'console-count-alert': it.alert }]}>{it.n}<span class="sr-only"> en attente</span></span>}
+          </a>
+        ))}
+      </div>
+    ))}
+  </nav>
+  <div class="grid grid-cols-1 gap-1 border-t border-line p-3">
+    {area === 'admin'
+      ? <a href="/" class="console-link"><ExternalLink aria-hidden="true" /><span class="flex-1">Voir le site public</span></a>
+      : <a href="mailto:contact@opalcreationstudio.com" class="console-link"><LifeBuoy aria-hidden="true" /><span class="flex-1">Nous écrire</span></a>}
+    <div class="flex items-center gap-2.5 pt-1.5 pl-1.5">
+      <span class="avatar" aria-hidden="true">{initial}</span>
+      <span class="min-w-0 flex-1 truncate text-[12.5px] text-muted" title={email}>{email}</span>
+      <form method="POST" action="/api/auth/logout" class="shrink-0">
+        <button class="btn btn-ghost btn-icon btn-sm" type="submit" aria-label="Se déconnecter" title="Se déconnecter"><LogOut class="size-4" aria-hidden="true" /></button>
+      </form>
+    </div>
+  </div>
+</div>

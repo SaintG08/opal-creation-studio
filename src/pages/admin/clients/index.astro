@@ -1,62 +1,145 @@
 ---
-// All clients and their projects, filterable by step and by Tranquillité.
+// Orders: every project with its client, tier, status, amount, agent and date.
+// Filters (in the address, so a filtered list can be bookmarked): step, tier, Tranquillité, agent, search.
 import Console from '../../../layouts/Console.astro';
+import '../_styles/admin.css';
+import StatusBadge from '../../../components/ui/StatusBadge.astro';
 import { getEnv } from '../../../lib/env';
 import { all } from '../../../lib/db';
-import { PLANS, euro, isPlan } from '../../../lib/pricing';
-import { STEPS, stepIndex, STATUS_LABEL } from '../../../lib/workflow';
-import { ago } from '../../../lib/clientData';
-import { Search, ShieldCheck } from '@lucide/astro';
+import { PLANS, euro } from '../../../lib/pricing';
+import { subActive, expireSubscriptions } from '../../../lib/workflow';
+import { ago, dateFr } from '../../../lib/clientData';
+import { Search, X, Filter } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
-const f = Astro.url.searchParams.get('f') || 'tous';
-const s = (Astro.url.searchParams.get('q') || '').trim().toLowerCase();
-const rows = await all<any>(env, `SELECT projects.*, clients.name, clients.company, clients.email,
-    (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payments.project_id = projects.id AND status = 'paye' AND kind != 'abonnement') AS paid
-  FROM projects JOIN clients ON clients.id = projects.client_id ORDER BY projects.updated_at DESC`);
-const FILTERS: [string, string, (p: any) => boolean][] = [
-  ['tous', 'Tous', () => true],
+await expireSubscriptions(env);
+const sp = Astro.url.searchParams;
+const f = sp.get('f') || 'tous';
+const plan = sp.get('niveau') || '';
+const sub = sp.get('tranquillite') || '';
+const agent = sp.get('agent') || '';
+const q = (sp.get('q') || '').trim().slice(0, 80);
+const [rows, agents] = await Promise.all([
+  all<any>(env, `SELECT projects.*, clients.name, clients.company, clients.email, agents.name AS agent_name,
+      (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payments.project_id = projects.id AND status = 'paye' AND kind != 'abonnement') AS paid
+    FROM projects JOIN clients ON clients.id = projects.client_id LEFT JOIN agents ON agents.id = projects.agent_id
+    ORDER BY projects.created_at DESC`),
+  all<any>(env, 'SELECT id, name, active FROM agents ORDER BY active DESC, name COLLATE NOCASE'),
+]);
+
+const STEPS: [string, string, (p: any) => boolean][] = [
+  ['tous', 'Toutes', () => true],
   ['cours', 'En cours', (p) => !['livre', 'brouillon'].includes(p.status)],
   ['ligne', 'En ligne', (p) => p.status === 'livre'],
-  ['abonnes', 'Abonnés', (p) => p.sub_status === 'actif'],
-  ['brouillons', 'Non confirmés', (p) => p.status === 'brouillon'],
+  ['brouillons', 'Non confirmées', (p) => p.status === 'brouillon'],
 ];
-const filter = FILTERS.find((x) => x[0] === f) || FILTERS[0];
-const list = rows.filter(filter[2]).filter((p) => !s || `${p.company} ${p.name} ${p.email} ${p.sector}`.toLowerCase().includes(s));
-const STEP_BADGE = ['badge-butter', 'badge-sky', 'badge-lavender', 'badge-mint'];
+const SUBS: [string, string, (p: any) => boolean][] = [
+  ['', 'Toutes', () => true],
+  ['actif', 'Abonnés', (p) => subActive(p.sub_status)],
+  ['choisie', 'Choisie, pas encore active', (p) => !subActive(p.sub_status) && !!p.sub_wanted],
+  ['sans', 'Sans Tranquillité', (p) => !subActive(p.sub_status) && !p.sub_wanted],
+];
+const step = STEPS.find((x) => x[0] === f) || STEPS[0];
+const subF = SUBS.find((x) => x[0] === sub) || SUBS[0];
+const others = (p: any) =>
+  (!plan || p.plan === plan) && subF[2](p)
+  && (!agent || (agent === 'aucun' ? !p.agent_id : p.agent_id === agent))
+  && (!q || `${p.company} ${p.name} ${p.email} ${p.sector}`.toLowerCase().includes(q.toLowerCase()));
+const list = rows.filter(step[2]).filter(others);
+const filtered = !!(plan || sub || agent || q);
+const keep = (extra: Record<string, string>) => {
+  const u = new URLSearchParams();
+  const all = { f: step[0], niveau: plan, tranquillite: sub, agent, q, ...extra };
+  for (const [k, v] of Object.entries(all)) if (v && !(k === 'f' && v === 'tous')) u.set(k, v);
+  const s = u.toString();
+  return s ? `?${s}` : '?';
+};
+const confirmed = rows.filter((p) => p.status !== 'brouillon').length;
 ---
-<Console area="admin" title="Clients et projets" heading="Clients et projets" lead={`${rows.length} projet${rows.length > 1 ? 's' : ''}. Clique sur un client pour gérer son projet, ses paiements et son brief.`}>
-  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <nav class="flex flex-wrap gap-1.5" aria-label="Filtres">
-      {FILTERS.map(([k, label, fn]) => (
-        <a href={`?f=${k}${s ? `&q=${encodeURIComponent(s)}` : ''}`} class:list={['inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]', k === filter[0] ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-2 hover:border-stone']}>
-          {label}<span class="tabular-nums opacity-70">{rows.filter(fn).length}</span>
-        </a>
-      ))}
-    </nav>
-    <form class="relative w-full sm:w-64"><input type="hidden" name="f" value={filter[0]} /><Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" /><input class="input pl-9" name="q" value={s} placeholder="Rechercher" /></form>
-  </div>
+<Console area="admin" title="Commandes" heading="Commandes" lead={`${confirmed} commande${confirmed > 1 ? 's' : ''} confirmée${confirmed > 1 ? 's' : ''}. Ouvrez une fiche pour le cahier des charges, l'aperçu, les paiements et l'agent.`} wide>
+  <nav class="chip-group mb-4" aria-label="Étape">
+    {STEPS.map(([k, label, fn]) => (
+      <a href={keep({ f: k })} class="chip" aria-current={k === step[0] ? 'page' : undefined}>
+        {label}<span class="chip-count">{rows.filter(fn).filter(others).length}</span>
+      </a>
+    ))}
+  </nav>
 
-  <div class="card overflow-x-auto">
-    <table class="table min-w-[760px]">
-      <thead><tr><th>Client</th><th>Pack</th><th>Étape</th><th>Réglé</th><th>{'Tranquillité'}</th><th>Mis à jour</th></tr></thead>
-      <tbody>
-        {list.length === 0 && <tr><td colspan="6" class="py-8 text-center text-muted">Aucun projet.</td></tr>}
-        {list.map((p) => {
-          const i = stepIndex(p.status);
-          return (
-            <tr class="cursor-pointer hover:bg-paper/60" onclick={`location.href='/admin/clients/${p.id}'`}>
-              <td><a href={`/admin/clients/${p.id}`} class="font-medium hover:underline">{p.company || p.name}</a><span class="block text-[12px] text-muted">{p.name} · {p.email}</span></td>
-              <td>{isPlan(p.plan) ? PLANS[p.plan].name : p.plan}<span class="block text-[12px] text-muted tabular-nums">{euro(p.site_price || 0)}</span></td>
-              <td><span class={`badge ${p.status === 'brouillon' ? 'badge-neutral' : STEP_BADGE[i]}`}>{p.status === 'brouillon' ? 'Non confirmé' : STEPS[i]}</span><span class="block pt-1 text-[12px] text-muted">{STATUS_LABEL[p.status]}</span></td>
-              <td class="tabular-nums">{euro(p.paid)}<span class="block text-[12px] text-muted">{p.site_price ? Math.round((p.paid / p.site_price) * 100) : 0} %</span></td>
-              <td>{p.sub_status === 'actif' ? <span class="badge badge-mint"><ShieldCheck class="size-3" />Active</span> : p.sub_wanted ? <span class="badge badge-lavender">Choisie</span> : <span class="text-[12.5px] text-faint">—</span>}</td>
-              <td class="text-[12.5px] text-muted">{ago(p.updated_at)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  </div>
+  <form method="GET" class="toolbar mb-5" role="search" aria-label="Filtrer les commandes">
+    {step[0] !== 'tous' && <input type="hidden" name="f" value={step[0]} />}
+    <label class="input-wrap">
+      <span class="sr-only">Rechercher un client</span>
+      <Search aria-hidden="true" />
+      <input class="input" type="search" name="q" value={q} placeholder="Client, e-mail, métier" autocomplete="off" />
+    </label>
+    <label class="sr-only" for="f-plan">Niveau</label>
+    <select class="select w-auto min-w-36 flex-1 sm:flex-none" id="f-plan" name="niveau">
+      <option value="">Tous les niveaux</option>
+      {Object.entries(PLANS).map(([id, p]) => <option value={id} selected={id === plan}>{p.name}</option>)}
+    </select>
+    <label class="sr-only" for="f-sub">Tranquillité</label>
+    <select class="select w-auto min-w-36 flex-1 sm:flex-none" id="f-sub" name="tranquillite">
+      {SUBS.map(([k, label]) => <option value={k} selected={k === sub}>{k ? label : 'Tranquillité : toutes'}</option>)}
+    </select>
+    <label class="sr-only" for="f-agent">Agent</label>
+    <select class="select w-auto min-w-36 flex-1 sm:flex-none" id="f-agent" name="agent">
+      <option value="">Tous les agents</option>
+      <option value="aucun" selected={agent === 'aucun'}>Sans agent attitré</option>
+      {agents.map((a) => <option value={a.id} selected={a.id === agent}>{a.name}{a.active ? '' : ' (désactivé)'}</option>)}
+    </select>
+    <button class="btn btn-secondary" type="submit"><Filter class="size-4" aria-hidden="true" />Filtrer</button>
+    {filtered && <a class="btn btn-ghost" href={step[0] === 'tous' ? '?' : `?f=${step[0]}`}><X class="size-4" aria-hidden="true" />Effacer les filtres</a>}
+  </form>
+
+  {list.length === 0 ? (
+    <div class="card-muted empty">
+      <p class="empty-title">Aucune commande ici</p>
+      <p class="empty-text">{filtered ? 'Aucune commande ne correspond à ces filtres.' : 'Les commandes passées sur le configurateur apparaîtront ici.'}</p>
+    </div>
+  ) : (
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">Commandes, {list.length} résultat{list.length > 1 ? 's' : ''}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Client</th><th scope="col" class="hidden sm:table-cell">Niveau</th><th scope="col" class="hidden sm:table-cell">Statut</th>
+            <th scope="col" class="num">Montant</th><th scope="col" class="hidden lg:table-cell">Agent</th>
+            <th scope="col" class="hidden md:table-cell">Tranquillité</th><th scope="col" class="hidden xl:table-cell">Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((p) => {
+            const pct = p.site_price ? Math.min(100, Math.round((p.paid / p.site_price) * 100)) : 0;
+            return (
+              <tr>
+                <td class="max-w-[16rem] max-sm:w-full max-sm:max-w-0">
+                  <a href={`/admin/clients/${p.id}`} class="row-link block truncate font-medium hover:underline">{p.company || p.name}</a>
+                  <span class="block truncate text-[12px] text-muted">{p.company ? `${p.name} · ` : ''}{p.email}</span>
+                  <span class="mt-1.5 flex flex-wrap gap-1.5 sm:hidden"><StatusBadge kind="plan" value={p.plan} /><StatusBadge kind="project" value={p.status} /></span>
+                </td>
+                <td class="hidden sm:table-cell"><StatusBadge kind="plan" value={p.plan} /></td>
+                <td class="hidden sm:table-cell"><StatusBadge kind="project" value={p.status} /></td>
+                <td class="num">
+                  <span class="font-medium">{euro(p.site_price || 0)}</span>
+                  <span class="block text-[12px] text-muted">{pct}&nbsp;% réglé</span>
+                </td>
+                <td class="hidden lg:table-cell">{p.agent_name ? <span class="text-ink-2">{p.agent_name}</span> : <span class="text-muted">—</span>}</td>
+                <td class="hidden md:table-cell">
+                  {subActive(p.sub_status) || (p.sub_status && p.sub_status !== 'aucun')
+                    ? <StatusBadge kind="sub" value={p.sub_status} />
+                    : p.sub_wanted ? <span class="badge badge-progress">Choisie</span> : <span class="text-muted">—</span>}
+                </td>
+                <td class="hidden whitespace-nowrap xl:table-cell">
+                  <span class="block text-[13px]">{dateFr(p.created_at)}</span>
+                  <span class="block text-[12px] text-muted">mise à jour {ago(p.updated_at)}</span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  )}
+
 </Console>

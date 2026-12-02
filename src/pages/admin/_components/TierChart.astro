@@ -1,0 +1,112 @@
+---
+// Breakdown by tier (Quartz, Opale, Diamant), hand-made SVG bars: one-time revenue on the left, confirmed
+// projects on the right (two measures, two scales, two panels). Every value is written beside its bar;
+// hover or keyboard focus on a row opens the tier's full detail. Figures: tierBreakdown() of src/lib/finance.ts.
+import type { TierPoint } from '../../../lib/finance';
+import { COLORS, euroFull, percent } from '../_lib/charts';
+
+interface Props { tiers: TierPoint[] }
+const { tiers } = Astro.props;
+const maxRevenue = Math.max(1, ...tiers.map((t) => t.revenue));
+const maxCount = Math.max(1, ...tiers.map((t) => t.count));
+const pct = (v: number, max: number) => `${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(2)}%`;
+const projects = (n: number) => `${n} projet${n > 1 ? 's' : ''}`;
+const detail = (t: TierPoint) => JSON.stringify({
+  title: t.name,
+  rows: [
+    { color: COLORS.oneTime, label: 'Ventes uniques', value: `${euroFull(t.revenue)} · ${percent(t.share)}` },
+    { color: '#474b62', label: 'Projets confirmés', value: `${t.count} · ${t.delivered} en ligne` },
+    { color: COLORS.recurring, label: 'Tranquillité encaissée', value: euroFull(t.recurring) },
+  ],
+});
+const aria = (t: TierPoint) =>
+  `${t.name} : ${euroFull(t.revenue)} de ventes uniques, ${percent(t.share)} du total, ${projects(t.count)} dont ${t.delivered} en ligne, ${euroFull(t.recurring)} de Tranquillité.`;
+const PANELS = [
+  { id: 'revenu', title: 'Ventes uniques encaissées', color: COLORS.oneTime, value: (t: TierPoint) => t.revenue, max: maxRevenue,
+    text: (t: TierPoint) => euroFull(t.revenue), sub: (t: TierPoint) => percent(t.share) },
+  { id: 'projets', title: 'Projets confirmés', color: '#474b62', value: (t: TierPoint) => t.count, max: maxCount,
+    text: (t: TierPoint) => projects(t.count), sub: (t: TierPoint) => `${t.delivered} en ligne` },
+];
+---
+<div class="fin-tiers chart" data-fin-tiers>
+  <div class="grid grid-cols-1 gap-x-10 gap-y-7 md:grid-cols-2">
+    {PANELS.map((panel) => (
+      <div class="min-w-0">
+        <p class="card-label mb-3">{panel.title}</p>
+        <ul class="grid grid-cols-1 gap-4" role="list">
+          {tiers.map((t) => (
+            <li class="fin-tier" tabindex="0" aria-label={aria(t)} data-tip={detail(t)}>
+              <div class="flex items-baseline justify-between gap-3" aria-hidden="true">
+                <span class="text-[13.5px] font-medium text-ink">{t.name}</span>
+                <span class="num text-[13.5px] text-ink">{panel.text(t)} <span class="text-[12.5px] text-muted">· {panel.sub(t)}</span></span>
+              </div>
+              <svg class="mt-2 block" width="100%" height="10" aria-hidden="true" focusable="false">
+                <rect width="100%" height="10" rx="5" fill="#eef3f1" />
+                {panel.value(t) > 0 && <rect width={pct(panel.value(t), panel.max)} height="10" rx="4" fill={panel.color} />}
+              </svg>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+  <div class="tooltip fin-tip" data-fin-tip hidden></div>
+</div>
+
+<style is:global>
+  .fin-tier { position: relative; margin: -0.375rem -0.5rem; padding: 0.375rem 0.5rem; border-radius: 12px; cursor: default; transition: background-color var(--dur-micro) var(--ease-out); }
+  .fin-tier:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+  .fin-tier.is-on { background: rgb(238 243 241 / 0.9); }
+  @media (prefers-reduced-motion: reduce) { .fin-tier { transition: none; } }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-fin-tiers]').forEach((root) => {
+    const tip = root.querySelector<HTMLElement>('[data-fin-tip]');
+    if (!tip) return;
+    let on: HTMLElement | null = null;
+    const show = (row: HTMLElement) => {
+      let data: { title: string; rows: { color: string; label: string; value: string }[] };
+      try { data = JSON.parse(row.dataset.tip || ''); } catch { return; }
+      on?.classList.remove('is-on');
+      on = row;
+      row.classList.add('is-on');
+      const title = document.createElement('p');
+      title.className = 'fin-tip-title';
+      title.textContent = data.title;
+      tip.replaceChildren(title, ...data.rows.map((r) => {
+        const p = document.createElement('p');
+        p.className = 'fin-tip-row';
+        const key = document.createElement('span');
+        key.className = 'fin-tip-key';
+        key.style.setProperty('--key', r.color);
+        const label = document.createElement('span');
+        label.className = 'fin-tip-label';
+        label.textContent = r.label;
+        const value = document.createElement('span');
+        value.className = 'fin-tip-value';
+        value.textContent = r.value;
+        p.append(key, label, value);
+        return p;
+      }));
+      tip.hidden = false;
+      const box = root.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      const tw = tip.offsetWidth;
+      const left = Math.max(0, Math.min(r.left - box.left + r.width - tw, root.clientWidth - tw));
+      tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(r.bottom - box.top + 6)}px)`;
+    };
+    const hide = () => {
+      on?.classList.remove('is-on');
+      on = null;
+      tip.hidden = true;
+    };
+    root.querySelectorAll<HTMLElement>('.fin-tier').forEach((row) => {
+      row.addEventListener('pointerenter', () => show(row));
+      row.addEventListener('pointerleave', () => { if (document.activeElement !== row) hide(); });
+      row.addEventListener('focus', () => show(row));
+      row.addEventListener('blur', hide);
+      row.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    });
+  });
+</script>

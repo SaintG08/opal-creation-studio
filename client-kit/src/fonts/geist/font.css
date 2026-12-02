@@ -1,0 +1,5 @@
+/* Cormorant Garamond (titles, airy serif, italic for emphasis) + Geist (text, clean and modern): the pair of the Canopée theme. */
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/500-italic.css';
+@import '@fontsource-variable/geist/index.css';
+:root { --head-font: 'Cormorant Garamond', Georgia, serif; --body-font: 'Geist Variable', 'Geist', system-ui, sans-serif; --h-weight: 500; }

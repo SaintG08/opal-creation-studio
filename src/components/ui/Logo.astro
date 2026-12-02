@@ -1,8 +1,11 @@
 ---
-// The studio's logo (opal geode + wordmark), from public/brand/.
-interface Props { class?: string; height?: number; mark?: boolean }
-const { class: cls = '', height = 32, mark = false } = Astro.props;
+// The studio's logo, from public/brand/: logo-nom.svg (geode + name, for light grounds) or icone.svg (compact mark).
+// Width and height are set so the header never jumps while the file loads.
+interface Props { class?: string; height?: number; mark?: boolean; alt?: string }
+const { class: cls = '', height = 32, mark = false, alt = 'Opal Creation Studio' } = Astro.props;
+// logo-nom.svg: viewBox 870 × 350
+const width = mark ? height : Math.round((height * 870) / 350);
 ---
 {mark
-  ? <img src="/brand/icone.svg" alt="Opal Creation Studio" height={height} width={height} class={cls} />
-  : <img src="/brand/logo-nom.svg" alt="Opal Creation Studio" height={height} style={`height:${height}px;width:auto`} class={cls} />}
+  ? <img src="/brand/icone.svg" alt={alt} width={height} height={height} class={cls} decoding="async" />
+  : <img src="/brand/logo-nom.svg" alt={alt} width={width} height={height} style={`height:${height}px;width:auto`} class={cls} decoding="async" />}

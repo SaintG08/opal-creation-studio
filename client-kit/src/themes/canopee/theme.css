@@ -1,0 +1,95 @@
+/* Canopée — eco-futuristic and luminous (sustainable projects, health, advice, any trade that wants light).
+   Pearl white, greenery and lagoon water, glass panels, arched photos like a greenhouse dome.
+   Default fonts: Cormorant Garamond + Geist (src/fonts/geist). The client's accent drives buttons and links;
+   their second colour (--accent-deco) only tints halos and lines, never text. */
+:root {
+  --bg: #f6f8f4; --bg-2: #e6f0e9; --ink: #1d2b25; --ink-2: #3b4a43; --muted: #56655e;
+  --accent: #2f6b4f; --accent-ink: #ffffff; --accent-hover: #255a41; --accent-2: #1f6683; --accent-text: #2f6b4f;
+  --accent-deco: #79c2d4; --leaf: #8cc49f; --pearl: #fbfcfa;
+  --line: #d9e4dc; --line-strong: #b7c8bd; --tag-bg: #dcefe2; --tag-ink: #2f5d46;
+  --dark: #173328; --dark-ink: #e9f2ec; --dark-muted: #b3c8bd; --dark-title: #ffffff;
+  --h-line: 1.04; --h-track: -0.005em;
+  --h1: clamp(2.6rem, 6vw, 4.6rem); --h2: clamp(2.1rem, 4vw, 3.1rem); --h3: 1.5rem;
+  --radius: 20px; --radius-sm: 14px; --radius-img: 28px; --radius-field: 14px; --btn-radius: 999px;
+  --hero-radius: 28px; --hero-radius-sm: 22px;
+  --logo-size: 1.6rem; --logo-weight: 500;
+  --nav-size: 0.92rem;
+  --hd-bg: rgb(246 248 244 / 0.94); --hd-ink: var(--ink); --hd-muted: var(--ink-2); --hd-line: rgb(255 255 255 / 0.9);
+  --hero-bg: #f1f6f1; --hero-ink: var(--ink); --hero-muted: var(--ink-2);
+  --band-bg: var(--bg); --band-ink: var(--ink); --band-title: var(--ink); --band-muted: var(--ink-2);
+  --ticker-bg: var(--dark); --ticker-ink: var(--dark-ink);
+  --card-bg: rgb(255 255 255 / 0.74); --card-bg-solid: #fcfdfb; --card-border: 1px solid rgb(255 255 255 / 0.95);
+  --panel-bg: rgb(255 255 255 / 0.06); --panel-border: 1px solid rgb(255 255 255 / 0.12);
+  --rule: rgb(255 255 255 / 0.14); --closed: var(--dark-muted); --note: var(--dark-muted);
+  --field-bg: #ffffff; --focus-ring: color-mix(in srgb, var(--accent) 22%, transparent);
+  --foot-bg: #0f241c; --foot-ink: var(--dark-muted); --foot-title: var(--dark-ink); --foot-muted: #93ab9f; --foot-rule: rgb(255 255 255 / 0.12);
+  --shadow-soft: 0 22px 44px -30px rgb(29 43 37 / 0.32), 0 2px 6px -4px rgb(29 43 37 / 0.08);
+  --star: #a8741a;
+}
+::selection { background: color-mix(in srgb, var(--accent-deco) 45%, white); color: var(--ink); }
+
+/* the second colour of the theme is a water blue: as text it takes its deep version */
+.kicker, .logo small, .post time { color: var(--accent-text); }
+.ft .logo small { color: var(--dark-muted); }
+.kicker::before { content: ''; display: inline-block; width: 22px; height: 1px; margin-right: 10px; vertical-align: 0.32em; background: currentColor; opacity: 0.7; }
+h1 em, h2 em { color: var(--accent-text); }
+
+/* header: a light glass bar, a thin line in the client's two colours underneath */
+.hd { border-bottom: 0; box-shadow: 0 1px 0 rgb(29 43 37 / 0.06); }
+.hd::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent) 22%, var(--accent-deco) 50%, var(--leaf) 78%, transparent); opacity: 0.55; pointer-events: none; }
+.motion .hd { background: rgb(246 248 244 / 0.72); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+.nav a[aria-current='page'] { text-decoration-color: var(--accent-deco); }
+
+/* buttons: pills with a soft halo */
+.btn-main { box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--accent) 70%, transparent); }
+.btn-line { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 55%, transparent); background: rgb(255 255 255 / 0.5); }
+.dark .btn-line { background: transparent; }
+
+/* first screen: morning light over a garden city (two soft halos, no image needed) */
+.hero, .page-head {
+  background-image:
+    radial-gradient(55% 75% at 88% 8%, color-mix(in srgb, var(--accent-deco) 30%, transparent), transparent 70%),
+    radial-gradient(45% 60% at 4% 96%, color-mix(in srgb, var(--leaf) 30%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--pearl), var(--hero-bg));
+}
+.page-head { border-bottom: 1px solid rgb(255 255 255 / 0.9); }
+.page-head h1 { max-width: 18ch; }
+/* the photo of the first screen is an arch, like the glass dome of a greenhouse */
+.v-split .hero-media { position: relative; }
+.v-split .hero-media img { aspect-ratio: 4 / 4.3; border-radius: 50% 50% var(--hero-radius) var(--hero-radius) / 34% 34% var(--hero-radius) var(--hero-radius); box-shadow: var(--shadow-soft); }
+.v-split .hero-media::after { content: ''; position: absolute; inset: -12px; border: 1px solid color-mix(in srgb, var(--accent-deco) 55%, transparent); border-radius: 50% 50% calc(var(--hero-radius) + 12px) calc(var(--hero-radius) + 12px) / 34% 34% calc(var(--hero-radius) + 12px) calc(var(--hero-radius) + 12px); pointer-events: none; }
+@media (max-width: 880px) {
+  .v-split .hero-media img { aspect-ratio: 4 / 3.4; border-radius: 50% 50% var(--hero-radius-sm) var(--hero-radius-sm) / 30% 30% var(--hero-radius-sm) var(--hero-radius-sm); }
+  .v-split .hero-media::after { inset: -8px; border-radius: 50% 50% calc(var(--hero-radius-sm) + 8px) calc(var(--hero-radius-sm) + 8px) / 30% 30% calc(var(--hero-radius-sm) + 8px) calc(var(--hero-radius-sm) + 8px); }
+}
+.v-center .hero-wide img { border-radius: 48px; box-shadow: var(--shadow-soft); }
+.v-bleed::after { background: linear-gradient(90deg, rgb(246 248 244 / 0.96) 0%, rgb(246 248 244 / 0.82) 42%, transparent 78%); }
+
+/* promises: one glass panel resting on the green */
+.promises { background: linear-gradient(180deg, var(--bg), var(--bg-2)); padding: clamp(28px, 4vw, 48px) 0; }
+.promise-grid { background: var(--card-bg); border: var(--card-border); border-radius: 28px; box-shadow: var(--shadow-soft); padding: clamp(24px, 3.4vw, 40px); }
+.promise .num { color: var(--accent-text); font-style: italic; font-size: 1.2rem; }
+.promise h3 { font-size: 1.55rem; }
+
+/* glass cards */
+.group, .review, .price-card, .faq details, .fiche-card, .shop-card, .member { box-shadow: var(--shadow-soft); }
+.group { border-radius: 24px; }
+.group h3 { color: var(--ink); border-bottom-color: var(--line); }
+.member { background: var(--card-bg); border: var(--card-border); border-radius: var(--radius); padding: 14px 14px 20px; }
+.member img { border-radius: 16px; }
+.faq details { border-radius: 16px; }
+.faq summary::after { color: var(--accent-text); }
+.about-photo, .row-media { border-radius: var(--radius-img); box-shadow: var(--shadow-soft); }
+.alt { background: linear-gradient(180deg, var(--bg-2), color-mix(in srgb, var(--bg-2) 60%, var(--bg))); }
+
+/* dark band (hours, address): deep moss with a lagoon glow */
+.dark { background-image: radial-gradient(50% 80% at 92% 0%, color-mix(in srgb, var(--accent-deco) 20%, transparent), transparent 70%), radial-gradient(40% 60% at 0% 100%, color-mix(in srgb, var(--leaf) 14%, transparent), transparent 70%); }
+.dark .btn-main { background: var(--dark-ink); color: var(--dark); box-shadow: none; }
+.dark .btn-main:hover { background: #ffffff; color: var(--dark); }
+.dark .kicker { color: var(--dark-muted); }
+
+/* fields */
+.form input, .form textarea { border-width: 1px; border-color: var(--line-strong); }
+
+/* ticker (Diamant) */
+.ticker-track span::after { content: '◌'; }

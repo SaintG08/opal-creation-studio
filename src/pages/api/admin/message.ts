@@ -19,12 +19,12 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const action = String(f.get('action') || '');
   if (action === 'repondre') {
     const text = String(f.get('text') || '').trim().slice(0, 4000);
-    if (!text) return go('erreur', 'Écris ta réponse.');
-    if (!msg.email) return go('erreur', 'Pas d\'adresse e-mail pour ce message.');
+    if (!text) return go('erreur', 'Écrivez votre réponse.');
+    if (!msg.email) return go('erreur', 'Ce message n\'a pas d\'adresse e-mail.');
     const m = mail.reply(env, text);
-    await sendEmail(env, msg.email, `Re : ${msg.subject}`.slice(0, 200), m.html);
+    await sendEmail(env, msg.email, `Re : ${msg.subject}`.slice(0, 200), m.html);
     await run(env, "UPDATE messages SET status = 'traite' WHERE id = ?", msg.id);
-    if (msg.project_id) await logEvent(env, msg.project_id, 'toi', `Réponse envoyée : ${text.slice(0, 80)}`);
+    if (msg.project_id) await logEvent(env, msg.project_id, 'toi', `Réponse envoyée : ${text.slice(0, 80)}`);
     return go('ok', 'Réponse envoyée.');
   }
   const status = action === 'traite' ? 'traite' : action === 'lu' ? 'lu' : 'nouveau';

@@ -1,0 +1,285 @@
+---
+// One finance chart of the admin, hand-made in SVG (geometry in ../_lib/charts.ts, figures from src/lib/finance.ts).
+// The server draws the latest `range` months; the browser draws again at the real width and adds:
+//   - a tooltip on hover and on keyboard focus (arrows, Home, End, Escape), read aloud by a live region;
+//   - the period switch: a [data-fin-range-group] of buttons [data-fin-range="6|12|24"] drives every chart
+//     marked `follow`, its data table and every [data-fin-range-label], without reloading the page.
+// `table` adds the figures as an accessible table in a <details>, which follows the period too.
+//   <FinanceChart kind="revenue" rows={rows} range={12} follow table label="Évolution des revenus" />
+import { specFor, renderChart, euroFull, percent, monthTitle, type ChartKind, type MonthDatum } from '../_lib/charts';
+
+interface Props {
+  kind: ChartKind;
+  /** every month the chart may show (oldest first); the toggle picks the latest 6, 12 or 24 */
+  rows: MonthDatum[];
+  range?: number;
+  follow?: boolean;
+  table?: boolean;
+  /** accessible name of the chart */
+  label: string;
+  height?: number;
+  heightSm?: number;
+}
+const { kind, rows, range = 12, follow = false, table = false, label, height = 260, heightSm = 220 } = Astro.props;
+const shown = rows.slice(-range);
+const svg = renderChart(specFor(kind, shown), 720, height);
+const uid = `fin-${kind}-${Math.random().toString(36).slice(2, 8)}`;
+// safe inside <script type="application/json">: no "<" can close the tag
+const json = JSON.stringify(rows).replace(/</g, '\\u003c');
+const n = rows.length;
+// nothing to draw over the whole period: a quiet note over the empty axes rather than a flat line alone
+const empty = kind === 'rate' ? rows.every((d) => d.rate == null) : rows.every((d) => !d.oneTime && !d.recurring);
+const emptyText = kind === 'rate' ? 'Le taux apparaîtra avec le premier site mis en ligne.' : 'Aucun encaissement sur la période.';
+---
+<div class="fin-chart-block">
+  <div
+    class="chart fin-chart"
+    data-fin-chart={kind}
+    data-range={range}
+    data-follow={follow ? '' : undefined}
+    data-height={height}
+    data-height-sm={heightSm}
+    role="group"
+    aria-roledescription="graphique"
+    aria-label={label}
+    aria-describedby={`${uid}-hint`}
+    style={`--fin-h:${height}px;--fin-h-sm:${heightSm}px`}
+  >
+    <div class="fin-plot" data-fin-svg set:html={svg} />
+    {empty && <p class="fin-empty" aria-hidden="true"><span>{emptyText}</span></p>}
+    <div class="tooltip fin-tip" data-fin-tip hidden></div>
+    <p id={`${uid}-hint`} class="sr-only">Avec le clavier, les flèches gauche et droite lisent chaque mois.</p>
+    <p class="sr-only" aria-live="polite" data-fin-live></p>
+    <script type="application/json" data-fin-data set:html={json}></script>
+  </div>
+
+  {table && (
+    <details class="fin-data">
+      <summary class="fin-data-summary">Voir les chiffres en tableau</summary>
+      <div class="table-wrap mt-3 shadow-none">
+        <table class="table table-compact">
+          <caption class="sr-only">{label}, mois par mois</caption>
+          <thead>
+            {kind === 'rate' ? (
+              <tr><th scope="col">Mois</th><th scope="col" class="num">Sites en ligne</th><th scope="col" class="num">Abonnés</th><th scope="col" class="num">Taux</th><th scope="col" class="num">Revenu mensuel</th></tr>
+            ) : (
+              <tr><th scope="col">Mois</th><th scope="col" class="num">Ventes uniques</th><th scope="col" class="num">Tranquillité</th><th scope="col" class="num">Total</th></tr>
+            )}
+          </thead>
+          <tbody>
+            {rows.map((d, i) => {
+              const age = n - 1 - i;
+              return kind === 'rate' ? (
+                <tr data-fin-age={age} hidden={age >= range}>
+                  <th scope="row" class="font-normal first-letter:uppercase">{monthTitle(d)}</th>
+                  <td class="num">{d.delivered}</td><td class="num">{d.active}</td><td class="num">{percent(d.rate)}</td><td class="num">{euroFull(d.mrr)}</td>
+                </tr>
+              ) : (
+                <tr data-fin-age={age} hidden={age >= range}>
+                  <th scope="row" class="font-normal first-letter:uppercase">{monthTitle(d)}</th>
+                  <td class="num">{euroFull(d.oneTime)}</td><td class="num">{euroFull(d.recurring)}</td><td class="num font-medium">{euroFull(d.oneTime + d.recurring)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )}
+</div>
+
+<style is:global>
+  .fin-chart { position: relative; margin-inline: -0.25rem; padding-inline: 0.25rem; border-radius: 14px; touch-action: pan-y; }
+  .fin-chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+  .fin-plot { min-height: var(--fin-h); }
+  @media (max-width: 479px) { .fin-plot { min-height: var(--fin-h-sm); } }
+  .fin-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .fin-tip { top: 0; left: 0; display: grid; gap: 0.25rem; min-width: 12.5rem; padding: 0.625rem 0.75rem; white-space: normal; }
+  .fin-tip[hidden] { display: none; }
+  .fin-empty { position: absolute; inset: 0 0 2.5rem 3.5rem; display: grid; place-items: center; pointer-events: none; }
+  .fin-empty span { border-radius: 999px; background: rgb(255 255 255 / 0.92); border: 1px solid var(--color-line-2); padding: 0.375rem 0.875rem; font-size: 13px; color: var(--color-muted); text-align: center; }
+  .fin-tip-title { margin-bottom: 0.125rem; color: rgb(255 255 255 / 0.74); font-size: 11.5px; font-weight: 500; }
+  .fin-tip-title::first-letter { text-transform: uppercase; }
+  .fin-tip-row { display: flex; align-items: center; gap: 0.5rem; }
+  .fin-tip-key { width: 0.75rem; height: 3px; flex-shrink: 0; border-radius: 2px; background: var(--key); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5); }
+  .fin-tip-label { flex: 1 1 auto; color: rgb(255 255 255 / 0.86); }
+  .fin-tip-value { font-weight: 500; color: #fff; font-variant-numeric: tabular-nums; }
+  .fin-tip-row.is-strong { margin-top: 0.125rem; padding-top: 0.3125rem; border-top: 1px solid rgb(255 255 255 / 0.16); }
+  .fin-tip-row.is-strong .fin-tip-value { font-weight: 650; }
+  .fin-tip-row:first-of-type.is-strong { margin-top: 0; padding-top: 0; border-top: 0; }
+  .fin-data { margin-top: 1rem; }
+  .fin-data-summary {
+    display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; border-radius: 10px;
+    font-size: 13px; font-weight: 500; color: var(--color-ink-2);
+  }
+  .fin-data-summary::before {
+    content: ""; width: 0.4375rem; height: 0.4375rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg); transition: transform var(--dur-micro) var(--ease-out);
+  }
+  .fin-data[open] > .fin-data-summary::before { transform: rotate(45deg); }
+  @media (hover: hover) { .fin-data-summary:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 4px; } }
+  .fin-swatch-line { width: 0.875rem; height: 3px; border-radius: 2px; }
+  html:not(.js) .fin-js-only { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .fin-data-summary::before { transition: none; } }
+</style>
+
+<script>
+  import { specFor, renderChart, frame, highlight, tipFor, sentenceFor, type ChartKind, type ChartSpec, type Frame, type MonthDatum } from '../_lib/charts';
+
+  const STORE = 'ocs-admin-fin-range';
+
+  function init(el: HTMLElement) {
+    if (el.dataset.ready) return;
+    el.dataset.ready = '1';
+    const kind = el.dataset.finChart as ChartKind;
+    const host = el.querySelector<HTMLElement>('[data-fin-svg]');
+    const tip = el.querySelector<HTMLElement>('[data-fin-tip]');
+    const live = el.querySelector<HTMLElement>('[data-fin-live]');
+    let all: MonthDatum[] = [];
+    try { all = JSON.parse(el.querySelector('[data-fin-data]')?.textContent || '[]'); } catch { all = []; }
+    if (!host || !tip || !all.length) return;
+
+    let range = Math.min(all.length, Number(el.dataset.range) || all.length);
+    let active = -1;
+    let spec: ChartSpec = specFor(kind, all.slice(-range));
+    let f: Frame | null = null;
+    let width = 0;
+
+    const draw = () => {
+      const w = Math.round(host.clientWidth);
+      if (!w) return;
+      width = w;
+      const h = w < 480 ? Number(el.dataset.heightSm) || 220 : Number(el.dataset.height) || 260;
+      spec = specFor(kind, all.slice(-range));
+      f = frame(spec, w, h);
+      // markup built by renderChart from numbers and fixed labels only
+      host.innerHTML = renderChart(spec, w, h);
+      if (active >= 0) show(Math.min(active, spec.rows.length - 1), false);
+    };
+
+    const show = (i: number, speak: boolean) => {
+      if (!f) return;
+      const d = spec.rows[i];
+      if (!d) return;
+      active = i;
+      const hl = highlight(spec, f, i);
+      const back = host.querySelector('[data-hl-back]');
+      const front = host.querySelector('[data-hl]');
+      if (back) back.innerHTML = hl.back;
+      if (front) front.innerHTML = hl.front;
+
+      const t = tipFor(kind, d);
+      const title = document.createElement('p');
+      title.className = 'fin-tip-title';
+      title.textContent = t.title;
+      const rows = t.rows.map((r) => {
+        const row = document.createElement('p');
+        row.className = `fin-tip-row${r.strong ? ' is-strong' : ''}`;
+        if (r.color) {
+          const key = document.createElement('span');
+          key.className = 'fin-tip-key';
+          key.style.setProperty('--key', r.color);
+          row.append(key);
+        }
+        const label = document.createElement('span');
+        label.className = 'fin-tip-label';
+        label.textContent = r.label;
+        const value = document.createElement('span');
+        value.className = 'fin-tip-value';
+        value.textContent = r.value;
+        row.append(label, value);
+        return row;
+      });
+      tip.replaceChildren(title, ...rows);
+      tip.hidden = false;
+
+      // beside the hovered month, flipped to the left near the right edge, kept inside the chart
+      const x = f.x(i) + host.offsetLeft;
+      const tw = tip.offsetWidth;
+      const gap = spec.type === 'stack' ? Math.max(14, f.band * 0.5) : 14;
+      let left = x + gap;
+      if (left + tw > el.clientWidth) left = x - gap - tw;
+      left = Math.max(0, Math.min(left, el.clientWidth - tw));
+      tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(f.pad.t)}px)`;
+      if (speak && live) live.textContent = sentenceFor(kind, d);
+    };
+
+    const hide = () => {
+      active = -1;
+      tip.hidden = true;
+      host.querySelector('[data-hl-back]')?.replaceChildren();
+      host.querySelector('[data-hl]')?.replaceChildren();
+    };
+
+    const fromPointer = (e: PointerEvent) => {
+      if (!f) return;
+      const r = host.getBoundingClientRect();
+      const px = ((e.clientX - r.left) / r.width) * width;
+      if (px < f.pad.l - 6 || px > f.width - f.pad.r + 6) return hide();
+      show(f.indexAt(px), false);
+    };
+    host.addEventListener('pointermove', fromPointer);
+    host.addEventListener('pointerdown', fromPointer);
+    host.addEventListener('pointerleave', () => { if (document.activeElement !== el) hide(); });
+
+    el.tabIndex = 0;
+    el.addEventListener('focus', () => show(active >= 0 ? active : spec.rows.length - 1, true));
+    el.addEventListener('blur', hide);
+    el.addEventListener('keydown', (e) => {
+      const last = spec.rows.length - 1;
+      let i = active < 0 ? last : active;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') i = Math.min(last, i + 1);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') i = Math.max(0, i - 1);
+      else if (e.key === 'Home') i = 0;
+      else if (e.key === 'End') i = last;
+      else if (e.key === 'Escape') { hide(); return; }
+      else return;
+      e.preventDefault();
+      show(i, true);
+    });
+
+    el.addEventListener('fin:range', ((e: CustomEvent<number>) => {
+      range = Math.min(all.length, e.detail || all.length);
+      hide();
+      draw();
+    }) as EventListener);
+
+    new ResizeObserver(() => {
+      if (Math.round(host.clientWidth) !== width) draw();
+    }).observe(host);
+    draw();
+  }
+
+  function setRange(months: number, save: boolean) {
+    document.querySelectorAll<HTMLButtonElement>('[data-fin-range]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.finRange) === months));
+    });
+    document.querySelectorAll<HTMLElement>('[data-fin-chart][data-follow]').forEach((c) => {
+      c.dispatchEvent(new CustomEvent('fin:range', { detail: months }));
+    });
+    document.querySelectorAll<HTMLElement>('[data-fin-chart][data-follow]').forEach((c) => {
+      c.closest('.fin-chart-block')?.querySelectorAll<HTMLElement>('[data-fin-age]').forEach((row) => {
+        row.hidden = Number(row.dataset.finAge) >= months;
+      });
+    });
+    document.querySelectorAll<HTMLElement>('[data-fin-range-label]').forEach((s) => {
+      s.textContent = `${months} derniers mois`;
+    });
+    if (save) {
+      try { localStorage.setItem(STORE, String(months)); } catch { /* private mode: the choice is not kept */ }
+    }
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-fin-chart]').forEach(init);
+
+  const group = document.querySelector('[data-fin-range-group]');
+  if (group) {
+    group.addEventListener('click', (e) => {
+      const b = (e.target as Element | null)?.closest<HTMLButtonElement>('[data-fin-range]');
+      if (b) setRange(Number(b.dataset.finRange), true);
+    });
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(STORE)) || 0; } catch { saved = 0; }
+    if ([6, 12, 24].includes(saved)) setRange(saved, false);
+  }
+</script>

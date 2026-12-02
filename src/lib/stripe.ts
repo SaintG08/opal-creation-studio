@@ -56,6 +56,41 @@ export async function createSubscriptionCheckout(env: Env, o: {
   return data.url;
 }
 
+export interface SubscriptionChange {
+  /** true when no Stripe key is set (test mode): nothing was sent to Stripe */
+  simulated: boolean;
+  /** end of the period already paid (epoch ms), when Stripe gives it */
+  endsAt: number | null;
+}
+
+const SUB_ID = /^sub_[A-Za-z0-9]{6,}$/;
+
+async function subscriptionRequest(env: Env, subId: string, method: 'POST' | 'DELETE', body?: URLSearchParams): Promise<SubscriptionChange> {
+  if (!stripeEnabled(env)) return { simulated: true, endsAt: null };
+  if (!SUB_ID.test(subId)) throw new Error('Abonnement Stripe introuvable.');
+  const r = await fetch(`https://api.stripe.com/v1/subscriptions/${subId}`, {
+    method,
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  const data: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data?.error?.message || 'Stripe ne répond pas, réessayez dans un instant.');
+  // recent API versions moved the period to the subscription items; cancel_at is set once the end is planned
+  const end = data.cancel_at ?? data.current_period_end ?? data.items?.data?.[0]?.current_period_end ?? data.ended_at ?? null;
+  return { simulated: false, endsAt: typeof end === 'number' ? end * 1000 : null };
+}
+
+/** Stops a subscription at the end of the period already paid: the client keeps the service until then. */
+export const cancelSubscriptionAtPeriodEnd = (env: Env, subId: string) =>
+  subscriptionRequest(env, subId, 'POST', new URLSearchParams({ cancel_at_period_end: 'true' }));
+
+/** Withdraws a planned cancellation: the subscription renews as before. */
+export const resumeSubscription = (env: Env, subId: string) =>
+  subscriptionRequest(env, subId, 'POST', new URLSearchParams({ cancel_at_period_end: 'false' }));
+
+/** Stops a subscription now (used when its payment failed: there is no paid period left to finish). */
+export const cancelSubscriptionNow = (env: Env, subId: string) => subscriptionRequest(env, subId, 'DELETE');
+
 /** Checks the Stripe-Signature header (HMAC SHA-256, 5-minute tolerance). */
 export async function verifyStripeSignature(env: Env, payload: string, header: string | null): Promise<boolean> {
   if (!env.STRIPE_WEBHOOK_SECRET || !header) return false;

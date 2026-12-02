@@ -2,11 +2,12 @@
 // The content blocks of a client site. `block` picks one; `short` gives the home-page version
 // (a few items and a "see all" link when the block also has its own page).
 import Img from './Img.astro';
-import { site, t, fill, href, has, pageLabel, resolve, motion, diamant } from '../lib/site';
+import FicheCards from './FicheCards.astro';
+import { site, t, fill, href, has, pageLabel, resolve, motion, diamant, fiches, ficheOf, img, type Fiche } from '../lib/site';
 import { UI, DAYS, dayName, formatHours, type Lang, type PageId } from '../lib/i18n';
 
-interface Props { block: string; lang: Lang; short?: boolean; alt?: boolean; home?: boolean }
-const { block, lang, short = false, alt = false, home = false } = Astro.props;
+interface Props { block: string; lang: Lang; short?: boolean; alt?: boolean; home?: boolean; exclude?: string; title?: string }
+const { block, lang, short = false, alt = false, home = false, exclude, title } = Astro.props;
 const b = site.brand;
 const seeAll = (p: PageId) => (short && has(p) ? { href: href(p, lang), label: `${UI.seeAll[lang]} →` } : null);
 const roman = ['I', 'II', 'III', 'IV'];
@@ -16,7 +17,17 @@ const words = (s: string) => (diamant ? s.split(/\s+/).flatMap((w, i) => [i ? ' 
 const shop = site.shop?.items ?? [];
 
 const offer = site.offer;
-const offerGroups = offer ? (short ? offer.groups.slice(0, 3).map((g) => ({ ...g, items: g.items.slice(0, 4) })) : offer.groups) : [];
+// service sheets: shown as cards; a group made only of sheets is not repeated in the list
+const sheets = fiches();
+const sheetOnly = (g: { items: { slug?: unknown }[] }) => sheets.length > 0 && g.items.length > 0 && g.items.every((it) => ficheOf(it as never));
+const listGroups = offer ? offer.groups.filter((g) => !sheetOnly(g)) : [];
+const menu = offer?.kind === 'menu';
+// home: a services list shows its sheets only (the full list is one click away); a menu keeps its dishes
+const showList = !(home && !menu && sheets.length > 0);
+const offerGroups = short ? listGroups.slice(0, 3).map((g) => ({ ...g, items: g.items.slice(0, 4) })) : listGroups;
+const cards = (home ? sheets.slice(0, 3) : sheets) as Fiche[];
+const cardsTitle = menu ? t(offer?.groups.find((g) => sheetOnly(g))?.name, lang) : '';
+const others = sheets.filter((f) => f.key !== exclude).slice(0, 3);
 const gallery = site.gallery?.images ?? [];
 const reviews = site.reviews?.items ?? [];
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString({ fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB', es: 'es-ES', pt: 'pt-PT', it: 'it-IT' }[lang], { day: 'numeric', month: 'long', year: 'numeric' });
@@ -45,24 +56,36 @@ const mapsUrl = b.maps_url || (b.address ? `https://www.google.com/maps/search/?
           {offer.intro && <p>{t(offer.intro, lang)}</p>}
         </div>
       )}
-      <div class="groups">
-        {offerGroups.map((g, i) => (
-          <div class="group" data-r style={`--i:${i}`}>
-            <h3>{t(g.name, lang)}</h3>
-            <ul>
-              {g.items.map((it) => (
-                <li>
-                  <div class="line">
-                    <span class="name">{t(it.name, lang)}{it.tag && <em>{t(it.tag, lang)}</em>}</span>
-                    {it.price && <><span class="dots" aria-hidden="true"></span><span class="price">{t(it.price, lang)}</span></>}
-                  </div>
-                  {(it.desc || it.time) && <p class="desc">{[t(it.desc, lang), t(it.time, lang)].filter(Boolean).join(' · ')}</p>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {!menu && <FicheCards list={cards} lang={lang} />}
+      {showList && offerGroups.length > 0 && (
+        <div class="groups">
+          {offerGroups.map((g, i) => (
+            <div class="group" data-r style={`--i:${i}`}>
+              <h3>{t(g.name, lang)}</h3>
+              <ul>
+                {g.items.map((it) => {
+                  const f = ficheOf(it);
+                  return (
+                    <li>
+                      <div class="line">
+                        <span class="name">{f ? <a href={href(`s:${f.key}`, lang)}>{t(it.name, lang)}</a> : t(it.name, lang)}{it.tag && <em>{t(it.tag, lang)}</em>}</span>
+                        {it.price && <><span class="dots" aria-hidden="true"></span><span class="price">{t(it.price, lang)}</span></>}
+                      </div>
+                      {(it.desc || it.time) && <p class="desc">{[t(it.desc, lang), t(it.time, lang)].filter(Boolean).join(' · ')}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {menu && cards.length > 0 && (
+        <div class="fiche-block">
+          {cardsTitle && <h3 data-r>{cardsTitle}</h3>}
+          <FicheCards list={cards} lang={lang} level={cardsTitle ? 'h4' : 'h3'} />
+        </div>
+      )}
       {seeAll('services') && <p class="actions"><a class="btn btn-line" href={seeAll('services')!.href}>{seeAll('services')!.label}</a></p>}
     </div>
   </section>
@@ -70,8 +93,8 @@ const mapsUrl = b.maps_url || (b.address ? `https://www.google.com/maps/search/?
 
 {block === 'about' && site.about && (
   <section class:list={['section', { alt }]} id="a-propos">
-    <div class:list={['wrap', { about: !!site.about.image }]}>
-      {site.about.image && <div data-r="zoom"><Img name={site.about.image} alt={t(site.about.image_alt, lang)} sizes="(max-width: 820px) 100vw, 50vw" class="about-photo" /></div>}
+    <div class:list={['wrap', { about: !!img(site.about.image) }]}>
+      {img(site.about.image) && <div data-r="zoom"><Img name={site.about.image} alt={t(site.about.image_alt, lang)} sizes="(max-width: 820px) 100vw, 50vw" class="about-photo" /></div>}
       <div data-r>
         <h2>{t(site.about.title, lang)}</h2>
         {(short ? site.about.text.slice(0, 1) : site.about.text).map((p) => <p>{t(p, lang)}</p>)}
@@ -91,8 +114,8 @@ const mapsUrl = b.maps_url || (b.address ? `https://www.google.com/maps/search/?
     <div class="wrap">
       {home && <div class="head" data-r><h2 set:html={words(t(site.gallery?.title, lang) || UI.galleryTitle[lang])} /></div>}
       <div class="gallery">
-        {(short ? gallery.slice(0, 6) : gallery).map((g, i) => motion
-          ? <a class="g-item" href={`/img/${g.src}.webp`} data-r="zoom" style={`--i:${i}`}><Img name={g.src} alt={t(g.alt, lang)} sizes="(max-width: 700px) 50vw, 33vw" /></a>
+        {(short ? gallery.slice(0, 6) : gallery).filter((g) => img(g.src)).map((g, i) => motion
+          ? <a class="g-item" href={img(g.src)!.full} data-r="zoom" style={`--i:${i}`}><Img name={g.src} alt={t(g.alt, lang)} sizes="(max-width: 700px) 50vw, 33vw" /></a>
           : <Img name={g.src} alt={t(g.alt, lang)} sizes="(max-width: 700px) 50vw, 33vw" />)}
       </div>
       {seeAll('galerie') && gallery.length > 6 && <p class="actions"><a class="btn btn-line" href={seeAll('galerie')!.href}>{seeAll('galerie')!.label}</a></p>}
@@ -226,6 +249,15 @@ const mapsUrl = b.maps_url || (b.address ? `https://www.google.com/maps/search/?
   </section>
 )}
 
+{block === 'others' && others.length > 0 && (
+  <section class:list={['section', { alt }]}>
+    <div class="wrap">
+      <div class="head" data-r><h2 set:html={words(title || UI.seeAlso[lang])} /></div>
+      <FicheCards list={others} lang={lang} />
+    </div>
+  </section>
+)}
+
 {block === 'ticker' && diamant && !!site.ticker?.length && (
   <div class="ticker" data-loop>
     <div class="ticker-track">
@@ -254,7 +286,7 @@ const mapsUrl = b.maps_url || (b.address ? `https://www.google.com/maps/search/?
               {it.desc && <p class="desc">{t(it.desc, lang)}</p>}
               <div class="buy">
                 <span class="amount">{t(it.price, lang)}</span>
-                <a class="btn btn-main small" href={it.buy_url} rel="noopener">{UI.buy[lang]}</a>
+                <a class="btn btn-main small" href={site.demo ? href(has('contact') ? 'contact' : 'accueil', lang) : it.buy_url} rel={site.demo ? undefined : 'noopener'}>{UI.buy[lang]}</a>
               </div>
             </div>
           </article>

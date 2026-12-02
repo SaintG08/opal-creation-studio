@@ -12,7 +12,7 @@ const suite = (Astro.url.searchParams.get('suite') || '').slice(0, 300);
     <div class="mx-auto w-full max-w-sm">
       <h1 class="text-[28px] font-semibold">Connexion</h1>
       <p class="mt-2 text-[14.5px] text-muted">Entrez votre e-mail : nous vous envoyons un code de connexion. Aucun mot de passe à retenir.</p>
-      <div class="mt-6 grid gap-3 empty:hidden"><Flash /></div>
+      <div class="mt-6 grid gap-3 [&:not(:has(.flash))]:hidden"><Flash /></div>
       <form method="POST" action="/api/auth/code" class="mt-6 grid gap-4">
         {suite && <input type="hidden" name="suite" value={suite} />}
         <div>

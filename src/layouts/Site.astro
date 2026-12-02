@@ -1,23 +1,36 @@
 ---
-// Public pages (home, order, login, legal). Clean SaaS layout in the logo's colours.
+// Public pages (home, order, login, legal): the daylight shell of the "Cité d'opale".
+// A light glass header with the logo, a calm footer with the city's horizon. Shared behaviours come from UiScripts.
+// Props: title, description, noindex, bare (no header, footer or atmosphere: the page brings its own), bodyClass.
+// Slots: default, "head" (extra tags in <head>), "header" (replaces the header).
 import '../styles/ui.css';
 import Logo from '../components/ui/Logo.astro';
-import { ArrowRight } from '@lucide/astro';
+import Skyline from '../components/ui/Skyline.astro';
+import UiScripts from '../components/ui/UiScripts.astro';
+import { ArrowRight, Menu, X } from '@lucide/astro';
+import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+import cormorantLatin from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2?url';
 
-interface Props { title?: string; description?: string; noindex?: boolean; bare?: boolean }
+interface Props { title?: string; description?: string; noindex?: boolean; bare?: boolean; bodyClass?: string }
 const {
   title = 'Opal Creation Studio · Sites web sur mesure pour entreprises, à Bruxelles',
-  description = 'Votre site professionnel en paiement unique, dans 6 langues, avec un aperçu gratuit avant de payer. Option Tranquillité : hébergement, domaine et modifications illimitées sous 24 h.',
+  description = 'Votre site professionnel en paiement unique, dans 6 langues, avec un aperçu gratuit avant de payer. Option Tranquillité : hébergement, domaine et modifications illimitées sous 24 h.',
   noindex = false,
   bare = false,
+  bodyClass = '',
 } = Astro.props;
 const session = (Astro.locals as any).session;
+const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const space = session ? (session.role === 'admin' ? '/admin' : '/dashboard') : '/login';
+const spaceLabel = session ? 'Mon espace' : 'Espace client';
+const onSpace = path.startsWith('/login');
+const onOrder = path.startsWith('/commander');
 const nav = [
-  { label: 'La maquette', href: '/#maquette' },
-  { label: 'Les prix', href: '/#offre' },
-  { label: 'Tranquillité', href: '/#tranquillite' },
-  { label: 'FAQ', href: '/#faq' },
+  { label: 'Concepts', href: '/#concepts' },
+  { label: 'Réalisations', href: '/#realisations' },
+  { label: 'Offres', href: '/#offres' },
 ];
+const canonical = new URL(Astro.url.pathname, Astro.site || Astro.url).href;
 const year = new Date().getFullYear();
 ---
 <!doctype html>
@@ -27,73 +40,99 @@ const year = new Date().getFullYear();
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:locale" content="fr_BE" />
+    <meta property="og:site_name" content="Opal Creation Studio" />
+    <meta name="theme-color" content="#f7f8f6" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={cormorantLatin} as="font" type="font/woff2" crossorigin />
     <script is:inline>document.documentElement.classList.add('js')</script>
     <slot name="head" />
   </head>
-  <body class="min-h-dvh">
+  <body class:list={['min-h-dvh', bodyClass]}>
+    <a class="skip-link" href="#contenu">Aller au contenu</a>
+    {!bare && <div class="atmosphere" aria-hidden="true"></div>}
+
     {Astro.slots.has('header') ? <slot name="header" /> : !bare && (
-      <header class="sticky top-0 z-40 border-b border-line/80 bg-white/85 backdrop-blur-md">
-        <div class="container-x flex h-16 items-center gap-6">
-          <a href="/" class="shrink-0" aria-label="Opal Creation Studio, accueil"><Logo height={46} /></a>
-          <nav class="hidden flex-1 items-center gap-1 md:flex" aria-label="Navigation principale">
-            {nav.map((n) => <a href={n.href} class="rounded-md px-3 py-2 text-[14px] text-ink-2 transition-colors hover:bg-paper hover:text-ink">{n.label}</a>)}
-          </nav>
-          <div class="ml-auto flex items-center gap-2">
-            <a href={session ? (session.role === 'admin' ? '/admin' : '/dashboard') : '/login'} class="btn btn-ghost hidden sm:inline-flex">{session ? 'Mon espace' : 'Connexion'}</a>
-            <a href="/commander" class="btn btn-primary">Mon aperçu gratuit <ArrowRight class="size-4" /></a>
+      <>
+        <header class="site-header">
+          <div class="container-x site-header-row">
+            <a href="/" class="site-logo" aria-label="Opal Creation Studio, accueil"><Logo height={44} alt="" /></a>
+            <nav class="site-nav" aria-label="Navigation principale">
+              {nav.map((n) => <a href={n.href} class="site-nav-link">{n.label}</a>)}
+            </nav>
+            <div class="site-actions">
+              <a href={space} class="btn btn-ghost hidden sm:inline-flex" aria-current={onSpace ? 'page' : undefined}>{spaceLabel}</a>
+              {!onOrder && (
+                <a href="/commander" class="btn btn-primary btn-sm sm:h-11 sm:px-5 sm:text-[14.5px]">
+                  <span>Composer<span class="max-[380px]:sr-only"> mon site</span></span>
+                  <ArrowRight class="hidden size-4 sm:block" aria-hidden="true" />
+                </a>
+              )}
+              <button type="button" class="btn btn-ghost btn-icon min-[900px]:hidden" popovertarget="site-menu" aria-label="Ouvrir le menu">
+                <Menu class="size-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
+        </header>
+
+        <div id="site-menu" popover class="sheet" role="dialog" aria-label="Menu">
+          <div class="container-x flex h-16 items-center justify-between">
+            <a href="/" class="site-logo" aria-label="Opal Creation Studio, accueil"><Logo height={42} alt="" /></a>
+            <button type="button" class="btn btn-ghost btn-icon" popovertarget="site-menu" popovertargetaction="hide" aria-label="Fermer le menu">
+              <X class="size-5" aria-hidden="true" />
+            </button>
+          </div>
+          <nav class="container-x pt-2 pb-7" aria-label="Menu principal">
+            {nav.map((n) => <a href={n.href} class="site-sheet-link">{n.label}<ArrowRight class="size-5" aria-hidden="true" /></a>)}
+            <a href={space} class="site-sheet-link" aria-current={onSpace ? 'page' : undefined}>{spaceLabel}<ArrowRight class="size-5" aria-hidden="true" /></a>
+            {!onOrder && <a href="/commander" class="btn btn-primary btn-lg mt-6 w-full">Composer mon site <ArrowRight class="size-4" aria-hidden="true" /></a>}
+            <p class="mt-5 text-[13.5px] text-muted">Une question&nbsp;? <a class="link" href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a></p>
+          </nav>
         </div>
-      </header>
+      </>
     )}
 
-    <main><slot /></main>
+    <main id="contenu" tabindex="-1" class="focus:outline-none"><slot /></main>
 
     {!bare && (
-      <footer class="mt-24 border-t border-line bg-paper">
-        <div class="container-x grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
-          <div>
-            <Logo height={34} />
-            <p class="mt-4 max-w-sm text-[14px] leading-relaxed text-muted">Sites web sur mesure pour indépendants et petites entreprises, dans 6 langues. Studio basé à Bruxelles, 100 % en ligne.</p>
-            <p class="mt-3 text-[14px]"><a class="link" href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a></p>
+      <footer class="site-footer">
+        <Skyline class="site-skyline" />
+        <div class="site-footer-ground">
+          <div class="container-x grid grid-cols-2 gap-x-6 gap-y-8 pt-8 pb-10 md:grid-cols-[1.5fr_1fr_1fr] md:gap-10">
+            <div class="col-span-2 md:col-span-1">
+              <Logo height={44} />
+              <p class="mt-4 max-w-sm text-[14px] leading-relaxed text-muted">Des sites web sur mesure pour les indépendants et les petites entreprises, en six langues. Nous travaillons depuis Bruxelles, entièrement en ligne.</p>
+              <p class="mt-4 text-[14px]"><a class="link" href="mailto:contact@opalcreationstudio.com">contact@opalcreationstudio.com</a></p>
+            </div>
+            <nav class="grid content-start text-[14px]" aria-label="Le studio">
+              <p class="mb-1.5 text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">Le studio</p>
+              {nav.map((n) => <a class="site-footer-link inline-flex min-h-11 items-center" href={n.href}>{n.label}</a>)}
+              <a class="site-footer-link inline-flex min-h-11 items-center" href="/commander">Composer mon site</a>
+              <a class="site-footer-link inline-flex min-h-11 items-center" href={space}>{spaceLabel}</a>
+            </nav>
+            <nav class="grid content-start text-[14px]" aria-label="Informations">
+              <p class="mb-1.5 text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">Informations</p>
+              <a class="site-footer-link inline-flex min-h-11 items-center" href="/conditions">Conditions générales</a>
+              <a class="site-footer-link inline-flex min-h-11 items-center" href="/mentions-legales">Mentions légales</a>
+              <a class="site-footer-link inline-flex min-h-11 items-center" href="/confidentialite">Vie privée</a>
+            </nav>
           </div>
-          <nav class="grid content-start gap-2.5 text-[14px]" aria-label="Le studio">
-            <span class="text-[12px] font-medium text-faint">Le studio</span>
-            <a class="text-ink-2 hover:text-ink" href="/#offre">Offre et tarifs</a>
-            <a class="text-ink-2 hover:text-ink" href="/#tranquillite">Tranquillité</a>
-            <a class="text-ink-2 hover:text-ink" href="/commander">Demander un aperçu</a>
-            <a class="text-ink-2 hover:text-ink" href="/login">Connexion</a>
-          </nav>
-          <nav class="grid content-start gap-2.5 text-[14px]" aria-label="Informations">
-            <span class="text-[12px] font-medium text-faint">Informations</span>
-            <a class="text-ink-2 hover:text-ink" href="/conditions">Conditions générales</a>
-            <a class="text-ink-2 hover:text-ink" href="/mentions-legales">Mentions légales</a>
-            <a class="text-ink-2 hover:text-ink" href="/confidentialite">Vie privée</a>
-          </nav>
-        </div>
-        <div class="border-t border-line">
-          <div class="container-x flex flex-wrap justify-between gap-2 py-5 text-[12.5px] text-faint">
-            <span>© {year} Opal Creation Studio · Bruxelles</span>
-            <span>Paiements sécurisés par Stripe · Carte et Bancontact</span>
+          <div class="border-t border-line">
+            <div class="container-x flex flex-wrap justify-between gap-x-6 gap-y-2 py-5 text-[12.5px] text-muted">
+              <span>© {year} Opal Creation Studio · Bruxelles</span>
+              <span>Paiements sécurisés par Stripe · carte et Bancontact</span>
+            </div>
           </div>
         </div>
       </footer>
     )}
 
-    <script is:inline>
-      // reveal on scroll: elements marked data-reveal settle in when they enter the screen
-      (function () {
-        var els = document.querySelectorAll('[data-reveal]');
-        if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
-        var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
-        els.forEach(function (e) { io.observe(e); });
-        addEventListener('beforeprint', function () { els.forEach(function (e) { e.classList.add('in'); }); });
-      })();
-    </script>
+    <UiScripts />
   </body>
 </html>

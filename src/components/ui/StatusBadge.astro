@@ -1,0 +1,37 @@
+---
+// One badge per status, with the same colour everywhere (client space and admin):
+// leaf = done or active, butter = waiting for a payment or an action, lavender = in progress,
+// lagoon = something to look at, pink = a problem, neutral = nothing yet or stopped.
+//   <StatusBadge kind="project" value={p.status} />   <StatusBadge kind="sub" value={p.sub_status} />
+//   <StatusBadge kind="payment" value={pay.status} /> <StatusBadge kind="plan" value={p.plan} />
+import { STATUS_LABEL, SUB_LABEL } from '../../lib/workflow';
+import { PLANS } from '../../lib/pricing';
+
+type Kind = 'project' | 'sub' | 'payment' | 'plan';
+interface Props { kind?: Kind; value: string | null | undefined; label?: string; dot?: boolean; class?: string }
+const { kind = 'project', value, label, dot, class: cls = '' } = Astro.props;
+const v = value || (kind === 'sub' ? 'aucun' : '');
+
+const TONE: Record<Kind, Record<string, string>> = {
+  project: {
+    brouillon: 'off', demande: 'progress', changement_apercu: 'progress', apercu_pret: 'info', apercu_valide: 'wait',
+    en_finalisation: 'progress', final_corrections: 'progress', final_pret: 'info', final_valide: 'wait',
+    mise_en_ligne: 'progress', livre: 'ok',
+  },
+  sub: { actif: 'ok', a_activer: 'wait', impaye: 'alert', resiliation_prevue: 'wait', resilie: 'off', aucun: 'off' },
+  payment: { paye: 'ok', en_attente: 'wait' },
+  plan: { quartz: 'quartz', opale: 'opale', diamant: 'diamant' },
+};
+const PAYMENT_LABEL: Record<string, string> = { paye: 'Payé', en_attente: 'En attente' };
+const SUB_FALLBACK: Record<string, string> = { resiliation_prevue: 'Résiliation prévue' };
+
+const text = label
+  ?? (kind === 'project' ? STATUS_LABEL[v]
+    : kind === 'sub' ? (SUB_LABEL[v] || SUB_FALLBACK[v])
+    : kind === 'payment' ? PAYMENT_LABEL[v]
+    : (PLANS as Record<string, { name: string }>)[v]?.name)
+  ?? v;
+const tone = TONE[kind][v] || 'neutral';
+const withDot = dot ?? kind !== 'plan';
+---
+{text && <span class={`badge badge-${tone} ${cls}`.trim()}>{withDot && <span class="badge-dot" aria-hidden="true"></span>}{text}</span>}
