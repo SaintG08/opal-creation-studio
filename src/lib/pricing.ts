@@ -1,6 +1,6 @@
 // The offer (amounts in cents). The server always recomputes prices.
 // Step 1: the website, paid once (free preview, then 50 % deposit and 50 % at launch).
-// Step 2 (optional): the Tranquillité subscription, one single price for every client.
+// Step 2 (mandatory from launch): the Tranquillité subscription of the plan, paid monthly or yearly.
 export const PLANS = {
   quartz: {
     name: 'Quartz', label: 'Essentiel', site: 49000, maxPages: 3, recommended: false, badge: '',
@@ -10,22 +10,66 @@ export const PLANS = {
   opale: {
     name: 'Opale', label: 'Business', site: 99000, maxPages: 7, recommended: true, badge: 'Le plus choisi',
     pitch: 'Un site sur mesure pensé pour transformer les visites en clients.',
-    features: ['Jusqu\'à 7 pages', 'Design sur mesure haute conversion', 'Espace d\'administration simple pour vous', 'Prise de rendez-vous et WhatsApp intégrés', '6 langues incluses'],
+    features: ['Jusqu\'à 7 pages', 'Design sur mesure haute conversion', 'Vous modifiez prix, horaires et photos en ligne', 'Prise de rendez-vous et WhatsApp intégrés', '6 langues incluses'],
   },
   diamant: {
     name: 'Diamant', label: 'Premium sur mesure', site: 169000, maxPages: 15, recommended: false, badge: 'Entrée 3D signature',
     pitch: 'Une plateforme complète, rédigée et animée pour vendre.',
-    features: ['Architecture complète, jusqu\'à 15 pages', 'Textes commerciaux rédigés sur mesure', 'Entrée 3D signature en brume', 'Animations avancées au défilement', 'Espace client et administration complets', 'SEO local poussé', '6 langues incluses'],
+    features: ['Architecture complète, jusqu\'à 15 pages', 'Textes commerciaux rédigés sur mesure', 'Entrée 3D signature en brume', 'Animations avancées au défilement', 'Vous modifiez tout votre contenu en ligne', 'SEO local poussé', '6 langues incluses'],
   },
 } as const;
 export type PlanId = keyof typeof PLANS;
 export const isPlan = (p: string): p is PlanId => p in PLANS;
 
+/** What every subscription includes, whatever the plan. Prices are in SUBSCRIPTIONS. */
 export const SUBSCRIPTION = {
-  name: 'Tranquillité', monthly: 10000,
-  pitch: 'Vous êtes propriétaire de votre site. Avec Tranquillité, nous nous occupons de tout le reste.',
-  features: ['Hébergement haute vitesse', 'Certificat SSL', 'Nom de domaine (à votre nom)', 'Sauvegardes quotidiennes', 'Mises à jour techniques', 'Modifications illimitées sous 24 h'],
+  name: 'Tranquillité',
+  pitch: 'Votre site reste en ligne, à jour et suivi. Vous modifiez l\'essentiel vous-même, nous faisons le reste.',
+  features: ['Hébergement haute vitesse', 'Certificat SSL', 'Nom de domaine à votre nom', 'Sauvegardes quotidiennes', 'Mises à jour techniques'],
 };
+
+export type Billing = 'mois' | 'an';
+export const BILLINGS: readonly Billing[] = Object.freeze(['mois', 'an'] as Billing[]);
+export const isBilling = (v: unknown): v is Billing => v === 'mois' || v === 'an';
+export const BILLING_LABEL: Record<Billing, string> = { mois: 'par mois', an: 'par an' };
+export const BILLING_SHORT: Record<Billing, string> = { mois: 'mois', an: 'an' };
+
+/**
+ * The subscription of each plan (amounts in cents). Yearly = 10 months (2 months free).
+ * self: what the client edits alone in « Modifier mon contenu »; studio: what the studio does on request.
+ */
+export const SUBSCRIPTIONS: Record<PlanId, { monthly: number; yearly: number; self: string[]; studio: string[]; newPagesPerQuarter: number }> = {
+  quartz: {
+    monthly: 4900, yearly: 49000, newPagesPerQuarter: 0,
+    self: ['Annonce', 'Horaires', 'Coordonnées'],
+    studio: ['Textes et photos'],
+  },
+  opale: {
+    monthly: 9900, yearly: 99000, newPagesPerQuarter: 0,
+    self: ['Annonce', 'Horaires', 'Coordonnées', 'Disponibilités', 'Prestations et prix', 'Actualités', 'Photos', 'Textes principaux'],
+    studio: ['Textes et photos', 'Nouvelles sections', 'Petites retouches de mise en page'],
+  },
+  diamant: {
+    monthly: 15000, yearly: 150000, newPagesPerQuarter: 1,
+    self: ['Annonce', 'Horaires', 'Coordonnées', 'Disponibilités', 'Prestations et prix', 'Actualités', 'Photos', 'Textes principaux', 'FAQ', 'Avis', 'Boutique'],
+    studio: ['Textes et photos', 'Nouvelles sections', 'Retouches de mise en page', 'Une nouvelle page par trimestre', 'Animations'],
+  },
+};
+/** The studio's promise for requests, the same for every plan. */
+export const STUDIO_DELAY = 'Une demande à la fois, traitée sous 48 h ouvrables';
+
+export const subscriptionPrice = (plan: PlanId, billing: Billing) =>
+  billing === 'an' ? SUBSCRIPTIONS[plan].yearly : SUBSCRIPTIONS[plan].monthly;
+/** What a subscription brings per month (a yearly one counts for a twelfth). */
+export const monthlyEquivalent = (plan: PlanId, billing: Billing) =>
+  billing === 'an' ? Math.round(SUBSCRIPTIONS[plan].yearly / 12) : SUBSCRIPTIONS[plan].monthly;
+
+const PLAN_ORDER: PlanId[] = ['quartz', 'opale', 'diamant'];
+/** Moving up a plan: the client pays the difference of the site prices. Null when it is not a move up. */
+export function upgradeQuote(from: PlanId, to: PlanId): { site: number } | null {
+  if (PLAN_ORDER.indexOf(to) <= PLAN_ORDER.indexOf(from)) return null;
+  return { site: PLANS[to].site - PLANS[from].site };
+}
 
 // The four themes of the client sites. `demo` is the live demo built by the generator (public/realisations/).
 // `look` holds the theme's own colours (client-kit/src/themes/*/theme.css): the configurator's mini preview
