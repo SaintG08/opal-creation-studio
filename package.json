@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/fix-routes.mjs",
     "preview": "astro preview",
     "preview:prod": "wrangler pages dev --port 4322 --ip 127.0.0.1",
     "site": "node scripts/client-site.mjs",
