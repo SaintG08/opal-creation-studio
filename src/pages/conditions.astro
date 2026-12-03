@@ -1,25 +1,27 @@
 ---
 import Site from '../layouts/Site.astro';
 import site from '../content/site.json';
-import { PLANS, SUBSCRIPTION, euro, EXTRA_CORRECTION } from '../lib/pricing';
+import { PLANS, SUBSCRIPTION, SUBSCRIPTIONS, STUDIO_DELAY, selfSentence, euro, EXTRA_CORRECTION, type PlanId } from '../lib/pricing';
+const planIds = Object.keys(PLANS) as PlanId[];
+const lower = (a: string[]) => a.map((w) => w.charAt(0).toLowerCase() + w.slice(1)).join(', ');
 const b = site.brand;
 ---
-<Site title={`Conditions générales de vente — ${b.name}`} description="Conditions générales de vente d'Opal Creation Studio : aperçu gratuit, packs en paiement unique, option Tranquillité, propriété du site.">
+<Site title={`Conditions générales de vente — ${b.name}`} description="Conditions générales de vente d'Opal Creation Studio : aperçu gratuit, site en paiement unique, abonnement Tranquillité, propriété du site.">
   <article class="container-x py-16">
     <div class="prose-legal">
       <p class="todo mb-6 inline-block px-3 py-2">Projet de conditions générales, à faire relire par un professionnel du droit avant le premier client.</p>
       <h1>Conditions générales de vente</h1>
-      <p class="text-muted">Version du 27 novembre 2026.</p>
+      <p class="text-muted">Version du 3 décembre 2026.</p>
 
       <h2>1. Qui sommes-nous</h2>
       <p>{b.name}, <span class="todo">{b.legalName}</span>, <span class="todo">{b.address}</span>, numéro d'entreprise <span class="todo">{b.companyNumber}</span>, joignable à <a href={`mailto:${b.email}`}>{b.email}</a> (ci-après « le studio »).</p>
-      <p>Ces conditions s'appliquent aux prestations du studio pour des professionnels (indépendants, entreprises, associations) : la création de sites web et l'option d'accompagnement Tranquillité. Elles sont acceptées par le client lorsqu'il paie l'acompte ou active Tranquillité.</p>
+      <p>Ces conditions s'appliquent aux prestations du studio pour des professionnels (indépendants, entreprises, associations) : la création de sites web et l'abonnement Tranquillité qui les garde en ligne. Elles sont acceptées par le client lorsqu'il paie l'acompte.</p>
 
       <h2>2. Les packs (paiement unique)</h2>
       <ul>
         {Object.values(PLANS).map((p) => <li><strong>{p.name} ({p.label}) — {euro(p.site)}</strong> : {p.features.join(', ').toLowerCase()}.</li>)}
       </ul>
-      <p>Le prix du pack couvre la création du site. Il n'y a pas d'abonnement obligatoire.</p>
+      <p>Le prix du pack couvre la création du site. Dès la mise en ligne, le site est hébergé et suivi par l'abonnement Tranquillité de son pack (article 7), sans lequel il ne reste pas en ligne.</p>
 
       <h2>3. Aperçu gratuit et commande</h2>
       <p>Le client choisit son pack en ligne et crée son espace client. Le studio réalise un <strong>aperçu gratuit d'une page</strong>, sans engagement ; le client peut demander deux ajustements de cet aperçu. L'aperçu reste la propriété du studio tant que la commande n'est pas passée.</p>
@@ -38,19 +40,22 @@ const b = site.brand;
       <h2>6. Contenus fournis par le client</h2>
       <p>Le client fournit les contenus nécessaires (logo, photos, informations, prix) via son espace client et garantit en détenir les droits. Le délai de création démarre à la réception complète des contenus. Après 30 jours sans contenus malgré trois rappels, le projet est mis en pause ; l'acompte reste acquis.</p>
 
-      <h2>7. Option Tranquillité ({euro(SUBSCRIPTION.monthly)} par mois)</h2>
+      <h2>7. Abonnement Tranquillité</h2>
       <ul>
-        <li><strong>Comprend&nbsp;:</strong> {SUBSCRIPTION.features.join(', ').toLowerCase()}.</li>
-        <li><strong>Modifications illimitées&nbsp;:</strong> une demande est un changement sur une page existante (texte, photo, prix, horaires) ; elle est traitée sous 24 h (jours ouvrables), dans l'ordre d'arrivée. Une nouvelle page ou fonction fait l'objet d'un devis.</li>
-        <li><strong>Durée&nbsp;:</strong> mensuelle, sans engagement. Elle commence à la mise en ligne (ou à l'activation, si elle est activée plus tard) et se renouvelle chaque mois jusqu'à résiliation, avec effet à la fin du mois payé.</li>
+        <li><strong>Obligatoire dès la mise en ligne&nbsp;:</strong> chaque pack comprend son abonnement. Il démarre le jour de la mise en ligne ; sa première période est réglée à ce moment.</li>
+        <li><strong>Prix&nbsp;:</strong> {planIds.map((id) => `${PLANS[id].name} ${euro(SUBSCRIPTIONS[id].monthly)} par mois ou ${euro(SUBSCRIPTIONS[id].yearly)} par an`).join(', ')}. Le paiement annuel correspond à dix mois.</li>
+        <li><strong>Comprend&nbsp;:</strong> {lower(SUBSCRIPTION.features)}.</li>
+        <li><strong>Ce que le client modifie lui-même&nbsp;:</strong> depuis son espace, selon son pack&nbsp;: {planIds.map((id, i) => <>{i > 0 && ' ; '}{PLANS[id].name}&nbsp;: {selfSentence(id)}</>)}. Le studio relit chaque changement avant sa publication, sauf l'annonce, les horaires et les disponibilités, publiés aussitôt ; le studio peut les retirer s'ils sont contraires à la loi ou aux présentes conditions.</li>
+        <li><strong>Ce que fait le studio sur demande&nbsp;:</strong> {planIds.map((id, i) => <>{i > 0 && ' ; '}{PLANS[id].name}&nbsp;: {lower(SUBSCRIPTIONS[id].studio)}</>)}. {STUDIO_DELAY}. Le pack Diamant comprend une nouvelle page par trimestre, non reportable. Une demande qui dépasse le pack (par exemple une page ou une animation hors Diamant) demande de passer au pack supérieur, en réglant la différence de prix des sites.</li>
+        <li><strong>Durée&nbsp;:</strong> mensuelle ou annuelle, sans engagement au-delà de la période payée. L'abonnement se renouvelle jusqu'à résiliation depuis l'espace client, avec effet à la fin de la période payée ; une période entamée n'est pas remboursée.</li>
         <li><strong>Nom de domaine&nbsp;:</strong> il est enregistré au nom du client. Tant que Tranquillité est active, le studio en règle le renouvellement.</li>
       </ul>
 
-      <h2>8. Sans Tranquillité</h2>
-      <p>Le site est remis au client sur son propre compte d'hébergement (Cloudflare, gratuit pour un site vitrine), avec un guide. Le client gère alors lui-même son nom de domaine et ses mises à jour ; les modifications sont chiffrées à la demande.</p>
+      <h2>8. Fin de l'abonnement</h2>
+      <p>À la fin de la dernière période payée, le site est mis hors ligne. Le client garde son nom de domaine : le studio lui en transmet la gestion sur simple demande. Pendant 90 jours, il peut télécharger depuis son espace une copie complète de son site, prête à être hébergée ailleurs. Il peut aussi réactiver Tranquillité à tout moment pendant ce délai.</p>
 
       <h2>9. Retard ou échec de paiement</h2>
-      <p>En cas d'échec d'un paiement de Tranquillité, il est retenté et un rappel est envoyé après 3 puis 10 jours. Sans régularisation après 15 jours, les modifications sont suspendues. Les sommes impayées peuvent porter des intérêts de retard conformément à la législation belge sur les retards de paiement dans les transactions commerciales. Le site du client reste en ligne.</p>
+      <p>En cas d'échec d'un paiement de Tranquillité, il est retenté automatiquement et un rappel est envoyé. Sans régularisation après 14 jours, le site peut être mis hors ligne jusqu'au paiement. Les sommes impayées peuvent porter des intérêts de retard conformément à la législation belge sur les retards de paiement dans les transactions commerciales.</p>
 
       <h2>10. Propriété</h2>
       <p>Après paiement complet du pack, le client devient propriétaire du site livré (textes, images fournies, design de son site), avec ou sans Tranquillité. Le studio conserve ses modèles, outils et méthodes et peut présenter le site dans ses réalisations, sauf refus écrit du client.</p>

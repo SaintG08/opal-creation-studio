@@ -8,7 +8,7 @@ import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv, isDev, siteUrl } from '../../lib/env';
 import { loadClient, firstName } from '../../lib/clientData';
 import { PLANS, SUBSCRIPTION, euro, isPlan } from '../../lib/pricing';
-import { expireSubscriptions, subActive } from '../../lib/workflow';
+import { expireSubscriptions, subActive, subscriptionTerms } from '../../lib/workflow';
 import { nextAction, purchaseTotals, purchaseSchedule, siteVersions, currentVersion, agoFr, dayFr } from './_site';
 import {
   ArrowRight, ExternalLink, Eye, Hourglass, Hammer, Rocket, Globe, CreditCard, Sparkles, ShieldCheck, AppWindow,
@@ -42,12 +42,12 @@ const delivered = p?.status === 'livre';
 const subOn = subActive(p?.sub_status);
 const openTickets = tickets.filter((t) => t.state !== 'termine').length;
 const subText = !p ? '' : !delivered
-  ? (p.sub_wanted ? 'Choisie. Elle démarre à la mise en ligne de votre site, sans engagement.' : 'Hébergement, domaine, sauvegardes et modifications illimitées. Vous pouvez l\'ajouter à tout moment.')
-  : p.sub_status === 'actif' ? (openTickets ? `${openTickets} demande${openTickets > 1 ? 's' : ''} en cours de traitement.` : `Une modification${NB}? Elle est faite sous 24${NB}h.`)
+  ? 'Comprise dans votre formule. Elle démarre à la mise en ligne de votre site.'
+  : p.sub_status === 'actif' ? (openTickets ? `${openTickets} demande${openTickets > 1 ? 's' : ''} en cours de traitement.` : `Une modification${NB}? Faites-la depuis votre espace, ou envoyez-nous une demande.`)
   : p.sub_status === 'resiliation_prevue' ? `Active jusqu'au ${dayFr(p.sub_cancel_at)}, puis arrêtée. Vous pouvez la garder en un clic.`
   : p.sub_status === 'impaye' ? 'Le dernier prélèvement a échoué. Stripe le retente automatiquement.'
-  : p.sub_status === 'a_activer' ? 'Prête à démarrer. Le premier mois active l\'abonnement.'
-  : `Nous gérons l'hébergement et la technique, et vos modifications sont faites sous 24${NB}h.`;
+  : p.sub_status === 'a_activer' ? 'Votre site est en ligne. Réglez la première période pour activer l\'abonnement.'
+  : `Elle garde votre site en ligne. Réactivez-la pour le remettre en ligne.`;
 const canActivate = delivered && !subOn && p?.sub_status !== 'impaye';
 const STATE_LABEL = { paye: 'payé', en_attente: 'à régler', a_venir: 'plus tard' } as const;
 ---
@@ -109,7 +109,7 @@ const STATE_LABEL = { paye: 'payé', en_attente: 'à régler', a_venir: 'plus ta
               </div>
             </div>
             {money.pending.map((pay: any) => (
-              <div class="rounded-2xl border border-line bg-pearl p-4 sm:p-5"><PayForm pay={pay} projectId={p.id} dev={dev} /></div>
+              <div class="rounded-2xl border border-line bg-pearl p-4 sm:p-5"><PayForm pay={pay} projectId={p.id} dev={dev} period={subscriptionTerms(p).billing} /></div>
             ))}
             {(action.cta || action.second) && (
               <div class="flex flex-wrap gap-2 sm:pl-[3.75rem]">
@@ -178,17 +178,17 @@ const STATE_LABEL = { paye: 'payé', en_attente: 'à régler', a_venir: 'plus ta
           </div>
         </section>
 
-        <!-- Tranquillité: monthly, optional -->
+        <!-- Tranquillité: part of every plan, from launch -->
         <section class="card" aria-labelledby="sub-title">
           <div class="card-head">
             <h2 id="sub-title" class="card-title flex items-center gap-2"><ShieldCheck class="size-4 text-leaf" aria-hidden="true" />{SUBSCRIPTION.name}</h2>
             {delivered
               ? <StatusBadge kind="sub" value={p.sub_status} />
-              : p.sub_wanted ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>Choisie</span> : <span class="badge badge-off">Facultative</span>}
+              : <span class="badge badge-off">Comprise</span>}
           </div>
           <div class="card-body grid gap-3">
-            <p class="text-[13px] text-muted">Abonnement mensuel, sans engagement</p>
-            <p class="price text-[1.5rem] leading-none">{euro(SUBSCRIPTION.monthly)}<span class="text-[13.5px] font-normal tracking-normal text-muted">&nbsp;/ mois</span></p>
+            <p class="text-[13px] text-muted">Formule {PLANS[subscriptionTerms(p).plan].name}, payée par {subscriptionTerms(p).billing}</p>
+            <p class="price text-[1.5rem] leading-none">{euro(subscriptionTerms(p).amount)}<span class="text-[13.5px] font-normal tracking-normal text-muted">&nbsp;/ {subscriptionTerms(p).billing}</span></p>
             <p class="text-[13.5px] leading-relaxed text-ink-2">{subText}</p>
           </div>
           <div class="card-foot">
@@ -196,7 +196,7 @@ const STATE_LABEL = { paye: 'payé', en_attente: 'à régler', a_venir: 'plus ta
               ? <a href="/dashboard/demandes" class="btn btn-secondary btn-sm">Faire une demande</a>
               : canActivate
                 ? <a href="/dashboard/factures#tranquillite" class="btn btn-leaf btn-sm">Activer {SUBSCRIPTION.name}</a>
-                : <a href="/dashboard/factures#tranquillite" class="btn btn-ghost btn-sm">Gérer l'option</a>}
+                : <a href="/dashboard/factures#tranquillite" class="btn btn-ghost btn-sm">Voir l'abonnement</a>}
           </div>
         </section>
 

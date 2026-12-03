@@ -1,10 +1,11 @@
 ---
-// Pay a pending payment (deposit, balance, extra corrections, first month of Tranquillité) with Stripe.
+// Pay a pending payment (deposit, balance, extra corrections, first period of Tranquillité) with Stripe.
+// `period` (mois | an) is the subscription's billing, shown after its amount.
 import { CreditCard, Lock } from '@lucide/astro';
 import { euro } from '../../lib/pricing';
 import { PAY_LABEL } from '../../lib/workflow';
-interface Props { pay: any; projectId: string; back?: string; dev?: boolean }
-const { pay, projectId, back = '/dashboard', dev = false } = Astro.props;
+interface Props { pay: any; projectId: string; back?: string; dev?: boolean; period?: string }
+const { pay, projectId, back = '/dashboard', dev = false, period = 'mois' } = Astro.props;
 const id = `cgv-${pay.id}`;
 ---
 <form method="POST" action="/api/client/action" class="grid gap-3.5">
@@ -15,7 +16,7 @@ const id = `cgv-${pay.id}`;
     <span>J'accepte les <a class="link" href="/conditions" target="_blank" rel="noopener">conditions générales de vente</a>.</span>
   </label>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <button class="btn btn-primary btn-wrap w-full sm:w-auto" type="submit"><CreditCard class="size-4" aria-hidden="true" /><span>Payer <span class="num">{euro(pay.amount)}</span>{pay.kind === 'abonnement' ? ' / mois' : ''} · {PAY_LABEL[pay.kind] || pay.kind}</span></button>
+    <button class="btn btn-primary btn-wrap w-full sm:w-auto" type="submit"><CreditCard class="size-4" aria-hidden="true" /><span>Payer <span class="num">{euro(pay.amount)}</span>{pay.kind === 'abonnement' ? ` / ${period}` : ''} · {PAY_LABEL[pay.kind] || pay.kind}</span></button>
     <span class="inline-flex items-center gap-1.5 text-[12.5px] text-muted"><Lock class="size-3.5" aria-hidden="true" />Paiement sécurisé par Stripe</span>
   </div>
   {dev && <p class="text-[12.5px] text-butter-ink">Mode test&nbsp;: le paiement est simulé, aucune carte n'est demandée.</p>}

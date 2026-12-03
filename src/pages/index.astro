@@ -7,7 +7,7 @@
 import Site from '../layouts/Site.astro';
 import Logo from '../components/ui/Logo.astro';
 import DeviceFrame from '../components/ui/DeviceFrame.astro';
-import { PLANS, SUBSCRIPTION, THEMES, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES, euro, deposit, balance, type PlanId } from '../lib/pricing';
+import { PLANS, SUBSCRIPTION, SUBSCRIPTIONS, STUDIO_DELAY, selfSentence, THEMES, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES, euro, deposit, balance, type PlanId } from '../lib/pricing';
 import { mistVeilCss } from '../../shared/mist-intro';
 import {
   ArrowRight, Menu, X, Eye, Layers, Languages, Check, Smartphone, Sparkles, Palette, Mail, RotateCcw, UserRound,
@@ -36,7 +36,8 @@ const fromPrice = euro(Math.min(...plans.map(([, p]) => p.site)));
 const recommended = (plans.find(([, p]) => p.recommended) ?? plans[0])[0];
 const OPAL = ['#c9b8f2', '#f3b9d8', '#a9ddf0', '#b5ebcf', '#f4df92'];
 const veilBg = mistVeilCss(OPAL);
-const monthly = euro(SUBSCRIPTION.monthly);
+const fromSub = euro(Math.min(...plans.map(([id]) => SUBSCRIPTIONS[id].monthly)));
+const studioLower = (id: PlanId) => SUBSCRIPTIONS[id].studio.map((w) => w.charAt(0).toLowerCase() + w.slice(1)).join(', ');
 
 const concepts = [
   { icon: Palette, title: 'Sur mesure', text: 'Vos couleurs, votre logo et vos textes. Nous ne recopions jamais le site d\'un autre client.' },
@@ -83,7 +84,8 @@ const compare: [string, (string | boolean)[]][] = [
   ['Parfait sur téléphone et tablette', [true, true, true]],
   ['Formulaire de contact', [true, true, true]],
   ['Prise de rendez-vous et WhatsApp', [false, true, true]],
-  ['Espace d\'administration', [false, 'simple', 'complet']],
+  ['Tranquillité, dès la mise en ligne', plans.map(([id]) => `${euro(SUBSCRIPTIONS[id].monthly)} / mois`)],
+  ['Vous modifiez vous-même', plans.map(([id]) => selfSentence(id))],
   ['Référencement Google', ['technique', 'technique et local', 'local poussé']],
   ['Textes de vente rédigés pour vous', [false, false, true]],
   ['Animations au défilement', [false, 'douces', 'avancées']],
@@ -137,12 +139,13 @@ for (let y = 628; y < 920; y += 23) {
 const faq: [string, string][] = [
   ['Est-ce que je paie avant de voir quelque chose ?', `Non. Nous préparons d'abord un aperçu gratuit de votre site. Vous ne réglez l'acompte de 50 % que s'il vous plaît. Sinon, vous avez droit à ${inWords(FREE_PREVIEW_CHANGES)} ajustements gratuits, ou vous arrêtez sans rien payer.`],
   ['Combien de temps faut-il ?', 'L\'aperçu arrive sous 48 h. Le site complet demande ensuite une à quatre semaines, selon le nombre de pages et de langues.'],
-  ['Le site m\'appartient-il vraiment ?', 'Oui. Une fois le site payé, il est à vous, avec ou sans abonnement. Le nom de domaine est enregistré à votre nom.'],
-  ['Tranquillité est-elle obligatoire ?', `Non. Sans Tranquillité, nous vous remettons le site sur votre propre hébergement, avec un guide. Avec Tranquillité (${monthly} par mois, sans engagement), nous gérons l'hébergement, le domaine, les sauvegardes, les mises à jour et vos modifications sous 24 h.`],
-  ['Puis-je arrêter Tranquillité ?', 'Oui, à tout moment et sans frais, depuis votre espace client. L\'abonnement reste actif jusqu\'à la fin du mois déjà payé, puis il s\'arrête.'],
-  ['Que veut dire « modifications illimitées sous 24 h » ?', 'Autant de demandes que vous voulez, traitées dans l\'ordre, chacune sous 24 h ouvrables : un texte, une photo, un prix, des horaires. Une nouvelle page ou une nouvelle fonction fait l\'objet d\'un devis.'],
+  ["Le site m'appartient-il vraiment ?", "Oui. Une fois payé, le site est à vous et le nom de domaine est enregistré à votre nom. Si vous arrêtez Tranquillité, vous gardez le domaine et une copie complète du site."],
+  ['Pourquoi un abonnement ?', `Votre site doit rester en ligne : hébergement, nom de domaine, sauvegardes et mises à jour ont un coût chaque mois. Tranquillité est comprise dans chaque formule et démarre à la mise en ligne, dès ${fromSub} par mois, ou à l'année avec deux mois offerts.`],
+  ['Puis-je arrêter Tranquillité ?', "Oui, depuis votre espace client, sans frais. Elle reste active jusqu'à la fin de la période déjà payée, puis le site est mis hors ligne. Le nom de domaine reste à vous et vous pouvez télécharger une copie du site pendant 90 jours."],
+  ["Qu'est-ce que je peux modifier moi-même ?", `Depuis votre espace, sans attendre : ${selfSentence('quartz')} en Quartz, et aussi vos prix, disponibilités, actualités, photos et textes principaux en Opale. En Diamant, tout votre contenu. Nous relisons chaque changement avant sa mise en ligne, sauf l'annonce, les horaires et les disponibilités, publiés tout de suite.`],
+  ['Et pour le reste ?', `Vous nous envoyez une demande : ${STUDIO_DELAY.charAt(0).toLowerCase() + STUDIO_DELAY.slice(1)}. Le design, les nouvelles sections et les animations passent par nous. En Diamant, une nouvelle page par trimestre est comprise.`],
   ['Les six langues sont vraiment incluses ?', 'Oui, à tous les niveaux : français, néerlandais, anglais, espagnol, portugais et italien. Vous relisez les traductions avant la mise en ligne.'],
-  ['Comment se passe le paiement ?', 'En ligne, par carte ou Bancontact, sécurisé par Stripe : 50 % quand l\'aperçu vous plaît, 50 % à la livraison. Tranquillité est prélevée chaque mois.'],
+  ['Comment se passe le paiement ?', "En ligne, par carte ou Bancontact, sécurisé par Stripe : 50 % quand l'aperçu vous plaît, 50 % à la livraison. Tranquillité est prélevée ensuite chaque mois, ou une fois par an."],
   ['Qui écrit les textes ?', 'Vous nous donnez l\'essentiel dans le configurateur : vos services, vos prix, ce qui vous distingue. Nous le mettons en forme pour vos clients. En Diamant, nous rédigeons des textes de vente complets, page par page.'],
   ['Je n\'ai pas de photos professionnelles. C\'est un problème ?', 'Non. Les photos de votre téléphone suffisent souvent : nous les recadrons et les allégeons. Sinon, nous choisissons des photos libres de droits adaptées à votre métier.'],
 ];
@@ -329,7 +332,7 @@ const faq: [string, string][] = [
         <li><Layers class="size-4" aria-hidden="true" />Sites complets, multi-pages</li>
         <li><Languages class="size-4" aria-hidden="true" />6&nbsp;langues incluses</li>
       </ul>
-      <p class="cite-hero-price">Dès <strong class="num">{fromPrice}</strong>, en paiement unique. Tranquillité en option.</p>
+      <p class="cite-hero-price">Dès <strong class="num">{fromPrice}</strong>, en paiement unique. Puis Tranquillité, dès <span class="num">{fromSub}</span>&nbsp;par mois.</p>
       <p class="cite-legal">
         <a class="cite-legal-link" href="#faq">Questions fréquentes</a>
         <a class="cite-legal-link" href="#contact">Nous écrire</a>
@@ -429,7 +432,7 @@ const faq: [string, string][] = [
             <h2 id="offres-title" class="cite-title" tabindex="-1" data-scene-title>Votre site, <em>en paiement unique.</em></h2>
           </div>
           <div class="cite-head-side">
-            <p class="cite-head-note">{nb('50 % à l\'aperçu validé, 50 % à la livraison. Ensuite, le site est à vous.')}</p>
+            <p class="cite-head-note">{nb("50 % à l'aperçu validé, 50 % à la livraison. Ensuite, Tranquillité le garde en ligne.")}</p>
             <a class="cite-compare-btn" href="#comparer">Comparer les niveaux en détail <ArrowRight class="size-4" aria-hidden="true" /></a>
           </div>
         </div>
@@ -442,6 +445,7 @@ const faq: [string, string][] = [
               </div>
               <p class="cite-plan-price price num">{euro(p.site)}</p>
               <p class="cite-plan-split num">{euro(deposit(p.site))} à l'aperçu validé, {euro(balance(p.site))} à la livraison</p>
+              <p class="cite-plan-sub num">puis {euro(SUBSCRIPTIONS[id].monthly)}&nbsp;/&nbsp;mois · ou {euro(SUBSCRIPTIONS[id].yearly)}&nbsp;/&nbsp;an</p>
               <ul class="cite-plan-features" role="list">
                 {p.features.slice(0, 4).map((f) => <li><Check class="size-4" aria-hidden="true" />{nb(f)}</li>)}
               </ul>
@@ -452,14 +456,23 @@ const faq: [string, string][] = [
       </div>
       <div class="glass cite-block cite-tranquille">
         <div class="cite-tranquille-main">
-          <p class="cite-tranquille-kicker"><Leaf class="size-4" aria-hidden="true" />Abonnement mensuel, facultatif</p>
+          <p class="cite-tranquille-kicker"><Leaf class="size-4" aria-hidden="true" />Comprise dans chaque formule</p>
           <h3 class="cite-tranquille-title">{SUBSCRIPTION.name}</h3>
-          <p class="cite-tranquille-price"><span class="price num">{monthly}</span><span>par mois, sans engagement</span></p>
-          <p class="cite-tranquille-text">Vous l'ajoutez à la commande ou plus tard, depuis votre espace client. Elle démarre à la mise en ligne.</p>
+          <p class="cite-tranquille-price"><span>Dès la mise en ligne, par mois ou par an (deux mois offerts).</span></p>
+          <p class="cite-tranquille-text">{nb(`${STUDIO_DELAY}. En Diamant, une nouvelle page par trimestre est comprise.`)}</p>
           <a class="cite-next" href="#composer">Composer mon site <ArrowRight class="size-4" aria-hidden="true" /></a>
         </div>
         <ul class="cite-tranquille-list" role="list">
           {SUBSCRIPTION.features.map((f) => <li><Check class="size-4" aria-hidden="true" />{nb(f)}</li>)}
+        </ul>
+        <ul class="cite-tranquille-plans" role="list">
+          {plans.map(([id, p]) => (
+            <li>
+              <p class="cite-tranquille-plan">{p.name} <span class="num">{euro(SUBSCRIPTIONS[id].monthly)}&nbsp;/&nbsp;mois</span></p>
+              <p><strong>Vous modifiez</strong>&nbsp;: {selfSentence(id)}.</p>
+              <p><strong>Nous faisons</strong>&nbsp;: {studioLower(id)}.</p>
+            </li>
+          ))}
         </ul>
       </div>
     </div>
@@ -596,7 +609,7 @@ const faq: [string, string][] = [
           </tbody>
         </table>
       </div>
-      <p class="mt-4 text-[14px]">{nb(`${SUBSCRIPTION.name}, en option à tous les niveaux : ${monthly} par mois, sans engagement. Elle démarre à la mise en ligne.`)}</p>
+      <p class="mt-4 text-[14px]">{nb(`${SUBSCRIPTION.name} est comprise à tous les niveaux et démarre à la mise en ligne, par mois ou par an (deux mois offerts).`)}</p>
     </div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-secondary" data-dialog-close>Fermer</button>

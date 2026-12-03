@@ -338,6 +338,13 @@ html.js .cite-stack { scroll-padding-block: 0.75rem; }
 .cite-tranquille-list { display: grid; gap: 0.5rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.4; color: var(--color-ink); }
 @container (min-width: 30rem) { .cite-tranquille-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cite-tranquille-list li { display: flex; gap: 0.5rem; }
+.cite-plan-sub { margin-top: 0.125rem; font-size: 12.5px; font-weight: 600; line-height: 1.45; color: var(--color-moss); }
+.cite-tranquille-plans { display: grid; grid-column: 1 / -1; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+@container (min-width: 40rem) { .cite-tranquille-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cite-tranquille-plans li { display: grid; align-content: start; gap: 0.375rem; padding: 0.875rem 1rem; border-radius: var(--radius-md, 0.75rem); background: rgb(255 255 255 / 0.55); font-size: 13px; line-height: 1.45; color: var(--color-ink-2); }
+.cite-tranquille-plans strong { color: var(--color-ink); font-weight: 600; }
+.cite-tranquille-plan { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.5rem; font-family: var(--font-display); font-size: 1.25rem; font-weight: 500; line-height: 1.1; color: var(--color-ink); }
+.cite-tranquille-plan span { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--color-moss); }
 .cite-head-side { display: grid; justify-items: start; gap: 0.125rem; }
 .cite-compare-btn {
   display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; margin-bottom: -0.5rem; padding: 0; border: 0; background: none;

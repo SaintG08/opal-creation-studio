@@ -37,8 +37,8 @@ const STEPS: [string, string, (p: any) => boolean][] = [
 const SUBS: [string, string, (p: any) => boolean][] = [
   ['', 'Toutes', () => true],
   ['actif', 'Abonnés', (p) => subActive(p.sub_status)],
-  ['choisie', 'Choisie, pas encore active', (p) => !subActive(p.sub_status) && !!p.sub_wanted],
-  ['sans', 'Sans Tranquillité', (p) => !subActive(p.sub_status) && !p.sub_wanted],
+  ['a_activer', 'En ligne, pas encore active', (p) => p.status === 'livre' && !subActive(p.sub_status)],
+  ['avant', 'Avant la mise en ligne', (p) => p.status !== 'livre'],
 ];
 const step = STEPS.find((x) => x[0] === f) || STEPS[0];
 const subF = SUBS.find((x) => x[0] === sub) || SUBS[0];
@@ -128,7 +128,7 @@ const confirmed = rows.filter((p) => p.status !== 'brouillon').length;
                 <td class="hidden xl:table-cell">
                   {subActive(p.sub_status) || (p.sub_status && p.sub_status !== 'aucun')
                     ? <StatusBadge kind="sub" value={p.sub_status} />
-                    : p.sub_wanted ? <span class="badge badge-progress">Choisie</span> : <span class="text-muted">—</span>}
+                    : <span class="text-muted">{p.status === 'livre' ? '—' : 'À la mise en ligne'}</span>}
                 </td>
                 <td class="hidden whitespace-nowrap 2xl:table-cell">
                   <span class="block text-[13px]">{dateFr(p.created_at)}</span>

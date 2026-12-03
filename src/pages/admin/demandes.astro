@@ -27,7 +27,7 @@ const late = open.filter((t) => left(t) < 0).length;
 // a long delay reads better in days
 const lateBy = (hours: number) => (hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} jours`);
 ---
-<Console area="admin" title="Demandes" heading="Demandes de modification" lead={`Les abonnés ${SUBSCRIPTION.name} ont une réponse promise sous 24 h. La plus ancienne passe en premier.`} wide>
+<Console area="admin" title="Demandes" heading="Demandes de modification" lead={`Les abonnés ${SUBSCRIPTION.name} ont une demande à la fois, promise sous 48 h ouvrables. La plus ancienne passe en premier.`} wide>
   <section aria-labelledby="open-title">
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <h2 id="open-title" class="text-[15px] font-semibold">À traiter</h2>

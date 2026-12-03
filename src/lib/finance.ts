@@ -116,12 +116,12 @@ export function addMonths(ms: number, n: number): number {
 }
 
 /** End of the monthly period running at `nowMs` for a subscription started at `startMs` (the next anniversary). */
-export function nextPeriodEnd(startMs: number | null | undefined, nowMs: number): number {
+export function nextPeriodEnd(startMs: number | null | undefined, nowMs: number, months = 1): number {
   const start = Number(startMs) || nowMs;
-  if (start > nowMs) return addMonths(start, 1);
+  if (start > nowMs) return addMonths(start, months);
   let k = 1;
-  while (addMonths(start, k) <= nowMs && k < 1200) k++;
-  return addMonths(start, k);
+  while (addMonths(start, k * months) <= nowMs && k < 1200) k++;
+  return addMonths(start, k * months);
 }
 
 // ---------- one-time sales ----------

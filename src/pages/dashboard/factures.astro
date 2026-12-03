@@ -1,15 +1,15 @@
 ---
 // Client space, "Factures et options", in two separate parts:
 // 1. the website, paid once: deposit and balance (paid, to pay, later), extra corrections, receipts;
-// 2. the Tranquillité subscription (monthly, optional): status, activate (Stripe subscription checkout),
-//    cancel at the end of the paid month (confirmation, then Stripe cancel_at_period_end), keep it, receipts.
+// 2. the Tranquillité subscription (part of every plan, monthly or yearly, from launch): status, first period
+//    (Stripe subscription checkout), cancel at the end of the paid period (the site then goes offline), keep it, receipts.
 import Console from '../../layouts/Console.astro';
 import PayForm from '../../components/ui/PayForm.astro';
 import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv, isDev } from '../../lib/env';
 import { loadClient } from '../../lib/clientData';
-import { PLANS, SUBSCRIPTION, euro, isPlan } from '../../lib/pricing';
-import { expireSubscriptions, subActive } from '../../lib/workflow';
+import { PLANS, SUBSCRIPTION, SUBSCRIPTIONS, STUDIO_DELAY, selfSentence, euro, isPlan } from '../../lib/pricing';
+import { expireSubscriptions, subscriptionTerms } from '../../lib/workflow';
 import { nextPeriodEnd } from '../../lib/finance';
 import { purchaseTotals, purchaseSchedule, dayFr } from './_site';
 import Receipt from './_Receipt.astro';
@@ -32,11 +32,13 @@ const sub = (p.sub_status || 'aucun') as string;
 const subPending = payments.find((x: any) => x.kind === 'abonnement' && x.status === 'en_attente');
 const subPayments = payments.filter((x: any) => x.kind === 'abonnement' && x.status === 'paye').reverse();
 const nowMs = Date.now();
-const nextCharge = sub === 'actif' ? nextPeriodEnd(p.sub_started_at, nowMs) : null;
+const terms = subscriptionTerms(p);
+const periodWord = terms.billing === 'an' ? 'année' : 'mois';
+const nextCharge = sub === 'actif' ? nextPeriodEnd(p.sub_started_at, nowMs, terms.billing === 'an' ? 12 : 1) : null;
 
 // what the Tranquillité card shows
-type SubView = 'avant_choisie' | 'avant' | 'activer' | 'a_regler' | 'actif' | 'prevue' | 'impaye';
-const view: SubView = !delivered ? (p.sub_wanted ? 'avant_choisie' : 'avant')
+type SubView = 'avant' | 'activer' | 'a_regler' | 'actif' | 'prevue' | 'impaye';
+const view: SubView = !delivered ? 'avant'
   : sub === 'actif' ? 'actif'
   : sub === 'resiliation_prevue' ? 'prevue'
   : sub === 'impaye' ? 'impaye'
@@ -52,7 +54,7 @@ const STATE = {
   area="client"
   title="Factures et options"
   heading="Factures et options"
-  lead={`Votre site se paie une seule fois. ${SUBSCRIPTION.name} est un abonnement à part, facultatif et sans engagement.`}
+  lead={`Votre site se paie une seule fois. ${SUBSCRIPTION.name}, comprise dans votre formule, le garde en ligne dès sa mise en ligne.`}
 >
   <div class="grid gap-10">
     <!-- 1. the website, paid once -->
@@ -104,11 +106,11 @@ const STATE = {
       </div>
     </section>
 
-    <!-- 2. Tranquillité, monthly and optional -->
+    <!-- 2. Tranquillité, part of the plan, monthly or yearly -->
     <section id="tranquillite" class="grid min-w-0 scroll-mt-24 gap-4" aria-labelledby="sub-title">
       <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <h2 id="sub-title" class="part-title">Abonnement {SUBSCRIPTION.name}</h2>
-        <p class="text-[13px] text-muted">Mensuel, facultatif, sans engagement</p>
+        <p class="text-[13px] text-muted">Formule {PLANS[terms.plan].name} · payée par {terms.billing} · dès la mise en ligne</p>
       </div>
 
       <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -117,53 +119,37 @@ const STATE = {
             <p class="card-title flex items-center gap-2"><ShieldCheck class="size-4 text-leaf" aria-hidden="true" />{SUBSCRIPTION.name}</p>
             {delivered
               ? <StatusBadge kind="sub" value={sub} />
-              : p.sub_wanted ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>Choisie</span> : <span class="badge badge-off">Non choisie</span>}
+              : <span class="badge badge-off">Comprise</span>}
           </div>
           <div class="card-body grid gap-5">
-            <p class="price text-[2rem] leading-none">{euro(SUBSCRIPTION.monthly)}<span class="text-[14px] font-normal tracking-normal text-muted">&nbsp;/ mois</span></p>
-
-            {view === 'avant_choisie' && (
-              <form method="POST" action="/api/client/action" class="grid gap-4">
-                <input type="hidden" name="action" value="subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" /><input type="hidden" name="on" value="0" />
-                <p class="text-[14px] leading-relaxed text-ink-2">Elle démarre à la mise en ligne de votre site. Le premier mois vous est demandé à ce moment-là, rien avant.</p>
-                <button class="btn btn-secondary w-full sm:w-fit" type="submit">Retirer l'option</button>
-              </form>
-            )}
+            <p class="price text-[2rem] leading-none">{euro(terms.amount)}<span class="text-[14px] font-normal tracking-normal text-muted">&nbsp;/ {terms.billing}</span></p>
 
             {view === 'avant' && (
-              <form method="POST" action="/api/client/action" class="grid gap-4">
-                <input type="hidden" name="action" value="subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" /><input type="hidden" name="on" value="1" />
-                <p class="text-[14px] leading-relaxed text-ink-2">Rien à payer maintenant. Si vous l'ajoutez, elle démarre à la mise en ligne de votre site.</p>
-                <button class="btn btn-leaf btn-wrap w-full sm:w-fit" type="submit">Ajouter {SUBSCRIPTION.name} à la mise en ligne</button>
-              </form>
+              <p class="text-[14px] leading-relaxed text-ink-2">Elle démarre à la mise en ligne de votre site. La première période vous est demandée à ce moment-là, rien avant.</p>
             )}
 
             {view === 'activer' && (
               <form method="POST" action="/api/client/action" class="grid gap-4">
                 <input type="hidden" name="action" value="subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" /><input type="hidden" name="on" value="1" />
                 <p class="text-[14px] leading-relaxed text-ink-2">{sub === 'resilie' && p.sub_ended_at
-                  ? `Arrêtée le ${dayFr(p.sub_ended_at)}. Vous pouvez la réactiver quand vous voulez${NB}: elle repart pour un mois dès le paiement.`
-                  : `Nous prenons en charge l'hébergement et la technique, et vos modifications sont faites sous 24${NB}h. Vous arrêtez quand vous voulez.`}</p>
+                  ? `Arrêtée le ${dayFr(p.sub_ended_at)}. Réactivez-la pour remettre votre site en ligne${NB}: elle repart pour une période dès le paiement.`
+                  : `Elle garde votre site en ligne. ${STUDIO_DELAY}.`}</p>
                 <label class="flex min-h-11 cursor-pointer items-start gap-3 text-[13.5px] leading-snug text-ink-2" for="cgv-sub">
                   <input type="checkbox" id="cgv-sub" name="cgv" required class="check mt-px" />
                   <span>J'accepte les <a class="link" href="/conditions" target="_blank" rel="noopener">conditions générales de vente</a>.</span>
                 </label>
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <button class="btn btn-leaf w-full sm:w-auto" type="submit"><CreditCard class="size-4" aria-hidden="true" />Activer {SUBSCRIPTION.name}</button>
-                  <span class="inline-flex items-center gap-1.5 text-[12.5px] text-muted"><Lock class="size-3.5" aria-hidden="true" />Prélèvement mensuel par Stripe</span>
+                  <span class="inline-flex items-center gap-1.5 text-[12.5px] text-muted"><Lock class="size-3.5" aria-hidden="true" />Prélèvement {terms.billing === 'an' ? 'annuel' : 'mensuel'} par Stripe</span>
                 </div>
-                {dev && <p class="text-[12.5px] text-butter-ink">Mode test&nbsp;: le premier mois est simulé.</p>}
+                {dev && <p class="text-[12.5px] text-butter-ink">Mode test&nbsp;: la première période est simulée.</p>}
               </form>
             )}
 
             {view === 'a_regler' && subPending && (
               <div class="grid gap-4">
-                <p class="text-[14px] leading-relaxed text-ink-2">Prête à démarrer. Le paiement du premier mois active l'abonnement, puis Stripe prélève chaque mois.</p>
-                <div class="rounded-2xl border border-line bg-pearl p-4"><PayForm pay={subPending} projectId={p.id} back="/dashboard/factures" dev={dev} /></div>
-                <form method="POST" action="/api/client/action" data-confirm={`Ne pas activer ${SUBSCRIPTION.name}${NB}?`} data-confirm-text="Le premier mois ne vous sera plus demandé. Vous pourrez l'activer plus tard depuis cette page." data-confirm-ok="Ne pas l'activer">
-                  <input type="hidden" name="action" value="cancel_subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" /><input type="hidden" name="confirm" value="1" />
-                  <button class="btn btn-ghost btn-sm" type="submit">Je ne souhaite plus l'activer</button>
-                </form>
+                <p class="text-[14px] leading-relaxed text-ink-2">Votre site est en ligne. Le paiement de la première période active l'abonnement, puis Stripe prélève chaque {periodWord}.</p>
+                <div class="rounded-2xl border border-line bg-pearl p-4"><PayForm pay={subPending} projectId={p.id} back="/dashboard/factures" dev={dev} period={terms.billing} /></div>
               </div>
             )}
 
@@ -171,7 +157,7 @@ const STATE = {
               <div class="grid gap-4">
                 <dl class="dl">
                   <dt>Active depuis le</dt><dd class="num">{dayFr(p.sub_started_at || p.updated_at)}</dd>
-                  <dt>Prochain prélèvement</dt><dd class="num">{dayFr(nextCharge)} · {euro(SUBSCRIPTION.monthly)}</dd>
+                  <dt>Prochain prélèvement</dt><dd class="num">{dayFr(nextCharge)} · {euro(terms.amount)}</dd>
                 </dl>
                 <div class="flex flex-wrap gap-2">
                   <a href="/dashboard/demandes" class="btn btn-secondary">Faire une demande</a>
@@ -184,7 +170,7 @@ const STATE = {
               <div class="grid gap-4">
                 <div class="flash flash-info">
                   <Clock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <span>Résiliation enregistrée. {SUBSCRIPTION.name} reste active jusqu'au <strong class="font-semibold">{dayFr(p.sub_cancel_at)}</strong>, puis s'arrête. Aucun autre prélèvement.</span>
+                  <span>Résiliation enregistrée. {SUBSCRIPTION.name} reste active jusqu'au <strong class="font-semibold">{dayFr(p.sub_cancel_at)}</strong>, puis votre site est mis hors ligne. Aucun autre prélèvement.</span>
                 </div>
                 <form method="POST" action="/api/client/action">
                   <input type="hidden" name="action" value="resume_subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" />
@@ -211,11 +197,11 @@ const STATE = {
         <div class="card-muted min-w-0 p-5 sm:p-6">
           <p class="card-label">Ce qui est inclus</p>
           <ul class="mt-3 grid gap-2.5 text-[14px]">
-            {SUBSCRIPTION.features.map((f) => (
-              <li class="flex items-start gap-2.5"><span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-canopy text-moss" aria-hidden="true"><Check class="size-3" /></span>{f.replace(/ (h|%|€)(?=\s|$)/g, `${NB}$1`)}</li>
+            {[...SUBSCRIPTION.features, `Vous modifiez vous-même : ${selfSentence(terms.plan)}`, STUDIO_DELAY, ...(SUBSCRIPTIONS[terms.plan].newPagesPerQuarter ? ['Une nouvelle page par trimestre'] : [])].map((f) => (
+              <li class="flex items-start gap-2.5"><span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-canopy text-moss" aria-hidden="true"><Check class="size-3" /></span>{f.replace(/ (h|%|€|:)(?=\s|$)/g, `${NB}$1`)}</li>
             ))}
           </ul>
-          <p class="mt-4 text-[13px] leading-relaxed text-muted">Votre site vous appartient, avec ou sans abonnement.</p>
+          <p class="mt-4 text-[13px] leading-relaxed text-muted">Le nom de domaine est à votre nom. Si vous arrêtez, vous gardez le domaine et une copie de votre site.</p>
         </div>
       </div>
 
@@ -223,7 +209,7 @@ const STATE = {
         <section class="card-flat min-w-0" aria-labelledby="prelevements-title">
           <div class="card-head">
             <h3 id="prelevements-title" class="card-title">Prélèvements</h3>
-            <span class="text-[12.5px] text-muted">{subPayments.length} mois réglé{subPayments.length > 1 ? 's' : ''}</span>
+            <span class="text-[12.5px] text-muted">{subPayments.length} période{subPayments.length > 1 ? 's' : ''} réglée{subPayments.length > 1 ? 's' : ''}</span>
           </div>
           <ol>
             {subPayments.map((x: any) => (
@@ -231,7 +217,7 @@ const STATE = {
                 <div class="row-main">
                   <span class="row-icon is-paye" aria-hidden="true"><Check class="size-3.5" /></span>
                   <div class="min-w-0 flex-1">
-                    <p class="text-[14px] font-medium">{SUBSCRIPTION.name}, un mois</p>
+                    <p class="text-[14px] font-medium">{SUBSCRIPTION.name}, {x.amount >= SUBSCRIPTIONS[terms.plan].yearly ? 'une année' : 'un mois'}</p>
                     <p class="mt-0.5 text-[12.5px] text-muted">Payé le {dayFr(x.paid_at || x.created_at)}</p>
                   </div>
                   <div class="row-end">
@@ -259,9 +245,9 @@ const STATE = {
           </div>
           <div class="dialog-body grid gap-3" id="resilier-text">
             {view === 'actif'
-              ? <p>L'abonnement reste actif jusqu'à la fin du mois déjà payé, le <strong class="font-semibold text-ink">{dayFr(nextCharge)}</strong>. Aucun autre prélèvement ne suivra.</p>
+              ? <p>L'abonnement reste actif jusqu'à la fin de la période déjà payée, le <strong class="font-semibold text-ink">{dayFr(nextCharge)}</strong>. Aucun autre prélèvement ne suivra.</p>
               : <p>L'abonnement s'arrête aujourd'hui et Stripe ne retentera pas le prélèvement.</p>}
-            <p>Ensuite, l'hébergement géré, les sauvegardes, les mises à jour et les modifications sous 24&nbsp;h s'arrêtent. Votre site vous appartient et le reste. Vous pouvez réactiver {SUBSCRIPTION.name} à tout moment.</p>
+            <p>Ensuite, votre site est mis hors ligne. Vous gardez votre nom de domaine (nous vous en transmettons la gestion sur demande) et vous pouvez télécharger une copie de votre site pendant 90&nbsp;jours. Vous pouvez réactiver {SUBSCRIPTION.name} à tout moment.</p>
           </div>
           <div class="dialog-foot">
             <button type="button" class="btn btn-secondary" data-dialog-close autofocus>Garder {SUBSCRIPTION.name}</button>
@@ -274,7 +260,7 @@ const STATE = {
           <h2 id="resilier-nojs" class="card-title">Résilier {SUBSCRIPTION.name}</h2>
           <form method="POST" action="/api/client/action" class="mt-3 grid gap-3">
             <input type="hidden" name="action" value="cancel_subscription" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" />
-            <label class="flex min-h-11 items-start gap-3 text-[13.5px] text-ink-2"><input type="checkbox" name="confirm" value="1" required class="check mt-px" />Je confirme la résiliation{view === 'actif' ? ` à la fin du mois payé, le ${dayFr(nextCharge)}` : ''}.</label>
+            <label class="flex min-h-11 items-start gap-3 text-[13.5px] text-ink-2"><input type="checkbox" name="confirm" value="1" required class="check mt-px" />Je confirme la résiliation{view === 'actif' ? ` à la fin de la période payée, le ${dayFr(nextCharge)}` : ''}. Mon site sera ensuite mis hors ligne.</label>
             <button type="submit" class="btn btn-danger w-fit">Résilier</button>
           </form>
         </section>

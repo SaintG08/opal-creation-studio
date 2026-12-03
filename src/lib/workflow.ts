@@ -192,7 +192,7 @@ export async function remindPayment(env: Env, paymentId: string) {
 }
 
 export const PAY_LABEL: Record<string, string> = {
-  acompte: 'Acompte (50 %)', solde: 'Solde (50 %)', correction: 'Série de corrections supplémentaire', abonnement: 'Tranquillité (mensuel)',
+  acompte: 'Acompte (50 %)', solde: 'Solde (50 %)', correction: 'Série de corrections supplémentaire', abonnement: 'Tranquillité',
 };
 
 async function nextReceiptNo(env: Env) {
@@ -443,7 +443,7 @@ export async function requestSubscriptionCancel(env: Env, projectId: string, act
   }
   if (p.sub_status === 'actif') {
     const r = viaStripe ? await cancelSubscriptionAtPeriodEnd(env, p.stripe_sub) : { simulated: true, endsAt: null };
-    const endsAt = r.endsAt ?? nextPeriodEnd(p.sub_started_at, now());
+    const endsAt = r.endsAt ?? nextPeriodEnd(p.sub_started_at, now(), subscriptionTerms(p).billing === 'an' ? 12 : 1);
     await run(env, "UPDATE projects SET sub_status = 'resiliation_prevue', sub_cancel_at = ?, updated_at = ? WHERE id = ?", endsAt, now(), p.id);
     const c = await clientOf(env, p);
     await info(env, p.id, `Tranquillité s'arrête le ${dateFr(endsAt)} — ${c.company || c.name}`, 'Résiliation à la fin du mois payé. Le site reste au client.');
@@ -470,7 +470,7 @@ export async function requestSubscriptionCancel(env: Env, projectId: string, act
     // (status 'annule', not deleted: a checkout already opened can still complete and activate it)
     await run(env, "UPDATE payments SET status = 'annule' WHERE project_id = ? AND kind = 'abonnement' AND status = 'en_attente'", p.id);
     await run(env, "UPDATE projects SET sub_status = 'aucun', updated_at = ? WHERE id = ?", now(), p.id);
-    await logEvent(env, p.id, actor, 'Option Tranquillité retirée');
+    await logEvent(env, p.id, actor, 'Première période de Tranquillité retirée');
     return { status: 'aucun', endsAt: null, simulated: !stripeEnabled(env) };
   }
   throw new Error('Aucun abonnement Tranquillité à résilier.');
@@ -617,10 +617,10 @@ export async function paymentPaid(env: Env, paymentId: string, ref = '') {
   await logEvent(env, p.id, 'paiement', `${pay.kind} payé : ${euro(pay.amount)}`);
 }
 
-/** A modification ticket (Tranquillité subscribers only): handled within 24 h. */
+/** A modification ticket (Tranquillité subscribers only): one at a time, handled within 48 working hours. */
 export async function clientRequest(env: Env, p: any, title: string, details: Record<string, string>) {
   if (p.status !== 'livre') throw new Error('Les demandes de modification s\'ouvrent une fois le site en ligne.');
-  if (!subActive(p.sub_status)) throw new Error('Les modifications illimitées sont incluses dans Tranquillité. Activez-la depuis votre tableau de bord.');
+  if (!subActive(p.sub_status)) throw new Error('Les demandes sont comprises dans Tranquillité. Activez-la depuis votre tableau de bord.');
   const summary = Object.entries(details).filter(([, v]) => v).map(([k, v]) => `${k} : ${v}`).join(' · ');
   await agentJob(env, p.id, 'modification', title, details, summary);
   await logEvent(env, p.id, 'client', `Modification demandée : ${title}`);

@@ -123,7 +123,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         if (!d) return fail('Décrivez le changement.');
         await clientRequest(env, p, `${txt(f.get('type'), 40) || 'Modification'} — ${txt(f.get('page'), 60) || 'site'}`,
           { Page: txt(f.get('page'), 60), Type: txt(f.get('type'), 40), Changement: d });
-        return done(`Demande envoyée${NB}: elle est traitée sous 24${NB}h.`);
+        return done(`Demande envoyée${NB}: elle est traitée sous 48${NB}h ouvrables.`);
       }
       default:
         return fail('Action inconnue.');

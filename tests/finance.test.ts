@@ -219,3 +219,10 @@ test('yearly subscriptions count for a twelfth of ten months in MRR', () => {
   assert.equal(r.mrr, 12500 + 4900);
   assert.equal(r.arr, r.mrr * 12);
 });
+
+test('a yearly subscription renews twelve months after its start', () => {
+  const start = Date.UTC(2026, 0, 15, 12);
+  const now = Date.UTC(2026, 5, 1, 12);
+  assert.equal(new Date(nextPeriodEnd(start, now, 12)).toISOString().slice(0, 10), '2027-01-15');
+  assert.equal(new Date(nextPeriodEnd(start, now)).toISOString().slice(0, 10), '2026-06-15');
+});

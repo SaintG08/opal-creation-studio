@@ -6,7 +6,7 @@ import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv } from '../../lib/env';
 import { parseList } from '../../lib/db';
 import { loadClient, TICKET_LABEL } from '../../lib/clientData';
-import { SUBSCRIPTION, euro, FREE_CORRECTIONS } from '../../lib/pricing';
+import { SUBSCRIPTION, STUDIO_DELAY, FREE_CORRECTIONS } from '../../lib/pricing';
 import { expireSubscriptions, subActive } from '../../lib/workflow';
 import { agoFr, dayFr } from './_site';
 import { Send, Clock, CircleCheck, Lock, ShieldCheck, ArrowRight, Hammer } from '@lucide/astro';
@@ -35,7 +35,7 @@ const open = tickets.filter((t) => t.state !== 'termine').length;
   area="client"
   title="Demandes"
   heading="Demandes de modification"
-  lead={`Illimitées avec ${SUBSCRIPTION.name}. Traitées dans l'ordre, chacune sous 24${NB}h ouvrables.`}
+  lead={`Comprises dans ${SUBSCRIPTION.name}. ${STUDIO_DELAY}.`}
 >
   {allowed && (
     <Fragment slot="meta">
@@ -52,7 +52,7 @@ const open = tickets.filter((t) => t.state !== 'termine').length;
         <p class="empty-text">{delivered
           ? (p.sub_status === 'impaye'
             ? `Le dernier prélèvement de ${SUBSCRIPTION.name} a échoué. Les demandes reprennent dès qu'il est réglé.`
-            : `Avec ${SUBSCRIPTION.name} (${euro(SUBSCRIPTION.monthly)} par mois, sans engagement), vous envoyez autant de demandes que vous voulez${NB}: textes, photos, prix, horaires. Chacune est faite sous 24${NB}h.`)
+            : `${SUBSCRIPTION.name} est comprise dans votre formule${NB}: activez-la pour garder votre site en ligne et nous envoyer vos demandes. ${STUDIO_DELAY}.`)
           : `Pendant la création, vos remarques passent par l'aperçu puis par les corrections du site final (${FREE_CORRECTIONS} séries incluses), depuis Mon site.`}</p>
         {delivered
           ? <a href="/dashboard/factures#tranquillite" class="btn btn-leaf mt-4">{p.sub_status === 'impaye' ? 'Voir mon abonnement' : `Activer ${SUBSCRIPTION.name}`}</a>

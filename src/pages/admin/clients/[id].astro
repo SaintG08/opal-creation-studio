@@ -9,7 +9,7 @@ import DeviceFrame from '../../../components/ui/DeviceFrame.astro';
 import { getEnv, isDev } from '../../../lib/env';
 import { one, all, parseList } from '../../../lib/db';
 import { PLANS, SUBSCRIPTION, THEMES, euro, isPlan } from '../../../lib/pricing';
-import { STATUS_LABEL, PAY_LABEL, STEPS, stepIndex, subActive, expireSubscriptions } from '../../../lib/workflow';
+import { STATUS_LABEL, PAY_LABEL, STEPS, stepIndex, subActive, expireSubscriptions, subscriptionTerms } from '../../../lib/workflow';
 import { KIND_LABEL, parseKinds, projectProgress, type AgentKind } from '../../../lib/agents';
 import { parseLayout, splitColors } from '../../../lib/order';
 import { productionBrief } from '../../../lib/brief';
@@ -147,7 +147,7 @@ const SUB_FREE = ['aucun', 'resilie', null, undefined, ''];
             <dt>Fonctions</dt><dd>{parseList(p.features).join(', ') || 'Aucune'}</dd>
             <dt>Langues du site</dt><dd>{parseList(p.languages).join(', ') || '—'}</dd>
             <dt>Langue d'échange</dt><dd>{c?.lang || 'Français'}</dd>
-            <dt>{SUBSCRIPTION.name}</dt><dd>{p.sub_wanted || subActive(p.sub_status) ? 'Choisie' : 'Non choisie'}</dd>
+            <dt>{SUBSCRIPTION.name}</dt><dd>{PLANS[subscriptionTerms(p).plan].name} · {euro(subscriptionTerms(p).amount)} par {subscriptionTerms(p).billing}</dd>
             {brief_rows.map(([k, v]) => <><dt>{k}</dt><dd class="whitespace-pre-line">{v}</dd></>)}
           </dl>
         </div>
@@ -319,22 +319,22 @@ const SUB_FREE = ['aucun', 'resilie', null, undefined, ''];
       <section class="card" aria-labelledby="sub-title">
         <div class="card-head">
           <h2 id="sub-title" class="card-title flex items-center gap-2"><ShieldCheck class="size-4" aria-hidden="true" />{SUBSCRIPTION.name}</h2>
-          {p.sub_status && p.sub_status !== 'aucun' ? <StatusBadge kind="sub" value={p.sub_status} /> : <span class="badge badge-off">{p.sub_wanted ? 'Choisie' : 'Non souscrite'}</span>}
+          {p.sub_status && p.sub_status !== 'aucun' ? <StatusBadge kind="sub" value={p.sub_status} /> : <span class="badge badge-off">{p.status === 'livre' ? 'Non active' : 'Démarre à la mise en ligne'}</span>}
         </div>
         <div class="card-body">
           <p class="text-[13.5px] text-ink-2">
             {p.sub_status === 'actif' && `Active depuis le ${dateFr(p.sub_started_at || p.updated_at)}.`}
             {p.sub_status === 'resiliation_prevue' && `Résiliation prévue : le service s'arrête le ${dateFr(p.sub_cancel_at || Date.now())}.`}
             {p.sub_status === 'impaye' && 'Le dernier prélèvement a échoué. Le client a reçu un rappel.'}
-            {p.sub_status === 'a_activer' && 'Le site est en ligne : le premier mois attend son paiement.'}
-            {p.sub_status === 'resilie' && 'L\'abonnement est arrêté. Le site reste au client.'}
-            {SUB_FREE.includes(p.sub_status) && p.sub_status !== 'resilie' && (p.sub_wanted ? 'Choisie à la commande : elle sera demandée à la mise en ligne.' : 'Pas d\'abonnement pour ce client.')}
+            {p.sub_status === 'a_activer' && 'Le site est en ligne : la première période attend son paiement.'}
+            {p.sub_status === 'resilie' && 'L\'abonnement est arrêté : le site est hors ligne, le client garde son domaine.'}
+            {SUB_FREE.includes(p.sub_status) && p.sub_status !== 'resilie' && (p.status === 'livre' ? 'Aucun abonnement actif : le site doit être mis hors ligne.' : `Comprise dans la formule : ${euro(subscriptionTerms(p).amount)} par ${subscriptionTerms(p).billing}, demandée à la mise en ligne.`)}
           </p>
           <div class="mt-4 flex flex-wrap gap-2">
             {p.sub_status === 'actif' && (
-              <form method="POST" action="/api/admin/project" data-confirm="Résilier à la fin du mois payé ?" data-confirm-text="Le client garde le service jusqu'à la fin de la période déjà payée, puis aucun prélèvement ne suit. Il reçoit un e-mail." data-confirm-ok="Résilier" data-confirm-tone="danger">
+              <form method="POST" action="/api/admin/project" data-confirm="Résilier à la fin de la période payée ?" data-confirm-text="Le client garde le service jusqu'à la fin de la période déjà payée, puis le site est mis hors ligne. Il reçoit un e-mail." data-confirm-ok="Résilier" data-confirm-tone="danger">
                 <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="sub_cancel" />
-                <button class="btn btn-danger btn-sm" type="submit">Résilier en fin de mois</button>
+                <button class="btn btn-danger btn-sm" type="submit">Résilier en fin de période</button>
               </form>
             )}
             {p.sub_status === 'resiliation_prevue' && (
@@ -344,17 +344,17 @@ const SUB_FREE = ['aucun', 'resilie', null, undefined, ''];
               </form>
             )}
             {subActive(p.sub_status) ? (
-              <form method="POST" action="/api/admin/project" data-confirm="Arrêter Tranquillité tout de suite ?" data-confirm-text="Réservé à un abonnement payé hors Stripe. Pour un abonnement Stripe, préférez la résiliation en fin de mois." data-confirm-ok="Arrêter" data-confirm-tone="danger">
+              <form method="POST" action="/api/admin/project" data-confirm="Arrêter Tranquillité tout de suite ?" data-confirm-text="Réservé à un abonnement payé hors Stripe. Pour un abonnement Stripe, préférez la résiliation en fin de période." data-confirm-ok="Arrêter" data-confirm-tone="danger">
                 <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="subscription" /><input type="hidden" name="on" value="0" />
                 <button class="btn btn-ghost btn-sm" type="submit">Arrêter à la main</button>
               </form>
-            ) : (
+            ) : p.status === 'livre' && (
               <form method="POST" action="/api/admin/project">
                 <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="subscription" /><input type="hidden" name="on" value="1" />
                 <button class="btn btn-primary btn-sm" type="submit">Activer à la main</button>
               </form>
             )}
-            {dev && subActive(p.sub_status) && <form method="POST" action="/api/admin/payment"><input type="hidden" name="project" value={p.id} /><button class="btn btn-ghost btn-sm" name="action" value="simulate_month" type="submit">Simuler un mois</button></form>}
+            {dev && subActive(p.sub_status) && <form method="POST" action="/api/admin/payment"><input type="hidden" name="project" value={p.id} /><button class="btn btn-ghost btn-sm" name="action" value="simulate_month" type="submit">Simuler une période</button></form>}
           </div>
           <p class="hint">« À la main » sert aux clients qui paient par virement. Les paiements Stripe activent l'abonnement tout seuls.</p>
         </div>

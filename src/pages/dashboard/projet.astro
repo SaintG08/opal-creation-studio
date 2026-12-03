@@ -162,11 +162,11 @@ const fileIcon = (f: any) => (String(f.type).startsWith('image/') ? Image : Stri
       <section class="card-muted flex flex-wrap items-center gap-4 p-5">
         <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-leaf shadow-[var(--shadow-raised)]" aria-hidden="true">{subOn ? <MessageSquareText class="size-5" /> : <ShieldCheck class="size-5" />}</span>
         <p class="min-w-0 flex-1 basis-60 text-[14px] leading-relaxed text-ink-2">{subOn
-          ? <>Un texte, une photo, un horaire à changer&nbsp;? Envoyez une demande&nbsp;: elle est faite sous 24&nbsp;h.</>
-          : <>Avec {SUBSCRIPTION.name}, nous gérons l'hébergement et la technique, et vos modifications sont illimitées, faites sous 24&nbsp;h.</>}</p>
+          ? <>Un texte, une photo, un horaire à changer&nbsp;? Faites-le depuis votre espace, ou envoyez-nous une demande&nbsp;: une à la fois, traitée sous 48&nbsp;h ouvrables.</>
+          : <>{SUBSCRIPTION.name} garde votre site en ligne&nbsp;: hébergement, domaine, sauvegardes, et vos modifications. Elle est comprise dans votre formule.</>}</p>
         {subOn
           ? <a href="/dashboard/demandes" class="btn btn-primary">Faire une demande<ArrowRight class="size-4" aria-hidden="true" /></a>
-          : <a href="/dashboard/factures#tranquillite" class="btn btn-leaf">Découvrir {SUBSCRIPTION.name}</a>}
+          : <a href="/dashboard/factures#tranquillite" class="btn btn-leaf">Voir {SUBSCRIPTION.name}</a>}
       </section>
     )}
 
@@ -213,7 +213,7 @@ const fileIcon = (f: any) => (String(f.type).startsWith('image/') ? Image : Stri
             <dd>{languages.join(', ') || 'Français'}</dd>
             {brief.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}
             <dt>{SUBSCRIPTION.name}</dt>
-            <dd>{delivered ? (subOn ? 'Active' : 'Non active') : p.sub_wanted ? 'Choisie, démarre à la mise en ligne' : 'Non choisie'}</dd>
+            <dd>{delivered ? (subOn ? 'Active' : 'Non active') : 'Comprise, démarre à la mise en ligne'}</dd>
           </dl>
           <p class="note">Un point a changé depuis votre commande&nbsp;? Dites-le-nous en {s === 'apercu_pret' ? 'demandant un ajustement' : s === 'final_pret' ? 'demandant une correction' : <a class="link" href="mailto:contact@opalcreationstudio.com">nous écrivant</a>}.</p>
         </div>
