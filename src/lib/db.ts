@@ -82,6 +82,11 @@ const MIGRATIONS = [
   "ALTER TABLE projects ADD COLUMN billing TEXT DEFAULT 'mois'",
   // the content of each client site (clients/<slug>/site.json), edited by the studio and the client
   'CREATE TABLE IF NOT EXISTS site_content (project_id TEXT PRIMARY KEY, slug TEXT NOT NULL, json TEXT NOT NULL, version INTEGER NOT NULL, updated_at INTEGER, updated_by TEXT)',
+  // publications of the client sites (GitHub workflow), and the client's content edits waiting, validated, published
+  'CREATE TABLE IF NOT EXISTS publications (id TEXT PRIMARY KEY, project_id TEXT, version INTEGER, mode TEXT, status TEXT, run_url TEXT, error TEXT, created_at INTEGER, finished_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS idx_publications_project ON publications(project_id, created_at)',
+  'CREATE TABLE IF NOT EXISTS content_changes (id TEXT PRIMARY KEY, project_id TEXT, base_version INTEGER, changes TEXT, fast INTEGER, status TEXT, reason TEXT, validated_by TEXT, publication_id TEXT, created_at INTEGER, decided_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS idx_changes_project ON content_changes(project_id, status)',
 ];
 
 let ready = false;

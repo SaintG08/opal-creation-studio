@@ -11,5 +11,7 @@
   ],
   "r2_buckets": [
     { "binding": "FILES", "bucket_name": "opal-studio-files" }
-  ]
+  ],
+  // Workers AI (free tier): translation of the texts clients edit. Without it the main text is copied.
+  "ai": { "binding": "AI" }
 }

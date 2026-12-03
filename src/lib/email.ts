@@ -1,8 +1,8 @@
 // E-mails: sent with Resend when RESEND_API_KEY is set, always recorded in the "emails" table
 // (visible in the admin space), so the whole process can be tested without any account.
 import type { Env } from './env';
-import { siteUrl } from './env';
-import { run, uid, now } from './db';
+import { siteUrl } from './env.ts';
+import { run, uid, now } from './db.ts';
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -117,6 +117,11 @@ export const mail = {
     html: layout(`Merci ${name || ''} !`, p('Votre message est bien arrivé. Nous vous répondons par écrit sous 48 h ouvrées.') +
       p('Envie de voir votre futur site tout de suite ? Configurez-le en 5 minutes : l\'aperçu est offert.') +
       button(`${siteUrl(env)}/commander`, 'Recevoir mon aperçu gratuit'), env),
+  }),
+  /** a client edit (validated, or published at once) is now on the site */
+  contentLive: (env: Env, url?: string) => ({
+    subject: 'Votre modification est en ligne',
+    html: layout('Votre modification est en ligne', p('Elle est visible sur votre site dès maintenant, dans toutes vos langues.') + (url ? button(url, 'Voir mon site') : button(`${siteUrl(env)}/dashboard/contenu`, 'Voir mon contenu')), env),
   }),
   requestDone: (env: Env, title: string, url?: string) => ({
     subject: `C'est fait : ${title}`,

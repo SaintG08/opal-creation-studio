@@ -144,6 +144,23 @@ PUT /api/agent/site/<id-du-projet>/export?version=<N>     (corps : le zip, 25 Mo
 
 Le studio garde les trois dernières copies.
 
+## 7. Publications
+
+Chaque mise en ligne d'un site client (après une modification, chaque jour pour les dates, ou la mise hors ligne
+en fin d'abonnement) est une publication. Le workflow GitHub `publish-site` la reçoit, construit le site et rend
+compte ici. Sans les secrets GitHub, elle reste « local » : lancez `npm run site -- ci <id>` à la main.
+
+```
+GET  /api/agent/publications?status=a_publier     → { publications: [{ id, project_id, slug, version, mode, status, created_at }] }
+GET  /api/agent/publications/<id>                 → { id, project_id, slug, version, mode, status, run_url, error }
+POST /api/agent/publications/<id>                 corps { status: "en_cours" | "en_ligne" | "echec", run_url?, error? }
+POST /api/agent/publications/due                  → { ids }   (jeton du studio uniquement)
+```
+
+`mode` vaut `publish` (construire et mettre en ligne) ou `offline` (mettre la page « site suspendu »).
+Rendre compte deux fois ne change rien. `due` crée une publication pour chaque site dont une date tombe
+aujourd'hui (annonce qui commence ou qui s'est terminée hier, disponibilité passée), abonnement actif.
+
 ## Ce que fait chaque type de tâche
 
 | Type | Quand elle apparaît | Ce que l'agent rend | Après votre validation |

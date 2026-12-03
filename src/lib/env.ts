@@ -18,6 +18,12 @@ export interface Env {
   COMPANY_ADDRESS?: string;
   COMPANY_BCE?: string;
   COMPANY_VAT_NOTE?: string;
+  /** Workers AI (binding "AI" in wrangler.jsonc): translation of the texts clients edit; absent locally */
+  AI?: any;
+  /** GitHub token (fine-grained, Contents read + Actions write on GITHUB_REPO) to start the publish-site workflow */
+  GITHUB_DISPATCH_TOKEN?: string;
+  /** « owner/repo » of the private repository that holds the workflow and the site kit */
+  GITHUB_REPO?: string;
   /** optional free Google key: more PageSpeed measurements per day */
   PAGESPEED_KEY?: string;
 }

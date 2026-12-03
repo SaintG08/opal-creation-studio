@@ -12,7 +12,9 @@ const building = process.argv.includes('build');
 export default defineConfig({
   site: 'https://opalcreationstudio.com',
   adapter: cloudflare({
-    platformProxy: { enabled: true },
+    // remoteBindings off: Workers AI (binding AI) needs a Cloudflare login in dev; locally the studio translates with
+    // devTranslator (src/lib/translate.ts) instead, so dev keeps working with no account.
+    platformProxy: { enabled: true, remoteBindings: false },
     imageService: 'passthrough',
     // the demo sites (public/realisations/) are plain files: serve them without waking the worker
     // (the generated route list stops at 100 entries, so it cannot list their pages one by one)
