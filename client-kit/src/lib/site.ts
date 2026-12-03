@@ -2,6 +2,8 @@
 // translated text, page links in every language, images with their real size, contrast-safe colours.
 import raw from '@client/site.json';
 import { LANGS, SLUG, LABEL, PAGE_IDS, type Lang, type PageId, type FixedPage } from './i18n';
+import { noticeActive, visibleAvailability, todayKey } from '@shared/dated';
+export { noticeActive, visibleAvailability };
 
 /** A text in several languages ("Bonjour" for all, or { "fr": "Bonjour", "nl": "Hallo" }). */
 export type L = string | Partial<Record<Lang, string>>;
@@ -64,6 +66,10 @@ export interface Site {
   ticker?: L[];
   /** Opale and Diamant: pages made for the client, beyond the standard ones */
   extra_pages?: ExtraPage[];
+  /** a band on top of every page (holidays, works, a promotion), shown from `from` to `to` included (YYYY-MM-DD) */
+  notice?: { text: L; from?: string; to?: string; tone?: 'info' | 'fermeture' | 'promotion' };
+  /** dates and places (workshops, slots, rentals): items dated before today are hidden; places 0 = full */
+  availability?: { title?: L; items: { label: L; date?: string; places?: number; full?: boolean }[] };
 }
 export interface ExtraPage {
   key: string; label: L; slug: L; title: L; intro?: L; image?: string; image_alt?: L;
@@ -245,3 +251,8 @@ export function colorVars() {
 }
 
 export const year = new Date().getFullYear();
+
+// the site is rebuilt on the days a notice starts or ends and an availability passes (studio: datedRebuildsDue)
+export const today = todayKey();
+export const notice = noticeActive(site.notice, today) ? site.notice : undefined;
+export const availability = visibleAvailability(site.availability?.items, today);

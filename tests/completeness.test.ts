@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { checkSite, deliverable, fichesOf, isLangObject, slugify, FILLER } from '../scripts/lib/completeness.mjs';
 import { buildDraft, sectorOf } from '../scripts/content/index.mjs';
 import { nb, splitSector } from '../scripts/content/util.mjs';
+import { noticeActive, visibleAvailability } from '../shared/dated.ts';
 
 const fr = (s: string, nl = `${s} (nl)`) => ({ fr: s, nl });
 const sheet = (slug: string) => ({
@@ -222,4 +223,30 @@ test('the client kit keeps every three.js class the 3D layer and the mist intro 
   const used = new Set([...mist.matchAll(/\bT\.([A-Z][A-Za-z0-9]*)/g)].map((m) => m[1]).concat(named(scene), named(room)));
   const missing = [...used].filter((n) => !exported.has(n));
   assert.deepEqual(missing, [], `ajoutez-les à client-kit/src/scripts/three-kit.ts : ${missing.join(', ')}`);
+});
+
+test('a notice shows from its first to its last day, both included', () => {
+  const n = { text: 'Fermé pour congés', from: '2026-12-20', to: '2026-12-27' };
+  assert.equal(noticeActive(n, '2026-12-19'), false);
+  assert.equal(noticeActive(n, '2026-12-20'), true);
+  assert.equal(noticeActive(n, '2026-12-27'), true);
+  assert.equal(noticeActive(n, '2026-12-28'), false);
+  assert.equal(noticeActive({ text: 'Toujours' }, '2026-12-28'), true);
+  assert.equal(noticeActive({ text: '' }, '2026-12-28'), false);
+  assert.equal(noticeActive(undefined, '2026-12-28'), false);
+});
+
+test('past availability is hidden, undated items stay', () => {
+  const items = [{ label: 'Hier', date: '2026-12-09' }, { label: 'Aujourd\'hui', date: '2026-12-10' }, { label: 'Sans date' }];
+  assert.deepEqual(visibleAvailability(items, '2026-12-10').map((i: any) => i.label), ['Aujourd\'hui', 'Sans date']);
+});
+
+test('checkSite flags a notice ending before it starts and wrong places', () => {
+  const s = complete();
+  s.notice = { text: fr('Fermé'), from: '2026-12-20', to: '2026-12-10' };
+  s.availability = { items: [{ label: fr('Atelier'), date: '2026-12-15', places: -1 }, { label: fr('Stage'), places: 2.5 }] };
+  const r = check(s);
+  assert.ok(has(r.errors, /notice.*avant/), r.errors.join(' | '));
+  assert.ok(has(r.errors, /availability\.items\.0\.places/));
+  assert.ok(has(r.errors, /availability\.items\.1\.places/));
 });

@@ -7,6 +7,8 @@
 //             refuse them.
 //   warnings  worth a look, never blocking.
 
+import { DAY_KEY } from '../../shared/dated.ts';
+
 export const LANGS = ['fr', 'nl', 'en', 'es', 'pt', 'it'];
 export const PAGE_IDS = ['accueil', 'services', 'a-propos', 'galerie', 'avis', 'tarifs', 'equipe', 'actualites', 'boutique', 'faq', 'contact'];
 export const THEMES = ['lumen', 'nacre', 'chene', 'canopee'];
@@ -124,6 +126,18 @@ export function checkSite(site, opts = {}) {
   }
   if (site.hours && !DAYS.some((day) => site.hours[day])) blockers.push('Horaires : aucun jour ouvert. Indiquez les horaires (08:00-12:00, 13:00-18:00) ou retirez le bloc « hours ».');
 
+  // notice band and availability (the client edits them; the site is rebuilt on the days they change)
+  const n = site.notice;
+  if (n) {
+    for (const k of ['from', 'to']) if (n[k] && !DAY_KEY.test(n[k])) errors.push(`notice.${k} « ${n[k]} » : date au format AAAA-MM-JJ.`);
+    if (DAY_KEY.test(n.from || '') && DAY_KEY.test(n.to || '') && n.to < n.from) errors.push(`notice : la fin (${n.to}) est avant le début (${n.from}).`);
+    if (n.tone && !['info', 'fermeture', 'promotion'].includes(n.tone)) errors.push(`notice.tone « ${n.tone} » : info, fermeture ou promotion.`);
+  }
+  for (const [i, it] of (site.availability?.items || []).entries()) {
+    if (it?.date && !DAY_KEY.test(it.date)) errors.push(`availability.items.${i}.date « ${it.date} » : date au format AAAA-MM-JJ.`);
+    if (it?.places != null && !(Number.isInteger(it.places) && it.places >= 0)) errors.push(`availability.items.${i}.places « ${it.places} » : un nombre entier, 0 ou plus.`);
+  }
+
   // design made for the client (Opale and Diamant only)
   if (d && plan === 'quartz' && (d.hero || d.shape || d.font || Object.keys(d.palette || {}).length)) warnings.push('« design » est ignoré en Quartz (seule la couleur d\'accent change).');
   if (d && plan !== 'quartz') {
@@ -222,7 +236,7 @@ export function checkSite(site, opts = {}) {
     const key = path.split('.').filter((k) => !/^\d+$/.test(k)).pop() || '';
     if (typeof v === 'string') {
       if (FILLER.test(v)) blockers.push(`Texte de remplissage à remplacer : ${path} (« ${v.slice(0, 60)} »)`);
-      if (TEXT_KEYS.has(key) && !v.trim() && !/^hours\./.test(path)) blockers.push(`Texte vide : ${path}`);
+      if (TEXT_KEYS.has(key) && !v.trim() && !/^(hours|notice)\./.test(path)) blockers.push(`Texte vide : ${path}`);
       if (langs.length > 1 && TEXT_KEYS.has(key) && /[a-zà-ÿ]{3,}\s+[a-zà-ÿ]{3,}/i.test(v) && !PLAIN_OK.test(path)) warnings.push(`Texte non traduit (même texte dans toutes les langues) : ${path}`);
       if (manifest && (key === 'image' || key === 'src' || key === 'logo') && v && !manifest[v]) errors.push(`Photo introuvable « ${v} » (${path}) : ajoutez clients/${slug}/photos/${v}.jpg puis relancez.`);
       return;

@@ -187,6 +187,14 @@
     { "q": { "fr": "Coiffez-vous pour les mariages ?", "nl": "Doet u ook bruidskapsels?" }, "a": { "fr": "Oui. Nous conseillons un essai deux à trois semaines avant le jour J, puis nous vous recevons au salon le matin même.", "nl": "Ja. We raden een proefsessie aan twee à drie weken vóór de grote dag, daarna ontvangen we u diezelfde ochtend in het salon." } },
     { "q": { "fr": "Quels moyens de paiement acceptez-vous ?", "nl": "Welke betaalmiddelen aanvaardt u?" }, "a": { "fr": "Bancontact, cartes de crédit et espèces.", "nl": "Bancontact, kredietkaarten en contant geld." } }
   ],
+  "availability": {
+    "title": { "fr": "Ateliers au salon", "nl": "Workshops in het salon" },
+    "items": [
+      { "label": { "fr": "Atelier chignon de mariée", "nl": "Workshop bruidskapsel" }, "date": "2027-01-16", "places": 4 },
+      { "label": { "fr": "Atelier tresses pour enfants", "nl": "Workshop vlechten voor kinderen" }, "date": "2027-02-13", "places": 0 },
+      { "label": { "fr": "Cours de coiffage privé, sur rendez-vous", "nl": "Privéles kappen, op afspraak" } }
+    ]
+  },
   "hours": {
     "mon": "",
     "tue": "09:30-18:00",

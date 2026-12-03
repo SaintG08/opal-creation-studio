@@ -7,7 +7,7 @@ import '../styles/motion.css';
 import '../styles/diamant.css';
 import fonts from '@font/preload';
 import Motion from '../components/Motion.astro';
-import { site, t, href, langs, DEFAULT, pageLabel, resolve, colorVars, year, motion, diamant, vive, navPages, asset, img, BASE } from '../lib/site';
+import { site, t, href, langs, DEFAULT, pageLabel, resolve, colorVars, year, motion, diamant, vive, navPages, asset, img, BASE, notice } from '../lib/site';
 import { UI, LANG_NAME, LOCALE, DAYS, type Lang, type PageId } from '../lib/i18n';
 
 interface Props { page: PageId; lang: Lang; title?: string; description?: string; noindex?: boolean }
@@ -85,6 +85,11 @@ const ld = page === 'accueil' ? {
           <p><span class="demo-long">{UI.demo[lang]}</span><span class="demo-short">{UI.demoShort[lang]}</span></p>
           <a href={`/commander?pack=${site.plan}&theme=${site.theme}`} target="_top">{UI.demoCta[lang]} →</a>
         </div>
+      </div>
+    )}
+    {notice && (
+      <div class:list={['notice', `notice-${notice.tone || 'info'}`]} role="note" aria-label={UI.notice[lang]}>
+        <div class="wrap"><p>{t(notice.text, lang)}</p></div>
       </div>
     )}
     <header class:list={['hd', { many: nav.length > 6 }]}>

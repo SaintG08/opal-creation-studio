@@ -62,6 +62,7 @@ const titles: Partial<Record<PageId, string>> ={ merci: UI.thanksTitle[lang], co
       <Hero lang={lang} />
       <Blocks block="ticker" lang={lang} />
       <Blocks block="promises" lang={lang} />
+      <Blocks block="availability" lang={lang} alt />
       {homeBlocks.map((k, i) => <Blocks block={k} lang={lang} short={has(pageOf[k])} alt={i % 2 === 0} home />)}
       {!has('a-propos') && !!site.team?.length && <Blocks block="team" lang={lang} />}
       <Blocks block="info" lang={lang} />
@@ -191,6 +192,8 @@ const titles: Partial<Record<PageId, string>> ={ merci: UI.thanksTitle[lang], co
       )}
     </section>
   )}
+
+  {page === 'contact' && <Blocks block="availability" lang={lang} alt />}
 
   {page !== 'accueil' && page !== 'merci' && page !== 'confidentialite' && <Blocks block="info" lang={lang} />}
 

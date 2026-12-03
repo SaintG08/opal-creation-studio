@@ -3,7 +3,7 @@
 // (a few items and a "see all" link when the block also has its own page).
 import Img from './Img.astro';
 import FicheCards from './FicheCards.astro';
-import { site, t, fill, href, has, pageLabel, resolve, motion, diamant, fiches, ficheOf, img, type Fiche } from '../lib/site';
+import { site, t, fill, href, has, pageLabel, resolve, motion, diamant, fiches, ficheOf, img, availability, type Fiche } from '../lib/site';
 import { UI, DAYS, dayName, formatHours, type Lang, type PageId } from '../lib/i18n';
 
 interface Props { block: string; lang: Lang; short?: boolean; alt?: boolean; home?: boolean; exclude?: string; title?: string }
@@ -201,6 +201,27 @@ const mapsUrl = b.maps_url || (b.address ? `https://www.google.com/maps/search/?
           </div>
         </article>
       ))}
+    </div>
+  </section>
+)}
+
+{block === 'availability' && availability.length > 0 && (
+  <section class:list={['section', { alt }]} id="disponibilites">
+    <div class="wrap">
+      <div class="head" data-r><h2 set:html={words(site.availability?.title ? t(site.availability.title, lang) : UI.availability[lang])} /></div>
+      <ul class="avail">
+        {availability.map((a, i) => {
+          const full = !!a.full || a.places === 0;
+          const state = full ? UI.full[lang] : a.places === 1 ? UI.placeLeft[lang] : a.places != null ? fill(UI.placesLeft[lang], { n: a.places }) : '';
+          return (
+            <li class:list={['avail-item', { full }]} data-r style={`--i:${i}`}>
+              <span class="avail-label">{t(a.label, lang)}</span>
+              {a.date && <time datetime={a.date}>{fmtDate(a.date)}</time>}
+              {state && <span class="avail-state">{state}</span>}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   </section>
 )}
