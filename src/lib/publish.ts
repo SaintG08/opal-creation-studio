@@ -76,7 +76,8 @@ export async function createPublication(env: Env, projectId: string, mode: Publi
   return { id, status };
 }
 
-const note = (env: Env, projectId: string | null, title: string, summary = '') =>
+/** A line in the founder's feed (info task, already done). */
+export const adminNote = (env: Env, projectId: string | null, title: string, summary = '') =>
   run(env, `INSERT INTO tasks (id, project_id, kind, stage, lane, status, title, summary, agent, payload, created_at, updated_at)
     VALUES (?, ?, 'info', 'info', 'normal', 'fait', ?, ?, '', '{}', ?, ?)`, uid('t_'), projectId, title, summary, now(), now());
 
@@ -98,7 +99,7 @@ export async function finishPublication(env: Env, id: string, r: { status: 'en_c
 
   if (r.status === 'echec') {
     await event(`Publication échouée : ${error}`);
-    await note(env, pub.project_id, `Publication échouée — ${who}`, `${error}${runUrl ? ` · ${runUrl}` : ''}. Relancez-la depuis Modifications, ou à la main : npm run site -- ci ${id}`);
+    await adminNote(env, pub.project_id, `Publication échouée — ${who}`, `${error}${runUrl ? ` · ${runUrl}` : ''}. Relancez-la depuis Modifications, ou à la main : npm run site -- ci ${id}`);
     return;
   }
   if (pub.mode === 'offline') {

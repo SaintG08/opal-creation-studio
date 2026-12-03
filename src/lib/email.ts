@@ -123,6 +123,13 @@ export const mail = {
     subject: 'Votre modification est en ligne',
     html: layout('Votre modification est en ligne', p('Elle est visible sur votre site dès maintenant, dans toutes vos langues.') + (url ? button(url, 'Voir mon site') : button(`${siteUrl(env)}/dashboard/contenu`, 'Voir mon contenu')), env),
   }),
+  /** a client edit the studio did not publish, with the reason */
+  contentRefused: (env: Env, reason: string) => ({
+    subject: 'Votre modification n\'a pas été publiée',
+    html: layout('Votre modification n\'a pas été publiée', p('Nous avons relu votre modification et ne l\'avons pas mise en ligne, pour cette raison :') +
+      `<div style="font-size:15px;line-height:1.6;margin:0 0 14px;padding:14px 16px;background:#f4f2f9;border-radius:10px;white-space:pre-wrap">${esc(reason)}</div>` +
+      p('Vous pouvez la corriger et la renvoyer depuis votre espace.') + button(`${siteUrl(env)}/dashboard/contenu`, 'Modifier mon contenu'), env),
+  }),
   requestDone: (env: Env, title: string, url?: string) => ({
     subject: `C'est fait : ${title}`,
     html: layout('Votre demande est traitée', p(`« ${esc(title)} » est terminé.`) + (url ? button(url, 'Voir le résultat') : ''), env),
