@@ -1,0 +1,72 @@
+---
+// A repeatable list of the client editor (prices, news, FAQ, products, availability, photos…).
+// Each row has a stable key (src/lib/editorForm.ts): the page order is the list order. Without JavaScript:
+// an empty row is always there to add one, « Retirer » and « Monter » post the form with an `intent`.
+// With JavaScript (the editor page's script): rows are added, removed and moved at once, nothing is posted.
+import Field, { type FieldSpec } from './Field.astro';
+import { rowKey } from '../../lib/editorForm';
+import { ArrowUp, Trash2, Plus } from '@lucide/astro';
+
+interface Props {
+  section: string;
+  /** dotted path of the list in the form values: « items », « groups.r0.items », « gallery » */
+  path: string;
+  rows: Record<string, unknown>[];
+  fields: FieldSpec[];
+  itemLabel: string;
+  addLabel: string;
+  max: number;
+  /** a list of plain texts (one field per row, posted as « path.key », not « path.key.name ») */
+  scalar?: boolean;
+}
+const { section, path, rows, fields, itemLabel, addLabel, max, scalar = false } = Astro.props;
+const nameOf = (key: string, f: FieldSpec) => (scalar ? `${path}.${key}` : `${path}.${key}.${f.name}`);
+const idOf = (key: string, name: string) => `${section}-${path}-${key}-${name}`.replace(/[^a-z0-9-]/gi, '-');
+const fresh = rowKey();
+const full = rows.length >= max;
+---
+<div class="grid gap-3" data-list data-max={max}>
+  <ol class="grid gap-3" data-rows>
+    {rows.map((row, i) => {
+      const key = `r${i}`;
+      return (
+        <li class="rounded-xl border border-line-2 p-3 sm:p-4" data-row>
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-[13px] font-medium text-muted" data-row-title>{itemLabel} {i + 1}</p>
+            <div class="flex gap-1">
+              <button class="btn btn-ghost btn-sm btn-icon" type="submit" name="intent" value={`up:${path}.${key}`} data-intent="up" aria-label={`Monter : ${itemLabel.toLowerCase()} ${i + 1}`} title="Monter" formnovalidate><ArrowUp class="size-4" aria-hidden="true" /></button>
+              <button class="btn btn-ghost btn-sm btn-icon" type="submit" name="intent" value={`remove:${path}.${key}`} data-intent="remove" aria-label={`Retirer : ${itemLabel.toLowerCase()} ${i + 1}`} title="Retirer" formnovalidate><Trash2 class="size-4" aria-hidden="true" /></button>
+            </div>
+          </div>
+          {typeof row.ref === 'number' && <input type="hidden" name={`${path}.${key}.ref`} value={String(row.ref)} />}
+          <div class="grid gap-3 sm:grid-cols-2">
+            {fields.map((f) => <Field {...f} id={idOf(key, f.name)} fieldName={nameOf(key, f)} value={row[f.name]} />)}
+          </div>
+        </li>
+      );
+    })}
+    {!full && (
+      <li class="rounded-xl border border-dashed border-line p-3 sm:p-4" data-row data-blank>
+        <p class="mb-2 text-[13px] font-medium text-muted" data-row-title>{addLabel}</p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          {fields.map((f) => <Field {...f} required={false} id={idOf(fresh, f.name)} fieldName={nameOf(fresh, f)} value="" />)}
+        </div>
+      </li>
+    )}
+  </ol>
+  <template data-tpl>
+    <li class="rounded-xl border border-line-2 p-3 sm:p-4" data-row>
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <p class="text-[13px] font-medium text-muted" data-row-title>{itemLabel}</p>
+        <div class="flex gap-1">
+          <button class="btn btn-ghost btn-sm btn-icon" type="button" data-intent="up" aria-label="Monter" title="Monter"><ArrowUp class="size-4" aria-hidden="true" /></button>
+          <button class="btn btn-ghost btn-sm btn-icon" type="button" data-intent="remove" aria-label="Retirer" title="Retirer"><Trash2 class="size-4" aria-hidden="true" /></button>
+        </div>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {fields.map((f) => <Field {...f} required={false} id={idOf('__KEY__', f.name)} fieldName={nameOf('__KEY__', f)} value="" />)}
+      </div>
+    </li>
+  </template>
+  <button class="btn btn-secondary btn-sm w-fit" type="button" data-add hidden><Plus class="size-4" aria-hidden="true" />{addLabel}</button>
+</div>

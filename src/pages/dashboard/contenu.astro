@@ -1,0 +1,401 @@
+---
+// Client space, « Modifier mon contenu » (spec §7): the parts of the site the client's plan lets them change,
+// pre-filled in the site's main language. Notice, hours and availability go online at once; the rest is sent
+// to the studio, which validates within 48 working hours. Below, the follow-up of every change.
+import Console from '../../layouts/Console.astro';
+import Field from '../../components/editor/Field.astro';
+import Rows from '../../components/editor/Rows.astro';
+import { getEnv } from '../../lib/env';
+import { all } from '../../lib/db';
+import { loadClient } from '../../lib/clientData';
+import { expireSubscriptions, subActive } from '../../lib/workflow';
+import { editableContent } from '../../lib/contentFlow';
+import { readSection, sectionsFor, SECTIONS, LIMITS, type SectionId } from '../../lib/edits';
+import { listPhotos } from '../../lib/siteContent';
+import { isPlan, SUBSCRIPTION, PLANS } from '../../lib/pricing';
+import { brusselsDay } from '../../lib/publish';
+import { agoFr, dayFr } from './_site';
+import { Lock, ShieldCheck, Hammer, Zap, Send, Languages, Clock, ImagePlus, History } from '@lucide/astro';
+export const prerender = false;
+
+const NB = ' ';
+const env = getEnv(Astro.locals);
+const session = (Astro.locals as any).session;
+await expireSubscriptions(env).catch(() => 0);
+const { p } = await loadClient(env, session.client_id);
+if (!p) return Astro.redirect('/dashboard');
+const delivered = p.status === 'livre';
+const active = subActive(p.sub_status);
+const plan = isPlan(p.plan) ? p.plan : 'quartz';
+const ed = delivered && active ? await editableContent(env, p.id) : null;
+const site: any = ed?.site ?? {};
+const langs: string[] = Array.isArray(site.languages) ? site.languages : [];
+const lang = langs[0] || 'fr';
+const sections = sectionsFor(plan);
+const values: Record<string, any> = Object.fromEntries(sections.map((s) => [s, readSection(site, s, lang)]));
+const photoFiles = ed && sections.includes('photos') ? (await listPhotos(env, p.id)).filter((n) => n !== 'logo.svg') : [];
+// the photos stored at the studio, and every photo the site already shows (so each row keeps its own)
+const used = [site.hero?.image, site.about?.image, ...(site.gallery?.images || []).map((g: any) => g?.src), ...(site.news || []).map((n: any) => n?.image), ...(site.shop?.items || []).map((x: any) => x?.image)]
+  .filter((x): x is string => typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,60}$/.test(x));
+const refs = [...new Set([...photoFiles.map((n) => n.replace(/\.[^.]+$/, '')), ...used])].sort();
+const photoOptions = (current: string, none = 'Aucune photo') => [
+  { value: '', label: none },
+  ...[...new Set([...refs, ...(current ? [current] : [])])].map((r) => ({ value: r, label: r })),
+];
+const today = brusselsDay();
+const opened = Astro.url.searchParams.get('s');
+const LANG_NAME: Record<string, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais', es: 'espagnol', pt: 'portugais', it: 'italien' };
+
+// the follow-up: the client's changes (not the studio's own cancellations)
+const changes = ed ? await all<any>(env, `SELECT c.id, c.status, c.fast, c.reason, c.changes, c.created_at, c.decided_at, pb.status AS pub_status
+  FROM content_changes c LEFT JOIN publications pb ON pb.id = c.publication_id
+  WHERE c.project_id = ? AND (c.reason IS NULL OR c.reason NOT LIKE 'Annulation de ch_%') ORDER BY c.created_at DESC LIMIT 30`, p.id) : [];
+const sectionOf = (path: string): SectionId | null => {
+  const [a, b] = path.split('.');
+  if (a === 'brand') return 'contact';
+  if (a === 'prices') return 'offer';
+  if (a === 'gallery' || ((a === 'hero' || a === 'about') && (b === 'image' || b === 'image_alt'))) return 'photos';
+  if (a === 'hero' || a === 'about' || a === 'contact') return 'texts';
+  return a in SECTIONS ? (a as SectionId) : null;
+};
+const parts = (json: string) => {
+  let list: any[] = [];
+  try { list = JSON.parse(json || '[]'); } catch { /* shown as « Modification » */ }
+  const names = [...new Set(list.map((c) => sectionOf(String(c.path))).filter(Boolean))].map((s) => SECTIONS[s as SectionId].label);
+  return names.length ? names.join(', ') : 'Modification';
+};
+const STATE: Record<string, { label: string; tone: string }> = {
+  en_attente: { label: 'Envoyée', tone: 'butter' },
+  validee: { label: 'Validée, mise en ligne en cours', tone: 'sky' },
+  publiee: { label: 'En ligne', tone: 'leaf' },
+  refusee: { label: 'Refusée', tone: 'pink' },
+  annulee: { label: 'Annulée', tone: 'neutral' },
+};
+const stateOf = (c: any) => (c.status === 'validee' && c.pub_status === 'en_ligne' ? STATE.publiee : STATE[c.status] || { label: c.status, tone: 'neutral' });
+
+const TONES = [{ value: 'info', label: 'Information' }, { value: 'fermeture', label: 'Fermeture' }, { value: 'promotion', label: 'Promotion' }];
+const DAYS: [string, string][] = [['mon', 'Lundi'], ['tue', 'Mardi'], ['wed', 'Mercredi'], ['thu', 'Jeudi'], ['fri', 'Vendredi'], ['sat', 'Samedi'], ['sun', 'Dimanche']];
+const HOURS = '^\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2}(,\\s*\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2})*$';
+const HTTPS = 'https://.+';
+const L = LIMITS;
+const missing = (['availability', 'offer', 'news', 'photos', 'texts', 'faq', 'reviews', 'shop'] as SectionId[]).filter((s) => !sections.includes(s));
+const nextPlan = plan === 'quartz' ? 'opale' : plan === 'opale' ? 'diamant' : null;
+---
+<Console
+  area="client"
+  title="Mon contenu"
+  heading="Modifier mon contenu"
+  lead={`Votre annonce, vos horaires et le contenu de votre formule, modifiés par vous. ${langs.length > 1 ? 'Les autres langues sont traduites automatiquement.' : ''}`.trim()}
+>
+  {!delivered || !active ? (
+    <section class="card card-lg mx-auto max-w-2xl">
+      <div class="empty py-12">
+        <span class="empty-icon">{delivered ? <ShieldCheck class="size-5" aria-hidden="true" /> : <Lock class="size-5" aria-hidden="true" />}</span>
+        <h2 class="empty-title">{delivered ? `Compris dans ${SUBSCRIPTION.name}` : 'Disponible dès la mise en ligne'}</h2>
+        <p class="empty-text">{delivered
+          ? (p.sub_status === 'impaye'
+            ? `Le dernier prélèvement de ${SUBSCRIPTION.name} a échoué. Vous retrouvez vos modifications dès qu'il est réglé.`
+            : `${SUBSCRIPTION.name} garde votre site en ligne et vous permet de modifier vous-même votre annonce, vos horaires et le contenu de votre formule.`)
+          : 'Pendant la création, vos remarques passent par l\'aperçu puis par les corrections du site final, depuis Mon site.'}</p>
+        {delivered
+          ? <a href="/dashboard/factures#tranquillite" class="btn btn-leaf mt-4">{p.sub_status === 'impaye' ? 'Voir mon abonnement' : 'Activer mon abonnement'}</a>
+          : <a href="/dashboard/projet" class="btn btn-secondary mt-4"><Hammer class="size-4" aria-hidden="true" />Aller à Mon site</a>}
+      </div>
+    </section>
+  ) : !ed ? (
+    <section class="card card-lg mx-auto max-w-2xl">
+      <div class="empty py-12">
+        <span class="empty-icon"><Clock class="size-5" aria-hidden="true" /></span>
+        <h2 class="empty-title">Votre contenu arrive</h2>
+        <p class="empty-text">Nous préparons la version modifiable de votre site. Elle apparaît ici très bientôt{NB}: en attendant, <a class="link" href="/dashboard/demandes">envoyez-nous une demande</a>.</p>
+      </div>
+    </section>
+  ) : (
+    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div class="grid min-w-0 gap-4">
+        {ed.pendingId && (
+          <p class="note">Une modification attend notre validation. Ce que vous voyez ici l'inclut déjà{NB}: ce que vous envoyez maintenant la complète.</p>
+        )}
+        {langs.length > 1 && (
+          <p class="flex items-start gap-2 text-[13.5px] text-ink-2"><Languages class="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />Écrivez en {LANG_NAME[lang] || lang}{NB}: les autres langues ({langs.slice(1).map((l) => LANG_NAME[l] || l).join(', ')}) sont traduites automatiquement.</p>
+        )}
+
+        {sections.map((s) => {
+          const v = values[s];
+          const fast = SECTIONS[s].fast;
+          return (
+            <details class="card min-w-0 scroll-mt-24" id={s} open={opened === s}>
+              <summary class="card-head min-h-14 cursor-pointer gap-3">
+                <h2 class="card-title">{SECTIONS[s].label}</h2>
+                <span class={`badge badge-${fast ? 'leaf' : 'sky'} shrink-0`}><span class="badge-dot" aria-hidden="true"></span>{fast ? 'En ligne directement' : 'Validé par le studio'}</span>
+              </summary>
+
+              {s === 'photos' && (
+                <form method="POST" action="/api/client/photo" enctype="multipart/form-data" class="grid gap-3 border-b border-line-2 px-5 pb-5 sm:px-6">
+                  <input type="hidden" name="project" value={p.id} />
+                  <div class="field">
+                    <label class="label" for="photos-upload">Ajouter des photos</label>
+                    <input class="input" id="photos-upload" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photos-upload-hint" />
+                    <p class="hint" id="photos-upload-hint">JPEG, PNG ou WebP, 10{NB}Mo maximum chacune. Elles s'ajoutent à la liste ci-dessous.</p>
+                  </div>
+                  <button class="btn btn-secondary btn-sm w-fit" type="submit"><ImagePlus class="size-4" aria-hidden="true" />Ajouter</button>
+                  {photoFiles.length > 0 && (
+                    <ul class="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="Vos photos">
+                      {photoFiles.map((n) => (
+                        <li class="min-w-0">
+                          <img src={`/api/client/photo?project=${p.id}&name=${encodeURIComponent(n)}`} alt="" loading="lazy" class="aspect-square w-full rounded-lg border border-line-2 object-cover" />
+                          <p class="mt-1 truncate text-[11.5px] text-muted">{n.replace(/\.[^.]+$/, '')}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </form>
+              )}
+
+              <form method="POST" action="/api/client/contenu" class="card-body grid gap-4" data-editor>
+                <input type="hidden" name="project" value={p.id} />
+                <input type="hidden" name="section" value={s} />
+                <input type="hidden" name="version" value={String(ed.version)} />
+
+                {s === 'notice' && (
+                  <>
+                    <Field id="notice-text" fieldName="text" name="text" label="Texte de l'annonce" type="textarea" rows={2} max={L.short} value={v.text}
+                      hint="Une phrase en haut de chaque page : congés, travaux, offre du moment. Laissez vide pour retirer l'annonce." />
+                    <div class="grid gap-3 sm:grid-cols-3">
+                      <Field id="notice-from" fieldName="from" name="from" label="Du" type="date" value={v.from} hint="Vide : dès maintenant" />
+                      <Field id="notice-to" fieldName="to" name="to" label="Au (inclus)" type="date" min={today} value={v.to} hint="Vide : sans fin" />
+                      <Field id="notice-tone" fieldName="tone" name="tone" label="Ton" type="select" options={TONES} value={v.tone} />
+                    </div>
+                  </>
+                )}
+
+                {s === 'hours' && (
+                  <>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                      {DAYS.map(([d, label]) => <Field id={`hours-${d}`} fieldName={d} name={d} label={label} pattern={HOURS} placeholder="09:00-12:00, 13:00-18:00" value={v[d]} />)}
+                    </div>
+                    <p class="hint -mt-1">Format 09:00-18:00, ou deux plages séparées par une virgule. Vide = fermé.</p>
+                    <Field id="hours-note" fieldName="note" name="note" label="Remarque" max={L.short} value={v.note} placeholder="Sur rendez-vous le samedi" />
+                  </>
+                )}
+
+                {s === 'contact' && (
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <Field id="contact-phone" fieldName="phone" name="phone" label="Téléphone" type="tel" pattern="[+0-9 ().\-]{6,20}" value={v.phone} />
+                    <Field id="contact-email" fieldName="email" name="email" label="E-mail" type="email" value={v.email} />
+                    <Field id="contact-address" fieldName="address" name="address" label="Adresse" max={L.short} value={v.address} wide />
+                    <Field id="contact-maps" fieldName="maps_url" name="maps_url" label="Lien Google Maps" type="url" pattern={HTTPS} value={v.maps_url} />
+                    <Field id="contact-booking" fieldName="booking_url" name="booking_url" label="Lien de réservation" type="url" pattern={HTTPS} value={v.booking_url} />
+                    <Field id="contact-instagram" fieldName="instagram" name="instagram" label="Instagram" type="url" pattern={HTTPS} value={v.instagram} placeholder="https://instagram.com/…" />
+                    <Field id="contact-facebook" fieldName="facebook" name="facebook" label="Facebook" type="url" pattern={HTTPS} value={v.facebook} placeholder="https://facebook.com/…" />
+                  </div>
+                )}
+
+                {s === 'availability' && (
+                  <>
+                    <Field id="availability-title" fieldName="title" name="title" label="Titre de la liste" max={L.title} value={v.title} placeholder="Prochaines disponibilités" />
+                    <Rows section={s} path="items" rows={v.items} max={L.items.availability} itemLabel="Date" addLabel="Ajouter une date" fields={[
+                      { name: 'label', label: 'Intitulé', max: L.title, required: true, wide: true },
+                      { name: 'date', label: 'Date', type: 'date', hint: 'Masquée le lendemain' },
+                      { name: 'places', label: 'Places restantes', type: 'number', min: '0' },
+                      { name: 'full', label: 'Complet', type: 'checkbox' },
+                    ]} />
+                  </>
+                )}
+
+                {s === 'offer' && (
+                  <>
+                    {v.groups.map((g: any, gi: number) => (
+                      <fieldset class="grid gap-3">
+                        <legend class="mb-2 text-[15px] font-semibold">{g.name || `Groupe ${gi + 1}`}</legend>
+                        <input type="hidden" name={`groups.r${gi}.keep`} value="1" />
+                        <Rows section={s} path={`groups.r${gi}.items`} rows={g.items} max={L.items.offer} itemLabel="Prestation" addLabel="Ajouter une prestation" fields={[
+                          { name: 'name', label: 'Nom', max: L.title, required: true },
+                          { name: 'price', label: 'Prix', max: L.title, placeholder: '35 €' },
+                          { name: 'time', label: 'Durée', max: L.title, placeholder: '45 min' },
+                          { name: 'desc', label: 'Description', type: 'textarea', rows: 2, max: L.short },
+                        ]} />
+                      </fieldset>
+                    ))}
+                    {(site.prices || v.prices.length > 0) && (
+                      <fieldset class="grid gap-3">
+                        <legend class="mb-2 text-[15px] font-semibold">Tarifs</legend>
+                        <Rows section={s} path="prices" rows={v.prices} max={L.items.offer} itemLabel="Tarif" addLabel="Ajouter un tarif" fields={[
+                          { name: 'name', label: 'Nom', max: L.title, required: true },
+                          { name: 'price', label: 'Prix', max: L.title, required: true },
+                          { name: 'unit', label: 'Unité', max: L.title, placeholder: 'par séance' },
+                          { name: 'text', label: 'Détail', type: 'textarea', rows: 2, max: L.short },
+                        ]} />
+                      </fieldset>
+                    )}
+                    {v.groups.length === 0 && !site.prices && <p class="hint">Votre site n'a pas encore de liste de prestations{NB}: demandez-la au studio.</p>}
+                  </>
+                )}
+
+                {s === 'news' && (
+                  <Rows section={s} path="items" rows={v.items} max={L.items.news} itemLabel="Actualité" addLabel="Ajouter une actualité" fields={[
+                    { name: 'title', label: 'Titre', max: L.title, required: true },
+                    { name: 'date', label: 'Date', type: 'date', required: true },
+                    { name: 'text', label: 'Texte', type: 'textarea', rows: 4, max: L.paragraph, required: true },
+                    { name: 'image', label: 'Photo', type: 'select', options: photoOptions('') },
+                  ]} />
+                )}
+
+                {s === 'photos' && (
+                  <>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                      <Field id="photos-hero" fieldName="hero.image" name="image" label="Grande photo de l'accueil" type="select" options={photoOptions(v.hero.image)} value={v.hero.image} />
+                      <Field id="photos-hero-alt" fieldName="hero.image_alt" name="image_alt" label="Ce qu'elle montre" max={L.short} value={v.hero.image_alt} hint="Lu par les personnes malvoyantes et par Google" />
+                      {v.about && <Field id="photos-about" fieldName="about.image" name="image" label="Photo « À propos »" type="select" options={photoOptions(v.about.image)} value={v.about.image} />}
+                      {v.about && <Field id="photos-about-alt" fieldName="about.image_alt" name="image_alt" label="Ce qu'elle montre" max={L.short} value={v.about.image_alt} />}
+                    </div>
+                    <fieldset class="grid gap-3">
+                      <legend class="mb-2 text-[15px] font-semibold">Galerie</legend>
+                      <Rows section={s} path="gallery" rows={v.gallery} max={L.items.gallery} itemLabel="Photo" addLabel="Ajouter une photo à la galerie" fields={[
+                        { name: 'src', label: 'Photo', type: 'select', required: true, options: photoOptions('', 'Choisir…') },
+                        { name: 'alt', label: 'Ce qu\'elle montre', max: L.short },
+                      ]} />
+                    </fieldset>
+                  </>
+                )}
+
+                {s === 'texts' && (
+                  <>
+                    <Field id="texts-title" fieldName="hero_title" name="hero_title" label="Grand titre de l'accueil" max={L.title} required value={v.hero_title} />
+                    <Field id="texts-text" fieldName="hero_text" name="hero_text" label="Texte sous le titre" type="textarea" rows={3} max={L.short} value={v.hero_text} />
+                    {site.about && (
+                      <fieldset class="grid gap-3">
+                        <legend class="mb-2 text-[15px] font-semibold">À propos</legend>
+                        <Rows section={s} path="about_text" rows={v.about_text.map((t: string) => ({ text: t }))} max={8} scalar itemLabel="Paragraphe" addLabel="Ajouter un paragraphe" fields={[
+                          { name: 'text', label: 'Texte', type: 'textarea', rows: 4, max: L.paragraph, required: true },
+                        ]} />
+                      </fieldset>
+                    )}
+                    <Field id="texts-contact" fieldName="contact_text" name="contact_text" label="Texte de la page Contact" type="textarea" rows={2} max={L.short} value={v.contact_text} />
+                  </>
+                )}
+
+                {s === 'faq' && (
+                  <Rows section={s} path="items" rows={v.items} max={L.items.faq} itemLabel="Question" addLabel="Ajouter une question" fields={[
+                    { name: 'q', label: 'Question', max: L.short, required: true, wide: true },
+                    { name: 'a', label: 'Réponse', type: 'textarea', rows: 3, max: L.paragraph, required: true },
+                  ]} />
+                )}
+
+                {s === 'reviews' && (
+                  <Rows section={s} path="items" rows={v.items} max={L.items.reviews} itemLabel="Avis" addLabel="Ajouter un avis" fields={[
+                    { name: 'author', label: 'Auteur', max: L.title, required: true },
+                    { name: 'rating', label: 'Note', type: 'select', options: [{ value: '', label: 'Sans note' }, ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} sur 5` }))] },
+                    { name: 'text', label: 'Avis', type: 'textarea', rows: 3, max: L.paragraph, required: true },
+                  ]} />
+                )}
+
+                {s === 'shop' && (
+                  <Rows section={s} path="items" rows={v.items} max={L.items.shop} itemLabel="Produit" addLabel="Ajouter un produit" fields={[
+                    { name: 'name', label: 'Nom', max: L.title, required: true },
+                    { name: 'price', label: 'Prix', max: L.title, required: true, placeholder: '24 €' },
+                    { name: 'buy_url', label: 'Lien de paiement Stripe', type: 'url', required: true, pattern: 'https://buy\\.stripe\\.com/.+', placeholder: 'https://buy.stripe.com/…', wide: true },
+                    { name: 'image', label: 'Photo', type: 'select', options: photoOptions('') },
+                    { name: 'badge', label: 'Étiquette', max: L.title, placeholder: 'Nouveau' },
+                    { name: 'image_alt', label: 'Ce que montre la photo', max: L.short, wide: true },
+                    { name: 'desc', label: 'Description', type: 'textarea', rows: 2, max: L.short },
+                  ]} />
+                )}
+
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-2 pt-4">
+                  <button class="btn btn-primary" type="submit">{fast ? <Zap class="size-4" aria-hidden="true" /> : <Send class="size-4" aria-hidden="true" />}{fast ? 'Mettre en ligne' : 'Envoyer au studio'}</button>
+                  <p class="text-[13px] text-muted">{fast ? 'En ligne en quelques minutes.' : `Nous validons sous 48${NB}h ouvrables, puis c'est en ligne.`}</p>
+                </div>
+              </form>
+            </details>
+          );
+        })}
+
+        {nextPlan && missing.length > 0 && (
+          <p class="text-[13px] text-muted">Avec {PLANS[nextPlan].name}, vous modifiez aussi{NB}: {missing.filter((m) => SECTIONS[m].plans.includes(nextPlan)).map((m) => (m === 'faq' ? 'FAQ' : SECTIONS[m].label.toLowerCase())).join(', ')}. Pour tout le reste, <a class="link" href="/dashboard/demandes">envoyez-nous une demande</a>.</p>
+        )}
+      </div>
+
+      <section class="card min-w-0" aria-labelledby="changes-title">
+        <div class="card-head">
+          <h2 id="changes-title" class="card-title">Vos modifications</h2>
+          <History class="size-4 text-muted" aria-hidden="true" />
+        </div>
+        {changes.length === 0 ? (
+          <div class="empty">
+            <span class="empty-icon"><Clock class="size-5" aria-hidden="true" /></span>
+            <p class="empty-text">Aucune modification pour l'instant. Chacune arrive ici, avec son état.</p>
+          </div>
+        ) : (
+          <ul class="divide-y divide-line-2">
+            {changes.map((c) => {
+              const st = stateOf(c);
+              return (
+                <li class="px-5 py-4 sm:px-6">
+                  <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                    <p class="text-[14px] font-medium">{parts(c.changes)}</p>
+                    <span class={`badge badge-${st.tone}`}><span class="badge-dot" aria-hidden="true"></span>{st.label}</span>
+                  </div>
+                  {c.status === 'refusee' && c.reason && <p class="mt-1 text-[13px] leading-relaxed text-ink-2">Motif{NB}: {c.reason}</p>}
+                  <p class="mt-1.5 text-[12px] text-muted">
+                    {c.fast ? 'Mise en ligne directe' : 'Envoyée'} {agoFr(c.created_at)}{c.decided_at && c.status !== 'en_attente' && !c.fast ? ` · traitée le ${dayFr(c.decided_at)}` : ''}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  )}
+</Console>
+
+<script>
+  // Progressive enhancement of the lists: add, remove and move rows at once (without it, the buttons post the form).
+  const fresh = () => `rn${Math.random().toString(36).slice(2, 8)}`;
+  const renumber = (list: Element) => {
+    const label = (list.querySelector('[data-tpl]') as HTMLTemplateElement | null)?.content.querySelector('[data-row-title]')?.textContent?.trim() || '';
+    list.querySelectorAll(':scope > [data-rows] > [data-row]:not([data-blank])').forEach((row, i) => {
+      const t = row.querySelector('[data-row-title]');
+      if (t) t.textContent = `${label} ${i + 1}`;
+    });
+    const max = Number((list as HTMLElement).dataset.max || 0);
+    const count = list.querySelectorAll(':scope > [data-rows] > [data-row]:not([data-blank])').length;
+    const add = list.querySelector(':scope > [data-add]') as HTMLButtonElement | null;
+    if (add) add.disabled = !!max && count >= max;
+  };
+  document.querySelectorAll<HTMLElement>('[data-list]').forEach((list) => {
+    const blank = list.querySelector(':scope > [data-rows] > [data-blank]') as HTMLElement | null;
+    const add = list.querySelector(':scope > [data-add]') as HTMLButtonElement | null;
+    const tpl = list.querySelector(':scope > [data-tpl]') as HTMLTemplateElement | null;
+    if (!add || !tpl) return;
+    blank?.remove();
+    add.hidden = false;
+    add.addEventListener('click', () => {
+      const key = fresh();
+      const html = tpl.innerHTML.replaceAll('__KEY__', key);
+      const holder = document.createElement('div');
+      holder.innerHTML = html;
+      const row = holder.firstElementChild as HTMLElement;
+      list.querySelector(':scope > [data-rows]')!.append(row);
+      renumber(list);
+      (row.querySelector('input, textarea, select') as HTMLElement | null)?.focus();
+    });
+    list.addEventListener('click', (e) => {
+      const btn = (e.target as Element).closest('[data-intent]') as HTMLButtonElement | null;
+      if (!btn || btn.closest('[data-list]') !== list) return;
+      e.preventDefault();
+      const row = btn.closest('[data-row]') as HTMLElement;
+      if (btn.dataset.intent === 'remove') {
+        const next = (row.nextElementSibling || row.previousElementSibling) as HTMLElement | null;
+        row.remove();
+        (next?.querySelector('[data-intent]') as HTMLElement | null || add).focus();
+      } else if (row.previousElementSibling) {
+        row.previousElementSibling.before(row);
+        btn.focus();
+      }
+      renumber(list);
+    });
+    renumber(list);
+  });
+</script>

@@ -9,7 +9,7 @@ import Flash from '../components/ui/Flash.astro';
 import ConsoleNav from '../components/ui/ConsoleNav.astro';
 import UiScripts from '../components/ui/UiScripts.astro';
 import {
-  LayoutDashboard, AppWindow, MessageSquareText, ReceiptText, Hammer, Users, Inbox, Mail, Bot, ChartLine, Menu, X, ArrowLeft,
+  LayoutDashboard, AppWindow, PencilLine, MessageSquareText, ReceiptText, Hammer, Users, Inbox, Mail, Bot, ChartLine, Menu, X, ArrowLeft,
 } from '@lucide/astro';
 import { one } from '../lib/db';
 import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
@@ -72,6 +72,7 @@ const groups: NavGroup[] = area === 'admin'
     { items: [
       { href: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard },
       { href: '/dashboard/projet', label: 'Mon site', icon: AppWindow, match: ['/dashboard/site'] },
+      { href: '/dashboard/contenu', label: 'Modifier mon contenu', icon: PencilLine },
       { href: '/dashboard/demandes', label: 'Demandes', icon: MessageSquareText },
       { href: '/dashboard/factures', label: 'Factures et options', icon: ReceiptText, n: counts.factures, alert: true },
     ] },

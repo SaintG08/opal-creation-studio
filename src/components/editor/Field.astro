@@ -1,0 +1,45 @@
+---
+// One field of the client editor (/dashboard/contenu). The browser checks what it can (length, format,
+// required) before sending; the server checks everything again (src/lib/edits.ts).
+export interface FieldSpec {
+  name: string;
+  label: string;
+  type?: 'text' | 'textarea' | 'date' | 'number' | 'url' | 'tel' | 'email' | 'select' | 'checkbox';
+  max?: number;
+  required?: boolean;
+  pattern?: string;
+  placeholder?: string;
+  hint?: string;
+  min?: string;
+  options?: { value: string; label: string }[];
+  rows?: number;
+  /** takes the whole width of the row */
+  wide?: boolean;
+}
+interface Props extends FieldSpec { id: string; value?: unknown; fieldName: string }
+const { id, fieldName, label, type = 'text', value, max, required = false, pattern, placeholder, hint, min, options = [], rows = 3, wide = false } = Astro.props;
+const v = value == null ? '' : String(value);
+const hintId = hint ? `${id}-hint` : undefined;
+---
+{type === 'checkbox' ? (
+  <label class="flex min-h-11 items-center gap-2 text-[14px]" for={id}>
+    <input type="checkbox" id={id} name={fieldName} checked={value === true || v === 'on'} class="size-4 accent-ink" />
+    {label}
+  </label>
+) : (
+  <div class:list={['field min-w-0', { 'sm:col-span-full': wide || type === 'textarea' }]}>
+    <label class="label" for={id}>{label}</label>
+    {type === 'textarea' ? (
+      <textarea class="textarea" id={id} name={fieldName} rows={rows} maxlength={max} required={required} placeholder={placeholder} aria-describedby={hintId}>{v}</textarea>
+    ) : type === 'select' ? (
+      <select class="select" id={id} name={fieldName} required={required} aria-describedby={hintId}>
+        {options.map((o) => <option value={o.value} selected={o.value === v}>{o.label}</option>)}
+      </select>
+    ) : (
+      <input class="input" id={id} name={fieldName} type={type} value={v} maxlength={type === 'number' || type === 'date' ? undefined : max}
+        required={required} pattern={pattern} placeholder={placeholder} min={min} step={type === 'number' ? '1' : undefined}
+        inputmode={type === 'number' ? 'numeric' : undefined} aria-describedby={hintId} />
+    )}
+    {hint && <p class="hint" id={hintId}>{hint}</p>}
+  </div>
+)}

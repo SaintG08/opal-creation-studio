@@ -16,7 +16,7 @@ const NB = ' ';
 const txt = (v: FormDataEntryValue | null, max = 2000) => String(v ?? '').trim().slice(0, max);
 const dayFr = (ms: number) => new Date(ms).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 /** Only the client space's own pages are valid return addresses. */
-const BACK = /^\/dashboard(\/(projet|demandes|factures|site))?$/;
+const BACK = /^\/dashboard(\/(projet|demandes|factures|site|contenu))?$/;
 
 export const POST: APIRoute = async ({ request, locals, redirect }) => {
   const env = getEnv(locals);
