@@ -17,6 +17,8 @@ export function canWrite(current: number | null, expected: number | null | undef
 }
 
 export const PHOTO_NAME = /^[a-z0-9][a-z0-9-]{0,60}\.(jpe?g|png|webp)$/;
+/** A photo of the site, or its logo: the only SVG allowed (checked as a safe drawing when stored). */
+export const isPhotoName = (n: string) => PHOTO_NAME.test(n) || n === 'logo.svg';
 export const photoKey = (projectId: string, name: string) => `sites/${projectId}/photos/${name}`;
 export const exportKey = (projectId: string, version: number) => `sites/${projectId}/export/site-${version}.zip`;
 export const PHOTO_MAX = 10 * 1024 * 1024;
@@ -51,7 +53,7 @@ export async function saveContent(env: Env, projectId: string, o: { slug: string
 export async function listPhotos(env: Env, projectId: string): Promise<string[]> {
   const prefix = photoKey(projectId, '');
   const r = await env.FILES.list({ prefix });
-  return (r?.objects ?? []).map((o: { key: string }) => o.key.slice(prefix.length)).filter((n: string) => PHOTO_NAME.test(n)).sort();
+  return (r?.objects ?? []).map((o: { key: string }) => o.key.slice(prefix.length)).filter((n: string) => isPhotoName(n)).sort();
 }
 
 /** Keeps the `keep` most recent exports of a site (by version number) and deletes the others. */

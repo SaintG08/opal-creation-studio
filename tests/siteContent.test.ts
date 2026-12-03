@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { d1, r2 } from './support/fakes.ts';
 import { ensureSchema } from '../src/lib/db.ts';
 import {
-  canWrite, getContent, saveContent, photoKey, exportKey, PHOTO_NAME, listPhotos, keepLastExports,
+  canWrite, getContent, saveContent, photoKey, exportKey, PHOTO_NAME, isPhotoName, listPhotos, keepLastExports,
 } from '../src/lib/siteContent.ts';
 
 test('a write wins only from the version it was based on', () => {
@@ -57,9 +57,16 @@ test('photos are listed by name, and only the last three exports are kept', asyn
   await env.FILES.put(photoKey('pr_a', 'hero.webp'), new Uint8Array([1]));
   await env.FILES.put(photoKey('pr_a', 'galerie-1.jpg'), new Uint8Array([1]));
   await env.FILES.put(photoKey('pr_b', 'other.jpg'), new Uint8Array([1]));
-  assert.deepEqual(await listPhotos(env, 'pr_a'), ['galerie-1.jpg', 'hero.webp']);
+  await env.FILES.put(photoKey('pr_a', 'logo.svg'), new Uint8Array([1]));
+  assert.deepEqual(await listPhotos(env, 'pr_a'), ['galerie-1.jpg', 'hero.webp', 'logo.svg']);
   for (const v of [1, 2, 3, 4, 5]) await env.FILES.put(exportKey('pr_a', v), new Uint8Array([v]));
   await keepLastExports(env, 'pr_a', 3);
   const left = [...env.FILES.store.keys()].filter((k: string) => k.startsWith('sites/pr_a/export/')).sort();
   assert.deepEqual(left, [exportKey('pr_a', 3), exportKey('pr_a', 4), exportKey('pr_a', 5)]);
+});
+
+test('the logo may be an SVG, no other photo', () => {
+  assert.equal(isPhotoName('logo.svg'), true);
+  assert.equal(isPhotoName('hero.webp'), true);
+  for (const bad of ['a.svg', 'logo.SVG', 'logo2.svg', '../logo.svg']) assert.equal(isPhotoName(bad), false, bad);
 });

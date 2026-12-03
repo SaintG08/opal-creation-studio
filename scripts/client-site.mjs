@@ -13,6 +13,8 @@
 //   demos                        build the 3 studio demos under /realisations/<slug>/ and copy them to public/realisations/
 //   deploy <slug> [--name x]     publish clients/<slug>/dist on Cloudflare Pages (wrangler login needed)
 //   submit <task-id> <url> [txt] hand the result to the studio (it goes to the founder's validation box)
+//   push <slug>                  send site.json and photos/ to the studio (refused if the client changed it since)
+//   pull <slug> [--project id]   get the studio's content and photos (creates the folder on the first pull)
 import { readFile, writeFile, mkdir, readdir, stat, rm, cp } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname, basename, dirname, relative } from 'node:path';
@@ -25,7 +27,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENTS = join(ROOT, 'clients');
 const DEMOS = ['exemple-lumen', 'exemple-nacre', 'exemple-chene'];
 const [, , cmd, ...rest] = process.argv;
-const VALUE_FLAGS = ['--slug', '--city', '--phone', '--email', '--address', '--name', '--base'];
+const VALUE_FLAGS = ['--slug', '--city', '--phone', '--email', '--address', '--name', '--base', '--project'];
 const flags = new Set(rest.filter((a) => a.startsWith('--')));
 const args = rest.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(rest[i - 1]));
 const flagValue = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
@@ -259,6 +261,86 @@ async function build(slug, { draft = false, base = '/' } = {}) {
   return ok;
 }
 
+// ---------------------------------------------------------------- push / pull (the content lives at the studio)
+// After the delivery the client edits part of the content from its space: the studio keeps the reference copy
+// (site.json + photos, with a version). pull before touching a site, push after. clients/<slug>/.version holds
+// the version the local copy is based on; a push from an older version is refused, nothing is overwritten.
+const versionPath = (slug) => join(dir(slug), '.version');
+function readVersion(slug) {
+  const p = versionPath(slug);
+  if (!existsSync(p)) return null;
+  const v = Number(readFileSync(p, 'utf8').trim());
+  return Number.isInteger(v) && v > 0 ? v : null;
+}
+// same rule as src/lib/siteContent.ts (isPhotoName)
+const PHOTO_OK = (n) => /^[a-z0-9][a-z0-9-]{0,60}\.(jpe?g|png|webp)$/.test(n) || n === 'logo.svg';
+const PHOTO_TYPE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml' };
+/** « Photo Vitrine.JPG » → « photo-vitrine.jpg », the name the studio stores. */
+const storedName = (f) => {
+  const ext = extname(f).slice(1).toLowerCase();
+  const name = basename(f, extname(f)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  return `${name}.${ext}`;
+};
+
+async function push(slug) {
+  const site = await readSite(slug);
+  const id = String(site.project_id || '');
+  if (!/^pr_[a-z0-9]+$/.test(id)) die(`clients/${slug}/site.json n'a pas de « project_id » valide : ajoutez l'id du projet (fiche de la commande dans /admin/clients).`);
+  const { url, token } = studio();
+  const auth = { Authorization: `Bearer ${token}` };
+  const version = readVersion(slug);
+  let res;
+  try {
+    res = await fetch(`${url}/api/agent/site/${id}`, { method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, version, site }) });
+  } catch { die(`Studio injoignable (${url}).`); }
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 409) die(`Le client a modifié son contenu (version ${out.current} au studio, la vôtre : ${version ?? 'aucune'}) : lancez « pull ${slug} » d'abord.`);
+  if (!res.ok) die(out.error || `refusé (${res.status})`);
+  await writeFile(versionPath(slug), `${out.version}\n`, 'utf8');
+  const src = join(dir(slug), 'photos');
+  let sent = 0;
+  for (const f of existsSync(src) ? await readdir(src) : []) {
+    const name = storedName(f);
+    if (!PHOTO_OK(name)) { console.log(yellow(`  ${f} : nom ou format refusé (jpg, png, webp, ou logo.svg), photo non envoyée`)); continue; }
+    const r = await fetch(`${url}/api/agent/site/${id}/photo/${name}`, { method: 'PUT', headers: { ...auth, 'Content-Type': PHOTO_TYPE[extname(name).slice(1)] }, body: await readFile(join(src, f)) });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); console.log(yellow(`  ${f} : ${e.error || `refusée (${r.status})`}`)); continue; }
+    sent++;
+  }
+  console.log(green(`✓ Envoyé au studio : version ${out.version}, ${sent} photo(s)`));
+}
+
+async function pull(slug) {
+  const base = dir(slug);
+  const local = existsSync(join(base, 'site.json')) ? await readSite(slug) : null;
+  const id = String(flagValue('--project') || local?.project_id || '');
+  if (!/^pr_[a-z0-9]+$/.test(id)) die(`Indiquez le projet : pull ${slug} --project <id> (l'id est dans la fiche de la commande, /admin/clients).`);
+  const { url, token } = studio();
+  const auth = { Authorization: `Bearer ${token}` };
+  let res;
+  try { res = await fetch(`${url}/api/agent/site/${id}`, { headers: auth }); } catch { die(`Studio injoignable (${url}).`); }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) die(out.error || `refusé (${res.status})`);
+  if (out.slug && out.slug !== slug) die(`Ce projet est enregistré au studio sous le dossier « ${out.slug} » : lancez « pull ${out.slug} ».`);
+  const site = { ...out.site, project_id: id };
+  await mkdir(join(base, 'photos'), { recursive: true });
+  // local changes that never reached the studio are kept aside, never lost
+  if (local && JSON.stringify(local) !== JSON.stringify(site)) {
+    await writeFile(join(base, 'site.local.json'), JSON.stringify(local, null, 2) + '\n', 'utf8');
+    console.log(yellow('  Votre site.json local était différent : il est gardé dans site.local.json.'));
+  }
+  await writeFile(join(base, 'site.json'), JSON.stringify(site, null, 2) + '\n', 'utf8');
+  let got = 0;
+  for (const name of out.photos || []) {
+    if (!PHOTO_OK(name)) continue;
+    const r = await fetch(`${url}/api/agent/site/${id}/photo/${name}`, { headers: auth });
+    if (!r.ok) { console.log(yellow(`  ${name} : téléchargement refusé (${r.status})`)); continue; }
+    await writeFile(join(base, 'photos', name), new Uint8Array(await r.arrayBuffer()));
+    got++;
+  }
+  await writeFile(versionPath(slug), `${out.version}\n`, 'utf8');
+  console.log(green(`✓ Récupéré du studio : version ${out.version}, ${got} photo(s) dans clients/${slug}/`));
+}
+
 // ---------------------------------------------------------------- commands
 const slug = args[0];
 const baseFlag = flagValue('--base') ? normBase(flagValue('--base')) : undefined;
@@ -296,6 +378,8 @@ switch (cmd) {
     await run(join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), ['pages', 'deploy', d, '--project-name', name, '--branch', 'main', '--commit-dirty=true']);
     break;
   }
+  case 'push': await push(slug); break;
+  case 'pull': await pull(slug); break;
   case 'submit': {
     const [task, link, ...summary] = args;
     if (!task || !/^https:\/\//.test(link || '')) die('Usage : submit <task-id> <https://…> [résumé]');
@@ -307,5 +391,5 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Commandes : init <projet> · photos <slug> · check <slug> [--strict] · dev <slug> · build <slug> [--draft] · demos · deploy <slug> · submit <tâche> <url>');
+    console.log('Commandes : init <projet> · photos <slug> · check <slug> [--strict] · dev <slug> · build <slug> [--draft] · demos · deploy <slug> · submit <tâche> <url> · push <slug> · pull <slug> [--project id]');
 }

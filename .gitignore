@@ -15,3 +15,7 @@ scrollcraft/builds/*/lab/
 *.mp4
 *.mov
 scrollcraft/builds/*/build.log
+
+# client sites: the version a local copy is based on, and local changes kept aside by pull
+clients/*/.version
+clients/*/site.local.json

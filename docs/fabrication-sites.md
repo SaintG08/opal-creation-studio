@@ -96,7 +96,7 @@ Les valeurs possibles :
 
 L'exemple complet est `clients/exemple-nacre/site.json` : salon de coiffure, palette prune, français et néerlandais.
 
-## Les 5 commandes
+## Les commandes de fabrication
 
 À lancer dans le dossier `opal-creation-studio`. Le dossier de chaque fiche « Site complet » de l'espace studio les affiche déjà remplies.
 
@@ -113,6 +113,15 @@ L'exemple complet est `clients/exemple-nacre/site.json` : salon de coiffure, pal
    Pour voir le site pendant que tu l'écris : `npm run site -- dev <client>` (http://127.0.0.1:4330).
 4. `npm run site -- deploy <client>` publie la version de vérification sur Cloudflare Pages (`https://ocs-<client>.pages.dev`). Il faut avoir lancé `npx wrangler login` une fois.
 5. `npm run site -- submit <tâche> <lien>` rend le résultat. La fiche arrive dans ta boîte de validation, avec le bouton « ⚡ Mesurer la performance ».
+
+## Après la livraison : pull et push
+
+Après la livraison, le contenu vit au studio : le client en modifie une partie depuis son espace (horaires, annonce, prix…). **`pull` avant de toucher au site, `push` après.**
+
+- `npm run site -- pull <client>` récupère `site.json` et les photos du studio. Pour un site que tu n'as pas encore sur ton ordinateur : `pull <client> --project <id>` (l'id `pr_…` est dans la fiche de la commande). Si ton `site.json` local était différent, il est gardé à part dans `site.local.json`.
+- `npm run site -- push <client>` envoie `site.json` et tout le dossier `photos/` au studio (`.jpg`, `.png`, `.webp`, et `logo.svg`). Le premier `push` d'un site se fait juste après sa livraison.
+
+Le fichier `clients/<client>/.version` retient la version sur laquelle tu travailles. Si le client a enregistré un changement entre-temps, `push` refuse : « Le client a modifié son contenu : lancez pull d'abord. » Rien n'est écrasé. Lance `pull`, refais ton changement, puis `push`.
 
 ## Ce que le contrôle vérifie
 
