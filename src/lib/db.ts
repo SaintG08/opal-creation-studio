@@ -80,6 +80,8 @@ const MIGRATIONS = [
   'CREATE INDEX IF NOT EXISTS idx_projects_agent ON projects(agent_id)',
   // subscriptions per plan: paid by month or by year
   "ALTER TABLE projects ADD COLUMN billing TEXT DEFAULT 'mois'",
+  // the content of each client site (clients/<slug>/site.json), edited by the studio and the client
+  'CREATE TABLE IF NOT EXISTS site_content (project_id TEXT PRIMARY KEY, slug TEXT NOT NULL, json TEXT NOT NULL, version INTEGER NOT NULL, updated_at INTEGER, updated_by TEXT)',
 ];
 
 let ready = false;

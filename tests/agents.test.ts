@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { d1 } from './support/fakes.ts';
 import {
   AGENT_KINDS, LEGACY_AGENT, parseKinds, kindsCsv, hashToken, generateToken, safeEqual, matchToken,
   taskVisibleTo, jobFilter, projectProgress, workload, cleanAgentInput, toPublic, identityOf,
@@ -146,21 +147,6 @@ test('workload: open, waiting, done this month, average time, dossiers', () => {
 });
 
 // ---------- database (D1 shim over node:sqlite) ----------
-
-function d1() {
-  const db = new DatabaseSync(':memory:');
-  const statement = (sql: string) => {
-    let args: unknown[] = [];
-    const s = {
-      bind(...a: unknown[]) { args = a.map((v) => (v === undefined ? null : v)); return s; },
-      async first() { return (db.prepare(sql).get(...(args as any[])) as any) ?? null; },
-      async all() { return { results: db.prepare(sql).all(...(args as any[])) }; },
-      async run() { const r = db.prepare(sql).run(...(args as any[])); return { meta: { changes: Number(r.changes) } }; },
-    };
-    return s;
-  };
-  return { raw: db, prepare: statement, async batch(list: { run(): Promise<unknown> }[]) { for (const s of list) await s.run(); } };
-}
 
 const DB = d1();
 const env = { DB, FILES: null, AGENT_TOKEN: 'shared-token-of-the-deployment-0123' } as any;

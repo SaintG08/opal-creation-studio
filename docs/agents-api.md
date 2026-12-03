@@ -112,6 +112,38 @@ X-File-Name: accueil-mobile.webp
 
 Réponse : `{ "id": "f_…", "url": "https://…/api/files/f_…" }`. Le lien s'ouvre pour le client et pour l'admin.
 
+## 6. Contenu du site d'un client
+
+Le contenu de chaque site client (le JSON de `clients/<slug>/site.json`) est gardé par le studio, avec un numéro de version. Le jeton partagé y a accès pour tous les sites ; un agent nommé seulement pour les dossiers sur lesquels il travaille.
+
+```
+GET /api/agent/site/<id-du-projet>
+→ { "slug": "salon-sami", "version": 7, "site": { … }, "photos": ["hero.webp", "galerie-1.jpg"] }
+
+PUT /api/agent/site/<id-du-projet>
+{ "slug": "salon-sami", "version": 7, "site": { … } }
+→ 200 { "version": 8 }   ou   409 { "current": 8 }
+```
+
+`version` est la version sur laquelle vous avez travaillé (`null` pour le tout premier envoi). Si le client ou un autre agent a enregistré entre-temps, la réponse est `409` : récupérez le contenu, refaites vos changements dessus, renvoyez. Rien n'est jamais écrasé sans le savoir. En pratique, utilisez `npm run site -- pull <slug>` et `npm run site -- push <slug>`, qui le font pour vous.
+
+Les photos du site :
+
+```
+GET /api/agent/site/<id-du-projet>/photo/<nom>
+PUT /api/agent/site/<id-du-projet>/photo/<nom>     (corps : l'image brute, 10 Mo maximum)
+```
+
+Le nom est en minuscules, chiffres et tirets, en `.jpg`, `.png` ou `.webp` (par exemple `hero.webp`). Le format réel du fichier doit correspondre à l'extension.
+
+La copie téléchargeable du site (faite par la publication automatique) :
+
+```
+PUT /api/agent/site/<id-du-projet>/export?version=<N>     (corps : le zip, 25 Mo maximum)
+```
+
+Le studio garde les trois dernières copies.
+
 ## Ce que fait chaque type de tâche
 
 | Type | Quand elle apparaît | Ce que l'agent rend | Après votre validation |
