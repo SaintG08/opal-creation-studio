@@ -5,7 +5,7 @@ import {
   checkLogo, sniffLogo, svgIsSafe, inspectLogo, THEME_IDS, ALWAYS_PAGES, LAYOUT_DEFAULT, LOGO_MAX_BYTES, FIELD_STEP,
   type OrderData,
 } from '../src/lib/order.ts';
-import { PLANS, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, SUBSCRIPTION, DEADLINES } from '../src/lib/pricing.ts';
+import { PLANS, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, SUBSCRIPTIONS, DEADLINES } from '../src/lib/pricing.ts';
 
 const SHOP = /boutique/i;
 const extraPages = PAGE_OPTIONS.filter((p) => !ALWAYS_PAGES.includes(p) && !SHOP.test(p));
@@ -17,7 +17,7 @@ const base = (o: Record<string, unknown> = {}) => ({
   accent: '#3F7D5C', accent2: '#c9b8f2', colors: '  les tons de mon logo ',
   sector: ' Salon de coiffure à Ixelles ', objective: 'Remplir l\'agenda en semaine.\r\nMontrer nos réalisations.',
   deadline: DEADLINES[1], current_site: 'https://ancien.be', domain: 'https://www.Mon-Salon.be/accueil', inspiration: 'https://exemple.be',
-  name: ' Anne  Dupont ', company: 'Atelier Anne', email: ' Anne@Exemple.BE ', phone: '+32 470 00 00 00', consent: 'on', tranquillite: '1',
+  name: ' Anne  Dupont ', company: 'Atelier Anne', email: ' Anne@Exemple.BE ', phone: '+32 470 00 00 00', consent: 'on',
   ...o,
 });
 const data = (o: Record<string, unknown> = {}): OrderData => {
@@ -46,7 +46,7 @@ test('a complete order is cleaned', () => {
   assert.equal(d.email, 'anne@exemple.be');
   assert.equal(d.lang, 'Nederlands');
   assert.equal(d.deadline, DEADLINES[1]);
-  assert.equal(d.tranquillite, true);
+  assert.equal(d.billing, 'mois');
   assert.equal(d.logo, null);
 });
 
@@ -134,12 +134,19 @@ test('required answers: errors carry their step and come in step order', () => {
   for (const x of e) assert.doesNotMatch(x.message, / [:;?!]/);
 });
 
-test('consent and Tranquillité accept the usual checkbox values', () => {
-  assert.equal(data({ consent: true }).tranquillite, true);
-  assert.equal(data({ tranquillite: '' }).tranquillite, false);
-  assert.equal(data({ tranquillite: '0' }).tranquillite, false);
-  assert.equal(data({ tranquillite: undefined }).tranquillite, false);
+test('consent accepts the usual checkbox values', () => {
+  assert.equal(validateOrder(base({ consent: true })).ok, true);
   assert.equal(errorsOf({ consent: 'false' })[0].field, 'consent');
+});
+
+test('billing defaults to mois, an is kept, anything else is an error on step 1', () => {
+  assert.equal(data({ billing: undefined }).billing, 'mois');
+  assert.equal(data({ billing: '' }).billing, 'mois');
+  assert.equal(data({ billing: 'an' }).billing, 'an');
+  const e = errorsOf({ billing: 'year' });
+  assert.equal(e[0].field, 'billing');
+  assert.equal(e[0].step, 1);
+  assert.equal(FIELD_STEP.billing, 1);
 });
 
 test('FormData works like a plain object, and an empty file input means no logo', () => {
@@ -210,16 +217,19 @@ test('database columns: prices come from pricing.ts, never from the form', () =>
   const d = data({ site_price: 1, monthly_price: 1 });
   const c = orderColumns(d);
   assert.equal(c.site_price, PLANS.opale.site);
-  assert.equal(c.monthly_price, SUBSCRIPTION.monthly);
+  assert.equal(c.monthly_price, SUBSCRIPTIONS.opale.monthly);
+  assert.equal(c.billing, 'mois');
   assert.equal(c.sub_wanted, 1);
   assert.equal(c.colors, '#3f7d5c · les tons de mon logo');
   assert.equal(c.accent2, '#c9b8f2');
   assert.deepEqual(JSON.parse(c.layout), { hero: 'center', shape: 'round', mood: 'vive' });
   assert.deepEqual(JSON.parse(c.pages), d.pages);
   assert.equal(c.current_site, 'https://ancien.be');
-  const off = orderColumns(data({ tranquillite: '' }));
-  assert.equal(off.monthly_price, 0);
-  assert.equal(off.sub_wanted, 0);
+  // the subscription is part of every order: the plan's monthly price, the chosen billing
+  const yearly = orderColumns(data({ plan: 'diamant', billing: 'an', tranquillite: '' }));
+  assert.equal(yearly.monthly_price, 15000);
+  assert.equal(yearly.billing, 'an');
+  assert.equal(yearly.sub_wanted, 1);
   assert.deepEqual(clientColumns(d), { email: 'anne@exemple.be', name: 'Anne Dupont', company: 'Atelier Anne', phone: '+32 470 00 00 00', lang: 'Nederlands' });
 });
 

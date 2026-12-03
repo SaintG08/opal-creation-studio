@@ -2,7 +2,7 @@
 // api/projet/create.ts calls validateOrder() then orderColumns(); the page script can reuse the
 // same rules step by step (each error carries the step it belongs to).
 // Tested in tests/order.test.ts. The .ts extension lets `node --test` load this file without Astro.
-import { PLANS, isPlan, THEMES, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES, sitePrice, SUBSCRIPTION, type PlanId } from './pricing.ts';
+import { PLANS, isPlan, THEMES, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES, sitePrice, SUBSCRIPTIONS, isBilling, type Billing, type PlanId } from './pricing.ts';
 
 const NBSP = '\u00a0';
 
@@ -130,7 +130,7 @@ export async function inspectLogo(file: { type?: string | null; size?: number | 
 export const ORDER_STEPS = ['Niveau', 'Thème', 'Forme et structure', 'Pages', 'Couleurs et logo', 'Besoins', 'Vous'] as const;
 /** Which step each form field belongs to. */
 export const FIELD_STEP: Record<string, number> = {
-  plan: 1, tranquillite: 1, theme: 2, hero: 3, shape: 3, mood: 3, pages: 4, features: 4, languages: 4, lang: 4,
+  plan: 1, billing: 1, theme: 2, hero: 3, shape: 3, mood: 3, pages: 4, features: 4, languages: 4, lang: 4,
   accent: 5, accent2: 5, colors: 5, logo: 5,
   sector: 6, objective: 6, deadline: 6, current_site: 6, domain: 6, inspiration: 6,
   name: 7, company: 7, email: 7, phone: 7, consent: 7,
@@ -167,7 +167,8 @@ export interface OrderData {
   email: string;
   phone: string;
   /** Tranquillité ticked: noted now, it starts at launch */
-  tranquillite: boolean;
+  /** how the plan's subscription is paid once the site is online */
+  billing: Billing;
 }
 
 export type OrderResult = { ok: true; data: OrderData } | { ok: false; errors: OrderError[] };
@@ -220,6 +221,10 @@ export function validateOrder(input: OrderInput): OrderResult {
   if (!isPlan(planRaw)) fail('plan', 'Choisissez un niveau.');
   const plan: PlanId = isPlan(planRaw) ? planRaw : 'opale';
   const tier = PLANS[plan];
+  // the plan's subscription (mandatory from launch): monthly unless the client picks yearly
+  const billingRaw = line(r.one('billing'), 10).toLowerCase();
+  if (billingRaw && !isBilling(billingRaw)) fail('billing', 'Choisissez un paiement par mois ou par an.');
+  const billing: Billing = isBilling(billingRaw) ? billingRaw : 'mois';
 
   // 2. theme
   const theme = line(r.one('theme'), 20).toLowerCase();
@@ -289,7 +294,7 @@ export function validateOrder(input: OrderInput): OrderResult {
       domain: cleanDomain(r.one('domain')),
       inspiration: text(r.one('inspiration'), 400),
       name, company: line(r.one('company'), 160), email, phone: line(r.one('phone'), 40),
-      tranquillite: flag(r.one('tranquillite')),
+      billing,
     },
   };
 }
@@ -312,8 +317,9 @@ export function orderColumns(d: OrderData) {
     current_site: d.currentSite,
     inspiration: d.inspiration,
     site_price: sitePrice(d.plan),
-    monthly_price: d.tranquillite ? SUBSCRIPTION.monthly : 0,
-    sub_wanted: d.tranquillite ? 1 : 0,
+    monthly_price: SUBSCRIPTIONS[d.plan].monthly,
+    billing: d.billing,
+    sub_wanted: 1,
   };
 }
 

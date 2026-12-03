@@ -8,7 +8,7 @@
 import Site from '../layouts/Site.astro';
 import Flash from '../components/ui/Flash.astro';
 import {
-  PLANS, SUBSCRIPTION, THEMES, HEROES, SHAPES, MOODS, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES,
+  PLANS, SUBSCRIPTION, SUBSCRIPTIONS, selfSentence, THEMES, HEROES, SHAPES, MOODS, PAGE_OPTIONS, FEATURE_OPTIONS, LANG_OPTIONS, DEADLINES,
   euro, deposit, balance, isPlan, type PlanId,
 } from '../lib/pricing';
 import { ORDER_STEPS, ALWAYS_PAGES, LOGO_ACCEPT, defaultLayout } from '../lib/order';
@@ -130,6 +130,7 @@ const stepClass = (n: number) => `cfg-step glass-dense${n === startStep ? ' is-c
                 <span class="cfg-plan-name">{p.name}</span>
                 <span class="cfg-plan-label">{p.label}</span>
                 <span class="cfg-plan-price"><span class="price">{euro(p.site)}</span><span class="cfg-plan-once">paiement unique</span></span>
+                <span class="cfg-plan-sub">puis {euro(SUBSCRIPTIONS[id].monthly)}&nbsp;/&nbsp;mois ou {euro(SUBSCRIPTIONS[id].yearly)}&nbsp;/&nbsp;an</span>
                 <span class="cfg-plan-pitch">{p.pitch}</span>
                 <span class="cfg-feats">
                   {p.features.slice(0, 4).map((f) => <span class="cfg-feat"><Check class="size-3.5" aria-hidden="true" />{f}</span>)}
@@ -140,18 +141,24 @@ const stepClass = (n: number) => `cfg-step glass-dense${n === startStep ? ' is-c
           <p class="field-error mt-3" id="err-plan" data-error-for="plan" hidden><Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span></span></p>
         </fieldset>
 
-        <div class="cfg-sub">
+        <fieldset class="cfg-sub" aria-describedby="sub-text">
           <span class="cfg-sub-icon" aria-hidden="true"><Leaf class="size-5" /></span>
           <div class="min-w-0">
-            <p class="cfg-sub-kicker">Option facultative, en plus du prix du site</p>
-            <label class="cfg-sub-row">
-              <input type="checkbox" name="tranquillite" value="1" class="switch" data-sub />
-              <span><strong>Ajouter {SUBSCRIPTION.name}</strong>, {euro(SUBSCRIPTION.monthly)}&nbsp;/&nbsp;mois</span>
-            </label>
-            <p class="cfg-sub-text">Nous hébergeons votre site, gérons le domaine et le certificat SSL, faisons les sauvegardes et vos modifications sous 24&nbsp;h. L'abonnement démarre à la mise en ligne, sans engagement. Vous pouvez aussi l'activer plus tard depuis votre espace client.</p>
+            <legend class="cfg-sub-kicker">Abonnement {SUBSCRIPTION.name}, compris dans chaque formule</legend>
+            <div class="cfg-billing">
+              <label class="cfg-sub-row">
+                <input type="radio" name="billing" value="mois" checked class="radio" />
+                <span><strong>Par mois</strong>, <span data-sub-month>{euro(SUBSCRIPTIONS[plan].monthly)}</span>&nbsp;/&nbsp;mois</span>
+              </label>
+              <label class="cfg-sub-row">
+                <input type="radio" name="billing" value="an" class="radio" />
+                <span><strong>Par an</strong>, <span data-sub-year>{euro(SUBSCRIPTIONS[plan].yearly)}</span>&nbsp;/&nbsp;an, 2 mois offerts</span>
+              </label>
+            </div>
+            <p class="cfg-sub-text" id="sub-text">Il démarre à la mise en ligne, rien avant. Il couvre l'hébergement, le domaine à votre nom, le certificat SSL et les sauvegardes. Vous modifiez vous-même <span data-sub-self>{selfSentence(plan)}</span>, et nous faisons le reste à votre demande.</p>
           </div>
-        </div>
-        <div class="cfg-nav">
+        </fieldset>
+
           <span></span>
           <button type="button" class="btn btn-primary btn-lg" data-next>Continuer <ArrowRight class="size-4" aria-hidden="true" /></button>
         </div>
@@ -506,7 +513,7 @@ const stepClass = (n: number) => `cfg-step glass-dense${n === startStep ? ' is-c
         <div class="cfg-final">
           <p class="cfg-final-row"><span>Votre site <strong data-sum-plan>{PLANS[plan].name}</strong>, paiement unique</span><strong class="price" data-sum-total>{euro(site)}</strong></p>
           <p class="cfg-final-meta" data-sum-split>{euro(deposit(site))} à l'aperçu validé, {euro(balance(site))} à la livraison</p>
-          <p class="cfg-final-meta" data-sum-subline>Sans l'option {SUBSCRIPTION.name}</p>
+          <p class="cfg-final-meta" data-sum-subline>Puis {SUBSCRIPTION.name} {PLANS[plan].name}, {euro(SUBSCRIPTIONS[plan].monthly)}&nbsp;/&nbsp;mois dès la mise en ligne</p>
         </div>
 
         <div class="cfg-nav cfg-nav-last">
@@ -557,13 +564,9 @@ const stepClass = (n: number) => `cfg-step glass-dense${n === startStep ? ' is-c
         </section>
 
         <section class="cfg-block cfg-block-sub" aria-labelledby="sum-sub-title">
-          <p class="cfg-block-kicker" id="sum-sub-title"><Leaf class="size-3.5" aria-hidden="true" />{SUBSCRIPTION.name} · abonnement facultatif</p>
-          <label class="cfg-sub-row cfg-js-only">
-            <input type="checkbox" class="switch" data-sub-mirror />
-            <span><strong>{euro(SUBSCRIPTION.monthly)}&nbsp;/&nbsp;mois</strong>, ajouter à ma commande</span>
-          </label>
-          <p class="cfg-nojs-only cfg-block-text">{euro(SUBSCRIPTION.monthly)}&nbsp;/&nbsp;mois, à cocher à l'étape&nbsp;1.</p>
-          <p class="cfg-block-text">Démarre à la mise en ligne, sans engagement.</p>
+          <p class="cfg-block-kicker" id="sum-sub-title"><Leaf class="size-3.5" aria-hidden="true" />{SUBSCRIPTION.name} · abonnement compris</p>
+          <p class="cfg-block-main"><span class="cfg-block-plan" data-sum-sub-plan>{PLANS[plan].name}</span><span class="price cfg-block-price" data-sum-sub-price>{euro(SUBSCRIPTIONS[plan].monthly)}&nbsp;/&nbsp;mois</span></p>
+          <p class="cfg-block-text">Démarre à la mise en ligne, rien à payer avant.</p>
         </section>
 
         <p class="cfg-free cfg-free-lg"><ShieldCheck class="size-4" aria-hidden="true" />Rien à payer aujourd'hui</p>
@@ -657,6 +660,10 @@ const stepClass = (n: number) => `cfg-step glass-dense${n === startStep ? ' is-c
   .cfg-feat svg { margin-top: 0.125rem; flex-shrink: 0; color: var(--color-leaf); }
   .cfg-sub { display: flex; gap: 1rem; margin-top: 1.5rem; padding: 1.125rem 1.25rem; border: 1px dashed rgb(63 125 92 / 0.45); border-radius: var(--radius-2xl); background: linear-gradient(120deg, rgb(220 239 226 / 0.75), rgb(230 245 249 / 0.6)); }
   .cfg-sub-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 14px; background: #fff; color: var(--color-leaf); box-shadow: var(--shadow-raised); }
+  fieldset.cfg-sub { min-width: 0; margin-inline: 0; }
+  .cfg-billing { display: grid; gap: 0.5rem; margin-top: 0.625rem; }
+  @media (min-width: 640px) { .cfg-billing { grid-template-columns: 1fr 1fr; } }
+  .cfg-plan-sub { display: block; margin-top: 0.25rem; font-size: 12.5px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
   .cfg-sub-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-moss); }
   .cfg-sub-row { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-size: 15px; color: var(--color-ink); cursor: pointer; }
   .cfg-sub-text { max-width: 62ch; font-size: 13.5px; line-height: 1.55; color: var(--color-ink-2); }

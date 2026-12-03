@@ -78,6 +78,8 @@ const MIGRATIONS = [
   // indexes on migrated columns live here: in SCHEMA they would run before the columns exist
   'CREATE INDEX IF NOT EXISTS idx_tasks_agent ON tasks(agent_id, stage)',
   'CREATE INDEX IF NOT EXISTS idx_projects_agent ON projects(agent_id)',
+  // subscriptions per plan: paid by month or by year
+  "ALTER TABLE projects ADD COLUMN billing TEXT DEFAULT 'mois'",
 ];
 
 let ready = false;

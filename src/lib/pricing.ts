@@ -55,6 +55,9 @@ export const SUBSCRIPTIONS: Record<PlanId, { monthly: number; yearly: number; se
     studio: ['Textes et photos', 'Nouvelles sections', 'Retouches de mise en page', 'Une nouvelle page par trimestre', 'Animations'],
   },
 };
+/** « annonce, horaires, coordonnées » : what the client edits, as words inside a sentence (acronyms kept). */
+export const selfSentence = (plan: PlanId) =>
+  SUBSCRIPTIONS[plan].self.map((w) => (w === w.toUpperCase() ? w : w.charAt(0).toLowerCase() + w.slice(1))).join(', ');
 /** The studio's promise for requests, the same for every plan. */
 export const STUDIO_DELAY = 'Une demande à la fois, traitée sous 48 h ouvrables';
 

@@ -1,7 +1,7 @@
 // The configurator (/commander), step by step. The page works without this script (all steps visible);
 // with it, one step shows at a time, each step is checked with the same rules as the server
 // (validateOrder from src/lib/order.ts), and the summary, the mini preview and the phone bar follow every answer.
-import { PLANS, THEMES, HEROES, SHAPES, MOODS, SUBSCRIPTION, euro, deposit, balance, isPlan, type PlanId } from '../lib/pricing.ts';
+import { PLANS, THEMES, HEROES, SHAPES, MOODS, SUBSCRIPTION, SUBSCRIPTIONS, selfSentence, euro, deposit, balance, isPlan, type PlanId } from '../lib/pricing.ts';
 import { validateOrder, defaultLayout, inspectLogo, checkLogo, normalizeHex, ALWAYS_PAGES, ORDER_STEPS, type OrderError } from '../lib/order.ts';
 
 const NB = ' ';
@@ -414,14 +414,9 @@ function init(form: HTMLFormElement) {
     drop.addEventListener('drop', () => { depth = 0; drop.classList.remove('is-over'); });
   }
 
-  // ---------- Tranquillité: the option of step 1 and the switch of the summary are the same answer ----------
-  const sub = $<HTMLInputElement>('input[data-sub]');
-  const mirror = $<HTMLInputElement>('input[data-sub-mirror]');
-  mirror?.addEventListener('change', () => {
-    if (sub) sub.checked = mirror.checked;
-    update();
-    announce(mirror.checked ? `${SUBSCRIPTION.name} ajoutée à votre commande.` : `${SUBSCRIPTION.name} retirée.`);
-  });
+  // ---------- Tranquillité: paid by month or by year, the plan sets the price ----------
+  const billing = () => (radio('billing') === 'an' ? 'an' : 'mois');
+  $$<HTMLInputElement>('input[name="billing"]', document).forEach((r) => r.addEventListener('change', () => update()));
 
   // ---------- summary and mini preview ----------
   const setAll = (sel: string, text: string) => $$(sel, document).forEach((e) => (e.textContent = text));
@@ -446,12 +441,18 @@ function init(form: HTMLFormElement) {
     const langs = checked('languages').map((l) => LANG_SHORT[l] || l);
     setAll('[data-sum-langs]', langs.length ? langs.join(', ') : 'aucune langue');
 
-    const withSub = !!sub?.checked;
-    if (mirror) mirror.checked = withSub;
-    const monthly = `${euro(SUBSCRIPTION.monthly)}${NB}/${NB}mois`;
-    setAll('[data-sum-subline]', withSub ? `Avec ${SUBSCRIPTION.name}, ${monthly} dès la mise en ligne, sans engagement` : `Sans l'option ${SUBSCRIPTION.name}`);
+    const sub = SUBSCRIPTIONS[plan];
+    const perMonth = `${euro(sub.monthly)}${NB}/${NB}mois`;
+    const perYear = `${euro(sub.yearly)}${NB}/${NB}an`;
+    const chosen = billing() === 'an' ? perYear : perMonth;
+    setAll('[data-sub-month]', euro(sub.monthly));
+    setAll('[data-sub-year]', euro(sub.yearly));
+    setAll('[data-sub-self]', selfSentence(plan));
+    setAll('[data-sum-sub-plan]', p.name);
+    setAll('[data-sum-sub-price]', chosen);
+    setAll('[data-sum-subline]', `Puis ${SUBSCRIPTION.name} ${p.name}, ${chosen} dès la mise en ligne`);
     // kept short: the bar is one line on a 375 px phone
-    setAll('[data-sum-barline]', withSub ? `+ ${SUBSCRIPTION.name}, ${monthly}` : 'Rien à payer aujourd\'hui');
+    setAll('[data-sum-barline]', `puis ${chosen}`);
 
     // the mini preview follows the theme, the structure and the colours
     const mini = $('[data-mini]', document);
@@ -571,7 +572,6 @@ function init(form: HTMLFormElement) {
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* nothing kept */ }
     start = 1;
   }
-  if (sub && mirror) mirror.checked = sub.checked;
   update();
   show(start, { focus: false });
   if (params.get('erreur') && start > 1) check(start, true);

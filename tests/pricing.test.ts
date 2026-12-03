@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PLANS, SUBSCRIPTIONS, BILLINGS, isBilling, subscriptionPrice, monthlyEquivalent, upgradeQuote, type PlanId,
+  PLANS, SUBSCRIPTIONS, BILLINGS, isBilling, selfSentence, subscriptionPrice, monthlyEquivalent, upgradeQuote, type PlanId,
 } from '../src/lib/pricing.ts';
 
 const plans = Object.keys(PLANS) as PlanId[];
@@ -53,4 +53,9 @@ test('billing values', () => {
 test('the offers no longer promise an administration space the client does not get', () => {
   const all = plans.flatMap((p) => PLANS[p].features).join(' | ');
   assert.doesNotMatch(all, /administration/i);
+});
+
+test('the list of what the client edits reads as a sentence, acronyms kept', () => {
+  assert.equal(selfSentence('quartz'), 'annonce, horaires, coordonnées');
+  assert.match(selfSentence('diamant'), /, FAQ, avis, boutique$/);
 });
