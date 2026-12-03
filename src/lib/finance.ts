@@ -2,7 +2,7 @@
 // Pure functions: the pages run the queries, pass the rows and "now", then only display.
 // Amounts are in cents, dates in epoch ms, months are keys "YYYY-MM" in the studio's time zone.
 // Tested in tests/finance.test.ts. The .ts extension lets `node --test` load this file without Astro.
-import { PLANS, SUBSCRIPTION } from './pricing.ts';
+import { PLANS, SUBSCRIPTIONS, isPlan, type PlanId } from './pricing.ts';
 
 export const STUDIO_TZ = 'Europe/Brussels';
 
@@ -23,6 +23,8 @@ export interface ProjectRow {
   status?: string | null;
   site_price?: number | null;
   monthly_price?: number | null;
+  /** mois | an: how the subscription is billed */
+  billing?: string | null;
   sub_status?: string | null;
   sub_started_at?: number | null;
   sub_ended_at?: number | null;
@@ -163,9 +165,15 @@ export function oneTimeTotals(payments: readonly PaymentRow[], nowMs: number, ti
 
 // ---------- Tranquillité (recurring) ----------
 
-/** The project's monthly price: the one saved at order time, or the current Tranquillité price. */
-export const monthlyPriceOf = (p: Pick<ProjectRow, 'monthly_price'>, fallback = SUBSCRIPTION.monthly) =>
-  cents(p.monthly_price) > 0 ? cents(p.monthly_price) : fallback;
+const planOf = (p: Pick<ProjectRow, 'plan'>): PlanId => (p.plan && isPlan(p.plan) ? p.plan : 'opale');
+
+/** The project's monthly price: the one saved at order time, or today's price of its plan (Opale when unknown). */
+export const monthlyPriceOf = (p: Pick<ProjectRow, 'monthly_price' | 'plan'>) =>
+  cents(p.monthly_price) > 0 ? cents(p.monthly_price) : SUBSCRIPTIONS[planOf(p)].monthly;
+
+/** What the subscription brings per month: a yearly one is 10 months paid over 12, so a twelfth of ten months. */
+export const recurringMonthlyOf = (p: Pick<ProjectRow, 'monthly_price' | 'plan' | 'billing'>) =>
+  p.billing === 'an' ? Math.round((monthlyPriceOf(p) * 10) / 12) : monthlyPriceOf(p);
 
 export interface RecurringTotals {
   /** monthly recurring revenue of the active subscriptions */
@@ -185,13 +193,13 @@ export interface RecurringTotals {
 }
 
 export function recurringTotals(projects: readonly ProjectRow[], payments: readonly PaymentRow[], nowMs: number,
-  timeZone = STUDIO_TZ, fallbackMonthly = SUBSCRIPTION.monthly): RecurringTotals {
+  timeZone = STUDIO_TZ): RecurringTotals {
   const cur = monthKey(nowMs, timeZone);
   const out: RecurringTotals = { mrr: 0, arr: 0, active: 0, cancelling: 0, unpaid: 0, collected: 0, collectedThisMonth: 0 };
   for (const p of projects) {
     if (isActiveSub(p.sub_status)) {
       out.active++;
-      out.mrr += monthlyPriceOf(p, fallbackMonthly);
+      out.mrr += recurringMonthlyOf(p);
       if (p.sub_status === 'resiliation_prevue') out.cancelling++;
     } else if (p.sub_status === 'impaye') out.unpaid++;
   }
@@ -326,7 +334,7 @@ export interface RatePoint {
 
 /** Active subscription rate (and MRR) at the end of each of the last `months` months, oldest first. */
 export function subscriptionRateSeries(projects: readonly ProjectRow[], months: number, nowMs: number,
-  timeZone = STUDIO_TZ, fallbackMonthly = SUBSCRIPTION.monthly): RatePoint[] {
+  timeZone = STUDIO_TZ): RatePoint[] {
   const keys = lastMonths(months, nowMs, timeZone);
   const prepared = projects.map((p) => {
     const d = deliveredAtOf(p);
@@ -335,7 +343,7 @@ export function subscriptionRateSeries(projects: readonly ProjectRow[], months: 
       delivered: d == null ? null : monthKey(d, timeZone),
       start: s ? monthKey(s.start, timeZone) : null,
       end: s && s.end != null ? monthKey(s.end, timeZone) : null,
-      price: monthlyPriceOf(p, fallbackMonthly),
+      price: recurringMonthlyOf(p),
     };
   });
   return keys.map((k) => {

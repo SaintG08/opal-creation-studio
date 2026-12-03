@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {
   monthKey, shiftMonth, lastMonths, monthStart, monthLabel, addMonths, nextPeriodEnd,
   oneTimeTotals, recurringTotals, subscriptionRate, monthlySeries, tierBreakdown,
-  subscriptionRateSeries, subscriptionInterval, deliveredAtOf, monthlyPriceOf, isActiveSub, financeOverview,
+  subscriptionRateSeries, subscriptionInterval, deliveredAtOf, monthlyPriceOf, recurringMonthlyOf, isActiveSub, financeOverview,
   type PaymentRow, type ProjectRow,
 } from '../src/lib/finance.ts';
-import { SUBSCRIPTION, PLANS } from '../src/lib/pricing.ts';
+import { SUBSCRIPTIONS, PLANS } from '../src/lib/pricing.ts';
 
 // a fixed "now": 15 November 2026, 12:00 in Brussels (11:00 UTC)
 const NOW = Date.UTC(2026, 10, 15, 11, 0, 0);
@@ -96,10 +96,11 @@ test('one-time totals ignore subscriptions and cancelled payments, and survive b
   assert.deepEqual(t, { paid: 1000, paidCount: 2, thisMonth: 1000, lastMonth: 0, pending: 0, pendingCount: 0 });
 });
 
-test('recurring: MRR from each project price, fallback to the Tranquillité price', () => {
+test("recurring: MRR from each project price, fallback to the plan's subscription", () => {
   assert.equal(monthlyPriceOf({ monthly_price: 12000 }), 12000);
-  assert.equal(monthlyPriceOf({ monthly_price: 0 }), SUBSCRIPTION.monthly);
-  assert.equal(monthlyPriceOf({ monthly_price: null }), SUBSCRIPTION.monthly);
+  assert.equal(monthlyPriceOf({ monthly_price: 0 }), SUBSCRIPTIONS.opale.monthly);
+  assert.equal(monthlyPriceOf({ monthly_price: null, plan: 'quartz' }), SUBSCRIPTIONS.quartz.monthly);
+  assert.equal(monthlyPriceOf({ monthly_price: null, plan: 'inconnu' }), SUBSCRIPTIONS.opale.monthly);
   const r = recurringTotals(projects, payments, NOW);
   // b (100 €) + c (120 €, cancelling but still paid for); h is unpaid, e is cancelled
   assert.equal(r.mrr, 10000 + 12000);
@@ -182,7 +183,7 @@ test('subscription rate series: subscribers and delivered sites at the end of ea
   assert.deepEqual([by['2026-03'].delivered, by['2026-03'].active], [2, 2]);
   // Aug 2026: c, e, h subscribed; f online without subscription
   assert.deepEqual([by['2026-08'].delivered, by['2026-08'].active], [4, 3]);
-  assert.equal(by['2026-08'].mrr, 12000 + SUBSCRIPTION.monthly + SUBSCRIPTION.monthly);
+  assert.equal(by['2026-08'].mrr, 12000 + monthlyPriceOf(projects.find((p) => p.id === 'e')!) + monthlyPriceOf(projects.find((p) => p.id === 'h')!));
   // Sep 2026: e has ended
   assert.deepEqual([by['2026-09'].delivered, by['2026-09'].active], [4, 2]);
   // Oct 2026: b goes online and subscribes
@@ -202,4 +203,19 @@ test('overview bundles the three blocks', () => {
   assert.equal(o.oneTime.thisMonth, 24500);
   assert.equal(o.recurring.mrr, 22000);
   assert.equal(o.rate.delivered, 5);
+});
+
+test('yearly subscriptions count for a twelfth of ten months in MRR', () => {
+  assert.equal(recurringMonthlyOf({ monthly_price: 15000, billing: 'an' }), 12500);
+  assert.equal(recurringMonthlyOf({ monthly_price: 4900, billing: 'mois' }), 4900);
+  assert.equal(recurringMonthlyOf({ monthly_price: null, plan: 'diamant', billing: 'an' }), 12500);
+  // an older price saved on the project still wins over today's grid
+  assert.equal(recurringMonthlyOf({ monthly_price: 14900, plan: 'opale' }), 14900);
+  const two: ProjectRow[] = [
+    { id: 'y', plan: 'diamant', billing: 'an', monthly_price: 15000, sub_status: 'actif', status: 'livre' },
+    { id: 'm', plan: 'quartz', billing: 'mois', monthly_price: 4900, sub_status: 'actif', status: 'livre' },
+  ];
+  const r = recurringTotals(two, [], NOW);
+  assert.equal(r.mrr, 12500 + 4900);
+  assert.equal(r.arr, r.mrr * 12);
 });

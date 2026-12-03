@@ -20,7 +20,7 @@ await expireSubscriptions(env);
 const nowMs = Date.now();
 const [payments, projects, recent] = await Promise.all([
   all<PaymentRow>(env, 'SELECT project_id, kind, amount, status, created_at, paid_at FROM payments'),
-  all<ProjectRow>(env, `SELECT id, plan, status, site_price, monthly_price, sub_status, sub_started_at, sub_ended_at, delivered_at, created_at, updated_at
+  all<ProjectRow>(env, `SELECT id, plan, status, site_price, monthly_price, billing, sub_status, sub_started_at, sub_ended_at, delivered_at, created_at, updated_at
     FROM projects WHERE status != 'brouillon'`),
   all<any>(env, `SELECT payments.id, payments.kind, payments.amount, payments.paid_at, payments.receipt_no, projects.id AS pid, clients.company, clients.name
     FROM payments JOIN projects ON projects.id = payments.project_id JOIN clients ON clients.id = projects.client_id
