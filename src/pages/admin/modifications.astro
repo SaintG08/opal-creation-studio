@@ -1,0 +1,221 @@
+---
+// The clients' content changes (spec §8.1, §11): what waits for the founder (oldest first), what clients
+// published directly in the last 30 days (with « Annuler »), and the publications that failed.
+import Console from '../../layouts/Console.astro';
+import './_styles/admin.css';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
+import { getEnv } from '../../lib/env';
+import { all } from '../../lib/db';
+import { ago } from '../../lib/clientData';
+import { listPhotos } from '../../lib/siteContent';
+import { changeLabel, isPhotoPath, isEditable } from '../../lib/changeView';
+import { Check, X, Undo2, PencilLine, TriangleAlert, ExternalLink, Zap, Inbox, Laptop } from '@lucide/astro';
+export const prerender = false;
+
+const NB = ' ';
+const env = getEnv(Astro.locals);
+const DAY = 86_400_000;
+const since = Date.now() - 30 * DAY;
+const q = `SELECT content_changes.*, projects.plan, clients.company, clients.name FROM content_changes
+  JOIN projects ON projects.id = content_changes.project_id LEFT JOIN clients ON clients.id = projects.client_id`;
+const [pending, direct, failed, local] = await Promise.all([
+  all<any>(env, `${q} WHERE content_changes.status = 'en_attente' AND content_changes.fast = 0 ORDER BY content_changes.created_at`),
+  all<any>(env, `${q} WHERE content_changes.fast = 1 AND content_changes.created_at > ? ORDER BY content_changes.created_at DESC LIMIT 60`, since),
+  all<any>(env, `SELECT publications.*, clients.company, clients.name FROM publications JOIN projects ON projects.id = publications.project_id
+    LEFT JOIN clients ON clients.id = projects.client_id WHERE publications.status = 'echec' AND publications.created_at > ? ORDER BY publications.created_at DESC LIMIT 20`, since),
+  all<any>(env, "SELECT COUNT(*) AS n FROM publications WHERE status = 'local'"),
+]);
+const toRun = Number(local[0]?.n || 0);
+
+const parse = (s: unknown): { path: string; before: unknown; after: unknown }[] => {
+  try { const v = JSON.parse(String(s || '[]')); return Array.isArray(v) ? v : []; } catch { return []; }
+};
+// each project's stored photos: a photo name in the content is the file name without its extension
+const photoFiles = new Map<string, string[]>();
+for (const pid of new Set([...pending, ...direct].map((c) => c.project_id as string))) {
+  photoFiles.set(pid, await listPhotos(env, pid).catch(() => []));
+}
+const photoUrl = (pid: string, ref: unknown) => {
+  if (typeof ref !== 'string' || !ref) return null;
+  const file = (photoFiles.get(pid) || []).find((n) => n.replace(/\.[^.]+$/, '') === ref);
+  return file ? `/api/admin/modifications?project=${encodeURIComponent(pid)}&name=${encodeURIComponent(file)}` : null;
+};
+/** A value as lines a person reads: « titre (fr) : Bonjour » for an item, the text itself otherwise. */
+const lines = (v: unknown, prefix = ''): string[] => {
+  if (v === undefined || v === null || v === '') return [];
+  if (typeof v !== 'object') return [`${prefix}${typeof v === 'boolean' ? (v ? 'oui' : 'non') : String(v)}`];
+  return Object.entries(v as Record<string, unknown>).flatMap(([k, x]) =>
+    lines(x, `${prefix}${/^\d+$/.test(k) ? `${Number(k) + 1}. ` : `${k}${NB}: `}`));
+};
+const who = (c: any) => c.company || c.name || 'Client';
+const sections = (changes: { path: string }[]) => [...new Set(changes.map((c) => changeLabel(c.path).split(' · ')[0]))].join(', ');
+const DIRECT: Record<string, [string, string]> = {
+  validee: ['En ligne', 'badge-ok'], publiee: ['En ligne', 'badge-ok'], annulee: ['Annulée', 'badge-off'], en_attente: ['En cours', 'badge-progress'],
+};
+---
+<Console area="admin" title="Modifications" heading="Modifications" lead="Ce que vos clients changent eux-mêmes dans leur site : à valider, publié directement, publications en échec." wide>
+  {toRun > 0 && (
+    <p class="note mb-5 flex items-start gap-2"><Laptop class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{toRun} publication{toRun > 1 ? 's' : ''} à lancer depuis le PC (pas de jeton GitHub){NB}: <code class="font-mono text-[13px]">npm run site -- publish</code></span></p>
+  )}
+
+  <section aria-labelledby="pending-title">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h2 id="pending-title" class="flex items-center gap-2 text-[15px] font-semibold"><Inbox class="size-4" aria-hidden="true" />À valider</h2>
+      <span class="badge badge-neutral num">{pending.length}</span>
+    </div>
+    {pending.length === 0 && (
+      <div class="card-muted empty">
+        <span class="empty-icon"><Check class="size-6" aria-hidden="true" /></span>
+        <p class="empty-title">Rien à valider</p>
+        <p class="empty-text">Les prix, textes, photos et coordonnées que vos clients changent arrivent ici avant d'être publiés.</p>
+      </div>
+    )}
+    <div class="grid grid-cols-1 gap-3">
+      {pending.map((c) => {
+        const changes = parse(c.changes);
+        const editable = changes.some((x) => isEditable(x.after));
+        return (
+          <article class="card" aria-labelledby={`p-${c.id}`}>
+            <div class="card-body">
+              <div class="flex flex-wrap items-center gap-2">
+                {c.plan && <StatusBadge kind="plan" value={c.plan} />}
+                <span class="text-[12px] text-muted">Envoyée {ago(c.created_at)}</span>
+              </div>
+              <h3 id={`p-${c.id}`} class="mt-2 text-[15px] font-semibold">
+                <a class="hover:underline" href={`/admin/clients/${c.project_id}`}>{who(c)}</a>
+                <span class="font-normal text-ink-2"> · {sections(changes)}</span>
+              </h3>
+              <ol class="mt-4 grid gap-3">
+                {changes.map((x) => (
+                  <li class="rounded-xl border border-line-2 p-3">
+                    <p class="text-[13px] font-medium">{changeLabel(x.path)}</p>
+                    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                      {[['Avant', x.before], ['Après', x.after]].map(([label, v]) => {
+                        const img = isPhotoPath(x.path) ? photoUrl(c.project_id, v) : null;
+                        const text = lines(v);
+                        return (
+                          <div class="min-w-0">
+                            <p class="text-[11.5px] font-medium uppercase tracking-wide text-muted">{label}</p>
+                            {img && <img src={img} alt="" class="mt-1 h-24 w-36 rounded-lg object-cover" loading="lazy" />}
+                            {text.length === 0
+                              ? <p class="mt-1 text-[13.5px] text-muted">{label === 'Avant' ? '(absent)' : '(retiré)'}</p>
+                              : <div class="mt-1 text-[13.5px] break-words whitespace-pre-line">{text.join('\n')}</div>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div class="card-foot justify-start">
+              <form method="POST" action="/api/admin/modifications"><input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="valider" /><button class="btn btn-primary btn-sm" type="submit"><Check class="size-3.5" aria-hidden="true" />Valider et publier</button></form>
+              {editable && (
+                <details class="w-full">
+                  <summary class="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink"><PencilLine class="size-3.5" aria-hidden="true" />Corriger puis publier</summary>
+                  <form method="POST" action="/api/admin/modifications" class="mt-2 grid gap-3">
+                    <input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="corriger" />
+                    {changes.map((x, i) => isEditable(x.after) && (
+                      <div class="field">
+                        <label class="label" for={`e-${c.id}-${i}`}>{changeLabel(x.path)}</label>
+                        {typeof x.after === 'string' && x.after.length > 80
+                          ? <textarea class="textarea" id={`e-${c.id}-${i}`} name={`after.${i}`} rows="3">{x.after}</textarea>
+                          : <input class="input" id={`e-${c.id}-${i}`} name={`after.${i}`} value={String(x.after)} inputmode={typeof x.after === 'number' ? 'decimal' : undefined} />}
+                      </div>
+                    ))}
+                    <p class="hint">Les autres langues sont traduites à la publication.</p>
+                    <button class="btn btn-secondary btn-sm w-fit" type="submit"><Check class="size-3.5" aria-hidden="true" />Corriger puis publier</button>
+                  </form>
+                </details>
+              )}
+              <details class="w-full">
+                <summary class="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink"><X class="size-3.5" aria-hidden="true" />Refuser</summary>
+                <form method="POST" action="/api/admin/modifications" class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="refuser" />
+                  <div class="field min-w-0 flex-1">
+                    <label class="label" for={`r-${c.id}`}>Motif, envoyé au client</label>
+                    <input class="input" id={`r-${c.id}`} name="reason" required maxlength="1000" placeholder={`Ex.${NB}: la photo est floue, envoyez-en une autre`} />
+                  </div>
+                  <button class="btn btn-danger btn-sm shrink-0" type="submit">Refuser</button>
+                </form>
+              </details>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="mt-10" aria-labelledby="direct-title">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h2 id="direct-title" class="flex items-center gap-2 text-[15px] font-semibold"><Zap class="size-4" aria-hidden="true" />Publié directement</h2>
+      <span class="badge badge-neutral num">{direct.filter((c) => c.status !== 'annulee').length}</span>
+      <span class="text-[12.5px] text-muted">Annonce, horaires, disponibilités · 30 derniers jours</span>
+    </div>
+    {direct.length === 0 && <p class="card-muted p-4 text-[13.5px] text-muted">Aucune publication directe ces 30 derniers jours.</p>}
+    <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      {direct.map((c) => {
+        const changes = parse(c.changes);
+        const [label, tone] = DIRECT[c.status] || [c.status, 'badge-neutral'];
+        return (
+          <article class="card-flat" aria-labelledby={`d-${c.id}`}>
+            <div class="card-body">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class={`badge ${tone}`}>{label}</span>
+                <span class="text-[12px] text-muted">{ago(c.created_at)}</span>
+              </div>
+              <h3 id={`d-${c.id}`} class="mt-2 text-[15px] font-semibold">
+                <a class="hover:underline" href={`/admin/clients/${c.project_id}`}>{who(c)}</a>
+                <span class="font-normal text-ink-2"> · {sections(changes)}</span>
+              </h3>
+              <details class="mt-2">
+                <summary class="inline-flex min-h-11 items-center text-[13px] font-medium text-ink-2 hover:text-ink">Voir l'avant / après ({changes.length})</summary>
+                <ul class="grid gap-2 text-[13px]">
+                  {changes.map((x) => (
+                    <li class="rounded-lg bg-mist p-2.5">
+                      <p class="font-medium">{changeLabel(x.path)}</p>
+                      <p class="mt-0.5 break-words text-muted"><span class="line-through">{lines(x.before).join(' · ') || '(vide)'}</span> → <span class="text-ink">{lines(x.after).join(' · ') || '(vide)'}</span></p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </div>
+            {(c.status === 'validee' || c.status === 'publiee') && (
+              <form method="POST" action="/api/admin/modifications" class="card-foot justify-start"
+                data-confirm="Annuler cette modification ?" data-confirm-text="La version précédente est republiée sur le site du client." data-confirm-ok="Annuler la modification">
+                <input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="annuler" />
+                <button class="btn btn-secondary btn-sm" type="submit"><Undo2 class="size-3.5" aria-hidden="true" />Annuler</button>
+              </form>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="mt-10" aria-labelledby="failed-title">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <h2 id="failed-title" class="flex items-center gap-2 text-[15px] font-semibold"><TriangleAlert class="size-4" aria-hidden="true" />Publications en échec</h2>
+      <span class="badge badge-neutral num">{failed.length}</span>
+    </div>
+    {failed.length === 0 && <p class="card-muted p-4 text-[13.5px] text-muted">Aucun échec ces 30 derniers jours.</p>}
+    <div class="grid grid-cols-1 gap-3">
+      {failed.map((p) => (
+        <article class="card-flat border-pink" aria-labelledby={`f-${p.id}`}>
+          <div class="card-body">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="badge badge-alert">Échec</span>
+              <span class="text-[12px] text-muted">{p.mode === 'offline' ? 'Mise hors ligne' : `Version ${p.version ?? '?'}`} · {ago(p.created_at)}</span>
+            </div>
+            <h3 id={`f-${p.id}`} class="mt-2 text-[15px] font-semibold"><a class="hover:underline" href={`/admin/clients/${p.project_id}`}>{who(p)}</a></h3>
+            {p.error && <pre class="mt-2 max-h-40 overflow-auto rounded-lg bg-mist p-2.5 font-mono text-[12px] whitespace-pre-wrap">{p.error}</pre>}
+          </div>
+          <div class="card-foot justify-start">
+            {p.run_url && <a class="btn btn-secondary btn-sm" href={p.run_url} target="_blank" rel="noopener"><ExternalLink class="size-3.5" aria-hidden="true" />Journal GitHub</a>}
+            <form method="POST" action="/api/admin/modifications"><input type="hidden" name="project" value={p.project_id} /><input type="hidden" name="action" value={p.mode === 'offline' ? 'hors_ligne' : 'en_ligne'} /><button class="btn btn-ghost btn-sm" type="submit">Relancer</button></form>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+</Console>

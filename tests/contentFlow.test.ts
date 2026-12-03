@@ -103,3 +103,46 @@ test('no active subscription, no edit; a section outside the plan is refused', a
   assert.equal(quartz.ok, false);
   assert.ok(quartz.errors.some((e: any) => e.field === 'section'));
 });
+
+test('a pending changeset is a « publication » task in Production, closed when the studio decides', async () => {
+  const e = env; // ensureSchema runs once per process: same fake database, another project
+  await ensureSchema(e);
+  await run(e, "INSERT INTO clients (id, email, name, company, created_at) VALUES ('c_t', 'client-t@test.example', 'Cli', 'Atelier T', 1)");
+  await run(e, "INSERT INTO projects (id, client_id, plan, status, sub_status, created_at, updated_at) VALUES ('pr_t', 'c_t', 'opale', 'livre', 'actif', 1, 1)");
+  await saveContent(e, 'pr_t', { slug: 'atelier-t', site: SITE, expected: null, by: 'studio' });
+  const p = { id: 'pr_t', plan: 'opale', sub_status: 'actif' };
+  const tasks = () => all<any>(e, "SELECT * FROM tasks WHERE kind = 'publication' AND project_id = 'pr_t' ORDER BY created_at, rowid");
+
+  // a fast change opens no publication task
+  await submitChanges(e, p, 'hours', { ...readSection(SITE, 'hours', 'fr'), mon: '10:00-18:00' }, 'fr', 1);
+  assert.equal((await tasks()).length, 0);
+
+  // first slow edit: one open task; a second edit completes the same changeset, still one task
+  await submitChanges(e, p, 'texts', { ...readSection(SITE, 'texts', 'fr'), hero_title: 'Salut' }, 'fr', 2);
+  await submitChanges(e, p, 'texts', { ...readSection(SITE, 'texts', 'fr'), hero_title: 'Salut', hero_text: 'Neuf' }, 'fr', 2);
+  let list = await tasks();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].stage, 'validation');
+  assert.equal(list[0].status, 'en_attente');
+  assert.equal(list[0].title, 'Modification du contenu');
+  const ch = await one<any>(e, "SELECT id FROM content_changes WHERE status = 'en_attente' AND project_id = 'pr_t'");
+  assert.equal(JSON.parse(list[0].payload).change, ch.id);
+
+  // validated: the task is closed
+  await approveChange(e, ch.id, 'studio');
+  list = await tasks();
+  assert.equal(list[0].status, 'fait');
+
+  // a refused changeset closes its own task too
+  const v3 = (await getContent(e, 'pr_t'))!;
+  await submitChanges(e, p, 'texts', { ...readSection(v3.site, 'texts', 'fr'), hero_title: 'Autre' }, 'fr', v3.version);
+  const ch2 = await one<any>(e, "SELECT id FROM content_changes WHERE status = 'en_attente' AND project_id = 'pr_t'");
+  await refuseChange(e, ch2.id, 'Le titre est trop long.');
+  assert.deepEqual((await tasks()).map((t) => t.status), ['fait', 'fait']);
+
+  // a changeset the client undoes entirely closes its task
+  const v = (await getContent(e, 'pr_t'))!;
+  await submitChanges(e, p, 'texts', { ...readSection(v.site, 'texts', 'fr'), hero_title: 'Encore' }, 'fr', v.version);
+  await submitChanges(e, p, 'texts', { ...readSection(v.site, 'texts', 'fr') }, 'fr', v.version);
+  assert.deepEqual((await tasks()).map((t) => t.status), ['fait', 'fait', 'fait']);
+});

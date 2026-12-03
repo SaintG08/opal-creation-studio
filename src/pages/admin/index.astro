@@ -12,7 +12,7 @@ import { STEPS, stepIndex, PAY_LABEL, expireSubscriptions } from '../../lib/work
 import { financeOverview, monthlySeries, subscriptionRateSeries, type PaymentRow, type ProjectRow } from '../../lib/finance';
 import { mergeSeries, euroFull, percent, COLORS } from './_lib/charts';
 import { ago } from '../../lib/clientData';
-import { ArrowRight, Hammer, Inbox, Mail, Bot, TrendingUp, Repeat, CalendarRange, Gauge, ChartLine, Sparkles, Eraser } from '@lucide/astro';
+import { ArrowRight, Hammer, Inbox, PencilLine, Mail, Bot, TrendingUp, Repeat, CalendarRange, Gauge, ChartLine, Sparkles, Eraser } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
@@ -31,15 +31,16 @@ const [payments, projects, waitingPay, events, latest, counts] = await Promise.a
     FROM projects JOIN clients ON clients.id = projects.client_id LEFT JOIN agents ON agents.id = projects.agent_id
     WHERE projects.status != 'brouillon' ORDER BY projects.created_at DESC LIMIT 6`),
   Promise.all([
-    one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE stage = 'validation' AND status = 'en_attente'"),
+    one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE stage = 'validation' AND status = 'en_attente' AND kind != 'publication'"),
     one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE kind = 'modification' AND stage IN ('agents', 'validation')"),
     one<any>(env, "SELECT COUNT(*) AS n FROM messages WHERE status = 'nouveau' AND category IN ('question', 'plainte')"),
     one<any>(env, "SELECT COUNT(*) AS n FROM tasks WHERE stage = 'agents' AND (agent_id IS NULL OR agent_id = '')"),
+    one<any>(env, "SELECT COUNT(*) AS n FROM content_changes WHERE status = 'en_attente' AND fast = 0"),
   ]),
 ]);
 const o = financeOverview(projects, payments, nowMs);
 const rows = mergeSeries(monthlySeries(payments, 6, nowMs), subscriptionRateSeries(projects, 6, nowMs));
-const [toValidate, openTickets, newMessages, freeJobs] = counts.map((c) => c?.n || 0);
+const [toValidate, openTickets, newMessages, freeJobs, contentChanges] = counts.map((c) => c?.n || 0);
 
 const pipeline = STEPS.map((s, i) => ({ s, n: projects.filter((p) => stepIndex(String(p.status)) === i).length }));
 const pipeMax = Math.max(1, ...pipeline.map((x) => x.n));
@@ -49,6 +50,7 @@ const s = (n: number) => (n > 1 ? 's' : '');
 
 const shortcuts = [
   { href: '/admin/production', icon: Hammer, n: toValidate, one: 'à valider', many: 'à valider', d: 'Avant l\'envoi au client' },
+  { href: '/admin/modifications', icon: PencilLine, n: contentChanges, one: 'modification client', many: 'modifications clients', d: 'Contenu à relire avant publication' },
   { href: '/admin/demandes', icon: Inbox, n: openTickets, one: 'demande ouverte', many: 'demandes ouvertes', d: `${SUBSCRIPTION.name}, sous 48 h ouvrables` },
   { href: '/admin/messages', icon: Mail, n: newMessages, one: 'nouveau message', many: 'nouveaux messages', d: 'Questions et problèmes' },
   { href: '/admin/agents', icon: Bot, n: freeJobs, one: 'tâche sans agent', many: 'tâches sans agent', d: 'File commune des agents' },
@@ -88,7 +90,7 @@ const shortcuts = [
     </div>
   </section>
 
-  <nav aria-label="À traiter" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  <nav aria-label="À traiter" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
     {shortcuts.map((x) => (
       <a href={x.href} class="card-flat card-link group flex min-h-[4.5rem] items-center gap-3.5 p-4">
         <span class:list={['grid size-10 shrink-0 place-items-center rounded-xl', x.n ? 'bg-lavender-soft text-lavender-ink' : 'bg-mist text-muted']}><x.icon class="size-[18px]" aria-hidden="true" /></span>

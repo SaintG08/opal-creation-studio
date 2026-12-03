@@ -64,6 +64,16 @@ async function insertChange(env: Env, projectId: string, baseVersion: number, ch
   return id;
 }
 
+/** A changeset waiting for the studio is also a Production task (kind « publication »), so the founder and the agents see it. */
+const openTask = (env: Env, projectId: string, changeId: string, summary: string) =>
+  run(env, `INSERT INTO tasks (id, project_id, kind, stage, lane, status, title, summary, agent, payload, created_at, updated_at)
+    VALUES (?, ?, 'publication', 'validation', 'normal', 'en_attente', 'Modification du contenu', ?, '', ?, ?, ?)`,
+  uid('t_'), projectId, summary, JSON.stringify({ change: changeId }), now(), now());
+
+/** The changeset is decided (validated, refused, withdrawn): its Production task is closed. */
+const closeTask = (env: Env, changeId: string) =>
+  run(env, "UPDATE tasks SET status = 'fait', updated_at = ? WHERE kind = 'publication' AND status != 'fait' AND json_extract(payload, '$.change') = ?", now(), changeId);
+
 /** Workers AI in production; in the local test the texts are only marked with their language. */
 function translator(env: Env): Translator {
   if (isDev(env)) return devTranslator;
@@ -107,14 +117,15 @@ export async function submitChanges(
         await run(env, 'UPDATE content_changes SET changes = ?, base_version = ? WHERE id = ?', JSON.stringify(merged), version, ed.pendingId);
       } else {
         await run(env, "UPDATE content_changes SET status = 'annulee', decided_at = ? WHERE id = ?", now(), ed.pendingId);
+        await closeTask(env, ed.pendingId);
       }
       pending = merged.length > 0;
       await event(env, project.id, 'client', `Le client complète sa modification : ${label}`);
     } else {
-      await insertChange(env, project.id, version, slow, false);
+      const id = await insertChange(env, project.id, version, slow, false);
       pending = true;
       await event(env, project.id, 'client', `Le client propose une modification : ${label}`);
-      await adminNote(env, project.id, `Modification à valider — ${client.label}`, `${label}. À relire dans Modifications.`);
+      await openTask(env, project.id, id, `${client.label} — ${label}. À relire dans Modifications.`);
     }
   }
   return { ok: true, published, pending };
@@ -145,6 +156,7 @@ export async function approveChange(env: Env, changeId: string, by: 'auto' | 'st
     const pub = await createPublication(env, ch.project_id, 'publish');
     await run(env, "UPDATE content_changes SET status = 'validee', validated_by = ?, publication_id = ?, changes = ?, decided_at = ? WHERE id = ?",
       by, pub.id, JSON.stringify(changes), now(), changeId);
+    await closeTask(env, changeId);
     if (by === 'studio') await event(env, ch.project_id, 'toi', 'Modification de contenu validée');
     if (failed) {
       const client = await who(env, ch.project_id);
@@ -167,6 +179,7 @@ export async function refuseChange(env: Env, changeId: string, reason: string) {
   if (!ch) throw new Error('Modification introuvable.');
   if (ch.status !== 'en_attente') throw new Error('Cette modification est déjà traitée.');
   await run(env, "UPDATE content_changes SET status = 'refusee', reason = ?, validated_by = 'studio', decided_at = ? WHERE id = ?", why, now(), changeId);
+  await closeTask(env, changeId);
   const client = await who(env, ch.project_id);
   if (client.email) {
     const m = mail.contentRefused(env, why);

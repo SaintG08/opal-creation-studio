@@ -25,7 +25,7 @@ const [toValidate, atWork, agentRows] = await Promise.all([
 const agents = agentRows.map((a) => ({ id: a.id as string, name: a.name as string, kinds: parseKinds(a.kinds) }));
 const KIND: Record<string, [string, string]> = {
   urgent: ['Problème signalé', 'badge-alert'], demande: ['Nouvelle demande', 'badge-wait'], apercu: ['Aperçu', 'badge-progress'],
-  final: ['Site complet', 'badge-info'], livraison: ['Mise en ligne', 'badge-ok'],
+  final: ['Site complet', 'badge-info'], livraison: ['Mise en ligne', 'badge-ok'], publication: ['Contenu client', 'badge-lavender'],
 };
 const VALIDATE: Record<string, string> = {
   demande: 'Accepter et lancer l\'aperçu', apercu: 'Valider et envoyer au client', final: 'Valider et montrer au client', livraison: 'Confirmer la mise en ligne',
@@ -74,7 +74,9 @@ const urgent = toValidate.filter((t) => t.lane === 'urgent').length;
                 {t.result_url && <a href={t.result_url} target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><ExternalLink class="size-3.5" aria-hidden="true" />Ouvrir le résultat</a>}
               </div>
             </div>
-            {t.kind === 'urgent' ? (
+            {t.kind === 'publication' ? (
+              <div class="card-foot justify-start"><a class="btn btn-primary btn-sm" href="/admin/modifications"><Check class="size-3.5" aria-hidden="true" />Relire dans Modifications</a></div>
+            ) : t.kind === 'urgent' ? (
               <form method="POST" action="/api/admin/task" class="card-foot grid grid-cols-1 justify-stretch gap-2">
                 <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="repondre" />
                 <label class="sr-only" for={`reply-${t.id}`}>Votre réponse au client</label>

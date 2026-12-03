@@ -14,7 +14,7 @@ import { KIND_LABEL, parseKinds, projectProgress, type AgentKind } from '../../.
 import { parseLayout, splitColors } from '../../../lib/order';
 import { productionBrief } from '../../../lib/brief';
 import { ago, dateFr } from '../../../lib/clientData';
-import { Check, Copy, Download, ExternalLink, Mail, FileText, Image, ShieldCheck, KeyRound, Bot, Phone, Eye, History, ClipboardList, Wallet } from '@lucide/astro';
+import { Check, Copy, Download, ExternalLink, Globe, Mail, FileText, Image, ShieldCheck, KeyRound, Bot, Phone, Eye, History, ClipboardList, Wallet } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
@@ -32,6 +32,17 @@ const [c, payments, files, events, openTasks, finalTask, agentRows] = await Prom
   one<any>(env, "SELECT * FROM tasks WHERE project_id = ? AND kind = 'final' AND stage = 'agents' ORDER BY created_at DESC", p.id),
   all<any>(env, 'SELECT id, name, role, kinds, active FROM agents ORDER BY active DESC, name COLLATE NOCASE'),
 ]);
+// the client's site content at the studio and its last publication (spec §8.3)
+const [content, lastPub, pendingEdits] = await Promise.all([
+  one<any>(env, 'SELECT version, updated_at, updated_by FROM site_content WHERE project_id = ?', p.id),
+  one<any>(env, 'SELECT * FROM publications WHERE project_id = ? ORDER BY created_at DESC LIMIT 1', p.id),
+  one<any>(env, "SELECT COUNT(*) AS n FROM content_changes WHERE project_id = ? AND status = 'en_attente' AND fast = 0", p.id),
+]);
+const PUB: Record<string, [string, string]> = {
+  a_publier: ['Envoyée à GitHub', 'badge-progress'], local: ['À lancer depuis le PC', 'badge-wait'], en_cours: ['En cours', 'badge-progress'],
+  en_ligne: ['Terminée', 'badge-ok'], echec: ['Échec', 'badge-alert'],
+};
+const isOffline = lastPub?.mode === 'offline' && lastPub?.status !== 'echec';
 const agents = agentRows.map((a) => ({ id: a.id as string, name: a.name as string, role: a.role as string, kinds: parseKinds(a.kinds), active: !!a.active }));
 const activeAgents = agents.filter((a) => a.active);
 const dossierAgent = agents.find((a) => a.id === p.agent_id) || null;
@@ -359,6 +370,31 @@ const SUB_FREE = ['aucun', 'resilie', null, undefined, ''];
           <p class="hint">« À la main » sert aux clients qui paient par virement. Les paiements Stripe activent l'abonnement tout seuls.</p>
         </div>
       </section>
+
+      {content && (
+        <section class="card" aria-labelledby="pub-title">
+          <div class="card-head"><h2 id="pub-title" class="card-title flex items-center gap-2"><Globe class="size-4" aria-hidden="true" />Publication du site</h2></div>
+          <div class="card-body grid gap-3 text-[13.5px]">
+            <p>Contenu en version <span class="num font-semibold">{content.version}</span><span class="text-muted"> · modifié {ago(content.updated_at)}{content.updated_by === 'client' ? ' par le client' : ''}</span></p>
+            {lastPub ? (
+              <div class="flex flex-wrap items-center gap-2">
+                <span>{lastPub.mode === 'offline' ? 'Mise hors ligne' : `Publication de la version ${lastPub.version ?? '?'}`}</span>
+                <span class={`badge ${PUB[lastPub.status]?.[1] || 'badge-neutral'}`}>{PUB[lastPub.status]?.[0] || lastPub.status}</span>
+                <span class="text-[12px] text-muted">{ago(lastPub.created_at)}</span>
+                {lastPub.run_url && <a class="link inline-flex items-center gap-1 text-[13px]" href={lastPub.run_url} target="_blank" rel="noopener">Journal<ExternalLink class="size-3" aria-hidden="true" /></a>}
+              </div>
+            ) : <p class="text-muted">Aucune publication depuis le studio pour l'instant.</p>}
+            {lastPub?.error && <p class="note break-words">{lastPub.error}</p>}
+            {pendingEdits?.n > 0 && <p><a class="link" href="/admin/modifications">{pendingEdits.n === 1 ? 'Une modification du client attend' : `${pendingEdits.n} modifications du client attendent`} votre validation</a></p>}
+            <div class="flex flex-wrap gap-2">
+              {isOffline
+                ? <form method="POST" action="/api/admin/modifications"><input type="hidden" name="project" value={p.id} /><button class="btn btn-primary btn-sm" name="action" value="en_ligne" type="submit">Remettre en ligne</button></form>
+                : <form method="POST" action="/api/admin/modifications" data-confirm="Mettre ce site hors ligne ?" data-confirm-text="Le site est remplacé par une page simple avec le nom et les coordonnées du client. « Remettre en ligne » le republie." data-confirm-ok="Mettre hors ligne"><input type="hidden" name="project" value={p.id} /><button class="btn btn-secondary btn-sm" name="action" value="hors_ligne" type="submit">Mettre hors ligne</button></form>}
+              {!isOffline && <form method="POST" action="/api/admin/modifications"><input type="hidden" name="project" value={p.id} /><button class="btn btn-ghost btn-sm" name="action" value="en_ligne" type="submit">Republier</button></form>}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section class="card" aria-labelledby="access-title">
         <div class="card-head"><h2 id="access-title" class="card-title flex items-center gap-2"><KeyRound class="size-4" aria-hidden="true" />Accès au site livré</h2></div>
