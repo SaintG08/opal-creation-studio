@@ -171,7 +171,7 @@ aujourd'hui (annonce qui commence ou qui s'est terminée hier, disponibilité pa
 | `modification` | Demande d'un abonné Tranquillité, passage à une formule supérieure (« Passage en Diamant »), transfert de domaine | Lien vers la page modifiée | Le client est prévenu |
 | `publication` | Un client a proposé un changement de contenu qui attend la validation | Rien : elle se relit dans **Modifications** | Validée, refusée ou corrigée là-bas, elle se ferme seule |
 
-Le workflow GitHub `publish-site` utilise le jeton d'un agent nommé « Publication » (créé dans `/admin/agents`, secret `OCS_PUBLISH_TOKEN`).
+Le workflow GitHub `publish-site` utilise le jeton du studio (`AGENT_TOKEN`, secret `OCS_PUBLISH_TOKEN`) : il lit le contenu de tous les sites, et `due` refuse les agents nommés.
 
 Une correction demandée depuis **À valider** revient à l'agent qui avait fait le travail.
 

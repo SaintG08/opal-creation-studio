@@ -184,7 +184,7 @@ Dans le dépôt GitHub (Settings → Secrets and variables → Actions) :
 
 | Nom | Type | Valeur |
 |---|---|---|
-| `OCS_PUBLISH_TOKEN` | secret | Le jeton d'un agent « Publication » créé dans `/admin/agents` |
+| `OCS_PUBLISH_TOKEN` | secret | Le jeton du studio (`AGENT_TOKEN`) : la publication doit lire le contenu de tous les sites, ce qu'un agent nommé ne peut pas |
 | `CLOUDFLARE_API_TOKEN` | secret | Un jeton Cloudflare avec « Cloudflare Pages : Edit » sur le compte du studio |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | L'identifiant du compte Cloudflare du studio |
 | `OCS_STUDIO` | variable | L'adresse du studio (par défaut `https://opalcreationstudio.com`) |
