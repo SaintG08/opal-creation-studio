@@ -3,7 +3,7 @@
 import type { APIRoute } from 'astro';
 import { getEnv, isDev, siteUrl } from '../../../lib/env';
 import { uid } from '../../../lib/db';
-import { SUBSCRIPTION, sitePrice, deposit, balance } from '../../../lib/pricing';
+import { subscriptionPrice, sitePrice, deposit, balance, type Billing } from '../../../lib/pricing';
 import { backTo, withMsg } from '../../../lib/back';
 
 export const prerender = false;
@@ -78,8 +78,11 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     const created = now - rnd(2, 420) * DAY;
     const age = (now - created) / DAY;
     const site = sitePrice(plan as any);
-    const subWanted = Math.random() < 0.65 ? 1 : 0;
-    const monthly = subWanted ? SUBSCRIPTION.monthly : 0;
+    // Tranquillité is part of every plan: monthly for most, yearly for some
+    const subWanted = 1;
+    const billing: Billing = Math.random() < 0.3 ? 'an' : 'mois';
+    const monthly = subscriptionPrice(plan as any, 'mois');
+    const period = subscriptionPrice(plan as any, billing);
     const status = age > 60 ? (Math.random() < 0.85 ? 'livre' : pick(['final_pret', 'final_valide', 'en_finalisation']))
       : age > 25 ? pick(['en_finalisation', 'final_pret', 'final_valide', 'mise_en_ligne', 'livre'])
       : age > 8 ? pick(['apercu_pret', 'apercu_valide', 'en_finalisation', 'demande'])
@@ -90,17 +93,17 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       cid, email, name, `${n} (démo)`, '', pick(['Français', 'Nederlands', 'English']), 1, created);
     const past = (s: string[]) => s.includes(status);
     const preview = !past(['demande']) ? `${siteUrl(env)}/apercu/${pid}` : null;
-    const subStatus = status === 'livre' ? (subWanted ? (Math.random() < 0.85 ? 'actif' : pick(['impaye', 'resilie', 'a_activer'])) : 'aucun') : null;
+    const subStatus = status === 'livre' ? (Math.random() < 0.85 ? 'actif' : pick(['impaye', 'resilie', 'a_activer'])) : null;
     const delivered = Math.min(now - 2 * DAY, created + rnd(28, 45) * DAY);
     const subEnd = Math.min(now - DAY, delivered + rnd(90, 200) * DAY);
     add(`INSERT INTO projects (id, client_id, plan, theme, colors, pages, features, languages, objective, deadline, domain, sector, current_site, inspiration,
-         status, preview_url, final_url, live_url, site_price, monthly_price, discount, corrections_used, preview_changes, created_at, updated_at, sub_status, sub_started_at, sub_wanted, delivered_at, sub_ended_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         status, preview_url, final_url, live_url, site_price, monthly_price, billing, discount, corrections_used, preview_changes, created_at, updated_at, sub_status, sub_started_at, sub_wanted, delivered_at, sub_ended_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       pid, cid, plan, theme, pick(['beige et doré', 'noir et blanc', 'vert sauge', '']), JSON.stringify(['Accueil', 'Services ou carte', 'À propos', 'Galerie', 'Contact']),
       JSON.stringify(Math.random() < 0.5 ? ['Prise de rendez-vous en ligne'] : []), JSON.stringify(['Français', 'Nederlands', 'English']),
       'Être trouvé par les clients du quartier et recevoir des demandes en ligne.', 'Dans le mois', '', pick(SECTORS), '', '',
       status, preview, past(['final_pret', 'final_valide', 'mise_en_ligne', 'livre']) ? preview : null, status === 'livre' ? `https://${n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, '')}.example` : null,
-      site, monthly, 0, 0, 0, created, Math.min(now, created + age * 0.7 * DAY), subStatus, status === 'livre' ? delivered : null, subWanted,
+      site, monthly, billing, 0, 0, 0, created, Math.min(now, created + age * 0.7 * DAY), subStatus, status === 'livre' ? delivered : null, subWanted,
       status === 'livre' ? delivered : null, subStatus === 'resilie' ? subEnd : null);
 
     if (past(['en_finalisation', 'final_pret', 'final_valide', 'mise_en_ligne', 'livre'])) paid(pid, 'acompte', deposit(site), created + rnd(3, 8) * DAY);
@@ -109,9 +112,9 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (status === 'final_valide') waiting(pid, 'solde', balance(site), now - rnd(1, 9) * DAY);
     if (status === 'livre' && subWanted && subStatus !== 'a_activer') {
       const end = subStatus === 'resilie' ? subEnd : now;
-      for (let t = delivered; t < end; t += 30 * DAY) paid(pid, 'abonnement', monthly, t);
+      for (let t = delivered; t < end; t += (billing === 'an' ? 365 : 30) * DAY) paid(pid, 'abonnement', period, t);
     }
-    if (status === 'livre' && subStatus === 'a_activer') waiting(pid, 'abonnement', monthly, now - 2 * DAY);
+    if (status === 'livre' && subStatus === 'a_activer') waiting(pid, 'abonnement', period, now - 2 * DAY);
     // modification tickets of the Tranquillité subscribers: some open, some done within 24 h
     if (subStatus === 'actif') for (let k = 0; k < Math.floor(rnd(0, 3)); k++) {
       const [pg, ty, ch] = pick(CHANGES);

@@ -3,8 +3,8 @@ import type { APIRoute } from 'astro';
 import { getEnv, isDev } from '../../../lib/env';
 import { one } from '../../../lib/db';
 import { backTo, withMsg } from '../../../lib/back';
-import { euro, SUBSCRIPTION } from '../../../lib/pricing';
-import { paymentPaid, remindPayment, subscriptionRenewed } from '../../../lib/workflow';
+import { euro } from '../../../lib/pricing';
+import { paymentPaid, remindPayment, subscriptionRenewed, subscriptionTerms } from '../../../lib/workflow';
 
 export const prerender = false;
 
@@ -37,8 +37,9 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (action === 'simulate_month') {
       const p = await one<any>(env, 'SELECT * FROM projects WHERE id = ?', String(f.get('project') || ''));
       if (!p) return go('erreur', 'Commande introuvable.');
-      await subscriptionRenewed(env, p.id, SUBSCRIPTION.monthly, `test-${Date.now()}`);
-      return go('ok', `Mode test : mois de Tranquillité (${euro(SUBSCRIPTION.monthly)}) simulé.`);
+      const t = subscriptionTerms(p);
+      await subscriptionRenewed(env, p.id, t.amount, `test-${Date.now()}`);
+      return go('ok', `Mode test : période de Tranquillité (${euro(t.amount)} par ${t.billing}) simulée.`);
     }
     return go('erreur', 'Action inconnue.');
   } catch (e: any) {

@@ -18,7 +18,7 @@ import type { Env } from './env';
 import { siteUrl } from './env';
 import { one, all, run, uid, now, parseObj } from './db';
 import { mail, sendEmail } from './email';
-import { PLANS, isPlan, deposit, balance, euro, EXTRA_CORRECTION, FREE_CORRECTIONS, SUBSCRIPTION } from './pricing';
+import { PLANS, isPlan, isBilling, deposit, balance, euro, EXTRA_CORRECTION, FREE_CORRECTIONS, SUBSCRIPTION, subscriptionPrice, BILLING_SHORT, type Billing, type PlanId } from './pricing';
 import { jobFilter, taskVisibleTo, type AgentIdentity } from './agents';
 import { cancelSubscriptionAtPeriodEnd, cancelSubscriptionNow, resumeSubscription, stripeEnabled } from './stripe';
 import { nextPeriodEnd, STUDIO_TZ } from './finance';
@@ -219,7 +219,7 @@ export async function subscriptionFailed(env: Env, projectId: string) {
   const c = await clientOf(env, p);
   await run(env, "UPDATE projects SET sub_status = 'impaye', updated_at = ? WHERE id = ?", now(), p.id);
   await info(env, p.id, `Abonnement impayé — ${c.company || c.name}`, 'Stripe retente le paiement automatiquement. Rappel envoyé au client.');
-  const m = mail.paymentReminder(env, c.name, 'Abonnement Tranquillité', euro(SUBSCRIPTION.monthly));
+  const m = mail.paymentReminder(env, c.name, subscriptionTerms(p).label, euro(subscriptionTerms(p).amount));
   await sendEmail(env, c.email, m.subject, m.html);
   await logEvent(env, p.id, 'paiement', 'Paiement de l\'abonnement refusé');
 }
@@ -312,12 +312,12 @@ export async function validateTask(env: Env, task: any, note = '') {
       break;
     }
     case 'livraison': {
-      // the site belongs to the client; Tranquillité starts now if they chose it when ordering
-      await setStatus(env, p.id, 'livre', { live_url: url, sub_status: p.sub_wanted ? 'a_activer' : 'aucun', delivered_at: p.delivered_at || now() });
-      if (p.sub_wanted) await subscriptionPayment(env, p);
+      // the site is online: Tranquillité (part of every plan) starts now, its first period is asked
+      await setStatus(env, p.id, 'livre', { live_url: url, sub_status: 'a_activer', sub_wanted: 1, delivered_at: p.delivered_at || now() });
+      await subscriptionPayment(env, p);
       const m = mail.delivered(env, url, env.TUTORIAL_URL);
       await sendEmail(env, c.email, m.subject, m.html);
-      await info(env, p.id, 'Site livré', p.sub_wanted ? `Tranquillité à activer : ${euro(SUBSCRIPTION.monthly)} par mois` : 'Sans abonnement : le site est remis au client.');
+      { const t = subscriptionTerms(p); await info(env, p.id, 'Site livré', `${t.label} à activer : ${euro(t.amount)} par ${BILLING_SHORT[t.billing]}`); }
       break;
     }
     case 'modification': {
@@ -360,25 +360,36 @@ export async function replyTask(env: Env, task: any, text: string) {
 
 // ---------- Tranquillité subscription ----------
 
-/** The pending first month of Tranquillité (created once): paying it starts the Stripe subscription. */
+export interface SubscriptionTerms { plan: PlanId; billing: Billing; amount: number; interval: 'month' | 'year'; label: string }
+
+/** The subscription of a project: its plan's price, per month or per year as chosen at order time. */
+export function subscriptionTerms(p: { plan?: string | null; billing?: string | null }): SubscriptionTerms {
+  const plan: PlanId = p.plan && isPlan(p.plan) ? p.plan : 'opale';
+  const billing: Billing = isBilling(p.billing) ? p.billing : 'mois';
+  return {
+    plan, billing, amount: subscriptionPrice(plan, billing), interval: billing === 'an' ? 'year' : 'month',
+    label: `${SUBSCRIPTION.name} ${PLANS[plan].name} (${BILLING_SHORT[billing]})`,
+  };
+}
+
+/** The pending first period of Tranquillité (created once): paying it starts the Stripe subscription. */
 export async function subscriptionPayment(env: Env, p: any) {
   const open = await one<any>(env, "SELECT * FROM payments WHERE project_id = ? AND kind = 'abonnement' AND status = 'en_attente'", p.id);
   if (open) return open;
   const id = uid('p_');
   await run(env, 'INSERT INTO payments (id, project_id, kind, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    id, p.id, 'abonnement', SUBSCRIPTION.monthly, 'en_attente', now());
+    id, p.id, 'abonnement', subscriptionTerms(p).amount, 'en_attente', now());
   return one<any>(env, 'SELECT * FROM payments WHERE id = ?', id);
 }
 
 /**
- * Client: wants Tranquillité (on) or not (off).
- * Before launch the choice is noted for the launch. After launch, "on" asks the first month (or withdraws a
- * planned cancellation) and "off" cancels at the end of the paid month (see requestSubscriptionCancel).
+ * Client: Tranquillité on or off. It is part of every plan and starts at launch, so before launch there is
+ * nothing to choose. After launch, "on" asks the first period (or withdraws a planned cancellation) and
+ * "off" cancels at the end of the paid period (see requestSubscriptionCancel).
  */
 export async function wantSubscription(env: Env, p: any, on: boolean) {
   if (p.status !== 'livre') {
-    await run(env, 'UPDATE projects SET sub_wanted = ?, updated_at = ? WHERE id = ?', on ? 1 : 0, now(), p.id);
-    await logEvent(env, p.id, 'client', on ? 'Option Tranquillité choisie' : 'Option Tranquillité retirée');
+    if (!on) throw new Error(SUB_BEFORE_LAUNCH);
     return null;
   }
   if (!on) {
@@ -394,6 +405,8 @@ export async function wantSubscription(env: Env, p: any, on: boolean) {
   await logEvent(env, p.id, 'client', 'Activation de Tranquillité demandée');
   return subscriptionPayment(env, p);
 }
+
+export const SUB_BEFORE_LAUNCH = 'Tranquillité est comprise dans votre formule : elle démarre à la mise en ligne de votre site.';
 
 export interface SubscriptionCancelResult {
   /** the new sub_status: resiliation_prevue (stops at endsAt), resilie (stopped now) or aucun (never started) */
@@ -416,11 +429,13 @@ async function cancelMail(env: Env, p: any, lines: string[]) {
  * - actif: Stripe stops renewing (cancel_at_period_end, simulated without key); status resiliation_prevue
  *   until the end of the paid month, then resilie (webhook customer.subscription.deleted, or expireSubscriptions).
  * - impaye: stopped now, nothing is left to finish.
- * - a_activer, or before launch: the option is withdrawn.
+ * - a_activer: the first period is no longer asked (the site goes offline, see Task 15 of the plan).
+ * - before launch: refused, the subscription is part of the plan.
  */
 export async function requestSubscriptionCancel(env: Env, projectId: string, actor: 'client' | 'toi' = 'client'): Promise<SubscriptionCancelResult> {
   const p = await getProject(env, projectId);
   if (!p) throw new Error('Projet introuvable.');
+  if (p.status !== 'livre') throw new Error(SUB_BEFORE_LAUNCH);
   const viaStripe = !!p.stripe_sub && stripeEnabled(env);
 
   if (p.sub_status === 'resiliation_prevue') {
@@ -450,11 +465,11 @@ export async function requestSubscriptionCancel(env: Env, projectId: string, act
     ]);
     return { status: 'resilie', endsAt: null, simulated: r.simulated };
   }
-  if (p.sub_status === 'a_activer' || (p.status !== 'livre' && p.sub_wanted)) {
+  if (p.sub_status === 'a_activer') {
     // never paid: the option is withdrawn and its first month is no longer asked
     // (status 'annule', not deleted: a checkout already opened can still complete and activate it)
     await run(env, "UPDATE payments SET status = 'annule' WHERE project_id = ? AND kind = 'abonnement' AND status = 'en_attente'", p.id);
-    await run(env, "UPDATE projects SET sub_wanted = 0, sub_status = ?, updated_at = ? WHERE id = ?", p.status === 'livre' ? 'aucun' : p.sub_status ?? null, now(), p.id);
+    await run(env, "UPDATE projects SET sub_status = 'aucun', updated_at = ? WHERE id = ?", now(), p.id);
     await logEvent(env, p.id, actor, 'Option Tranquillité retirée');
     return { status: 'aucun', endsAt: null, simulated: !stripeEnabled(env) };
   }

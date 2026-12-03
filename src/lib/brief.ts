@@ -1,7 +1,7 @@
 // "Brief de production": everything about a client's order, written as a ready-to-run prompt for Claude Code.
 // The founder copies it (admin › client › Brief) and pastes it in Claude Code, in the studio folder.
 import { parseList } from './db';
-import { PLANS, isPlan, THEMES, SUBSCRIPTION, euro } from './pricing';
+import { PLANS, isPlan, THEMES, SUBSCRIPTION, SUBSCRIPTIONS, isBilling, subscriptionPrice, BILLING_SHORT, euro } from './pricing';
 import { QUALITY_RULES, qualityFor } from './quality';
 
 const slugify = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'client';
@@ -29,7 +29,7 @@ Tu es le développeur d'Opal Creation Studio. Fabrique le site de ce client avec
 ## Ce qu'il a acheté
 - Pack **${plan?.name || p.plan}** (${plan?.label || ''}) — ${euro(p.site_price || plan?.site || 0)}, paiement unique (aperçu gratuit, 50 % / 50 %)
 ${list(plan ? [...plan.features] : [])}
-- Option **${SUBSCRIPTION.name}** (${euro(SUBSCRIPTION.monthly)}/mois) : ${p.sub_wanted ? 'OUI — hébergement, SSL, domaine, sauvegardes, mises à jour, modifications illimitées sous 24 h' : 'non (site remis sur le compte Cloudflare du client)'}
+- Abonnement **${SUBSCRIPTION.name}** (obligatoire dès la mise en ligne) : ${isPlan(p.plan) ? `${euro(subscriptionPrice(p.plan, isBilling(p.billing) ? p.billing : 'mois'))} par ${BILLING_SHORT[isBilling(p.billing) ? p.billing : 'mois']} — le client modifie lui-même : ${SUBSCRIPTIONS[p.plan].self.join(', ')}` : '—'}
 
 ## Ce que le site doit lui apporter
 > ${(p.objective || '—').replace(/\n/g, '\n> ')}

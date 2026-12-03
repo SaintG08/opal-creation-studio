@@ -7,7 +7,7 @@ import { createCheckout, createSubscriptionCheckout, stripeEnabled } from '../..
 import { euro, SUBSCRIPTION } from '../../../lib/pricing';
 import {
   approvePreview, requestPreviewChange, approveFinal, requestFinalCorrection, paymentPaid,
-  clientRequest, clientUrgent, logEvent, wantSubscription, requestSubscriptionCancel, undoSubscriptionCancel,
+  clientRequest, clientUrgent, logEvent, wantSubscription, requestSubscriptionCancel, undoSubscriptionCancel, subscriptionTerms,
 } from '../../../lib/workflow';
 
 export const prerender = false;
@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       const who = client.company || client.name;
       const url = pay.kind === 'abonnement'
         ? await createSubscriptionCheckout(env, {
-          amount: pay.amount, label: `Opal Creation Studio — ${SUBSCRIPTION.name} (${who})`, paymentId: pay.id, projectId: p.id, email: client.email,
+          amount: pay.amount, label: `Opal Creation Studio — ${subscriptionTerms(p).label} (${who})`, interval: subscriptionTerms(p).interval, paymentId: pay.id, projectId: p.id, email: client.email,
           successUrl: `${siteUrl(env)}/dashboard/factures?ok=${encodeURIComponent(`${SUBSCRIPTION.name} est activée, merci${NB}!`)}`, cancelUrl: `${siteUrl(env)}/dashboard/factures`,
         })
         : await createCheckout(env, {
@@ -88,7 +88,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         const before = p.sub_status;
         const pay = await wantSubscription(env, p, on);
         if (pay) return checkout(pay);
-        if (p.status !== 'livre') return done(on ? `${SUBSCRIPTION.name} démarrera à la mise en ligne de votre site.` : `Option ${SUBSCRIPTION.name} retirée.`);
+        if (p.status !== 'livre') return done(`${SUBSCRIPTION.name} est comprise dans votre formule : elle démarrera à la mise en ligne de votre site.`);
         if (on && before === 'resiliation_prevue') return done(`Résiliation annulée${NB}: ${SUBSCRIPTION.name} continue comme avant.`);
         return done(on ? `${SUBSCRIPTION.name} est active.` : `Votre demande d'arrêt de ${SUBSCRIPTION.name} est enregistrée.`);
       }

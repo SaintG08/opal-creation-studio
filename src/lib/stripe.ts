@@ -28,15 +28,18 @@ export async function createCheckout(env: Env, o: {
   return data.url;
 }
 
-/** Monthly subscription: the first month is paid now, then Stripe charges every month by itself. */
+export type Interval = 'month' | 'year';
+
+/** Subscription: the first period (month or year) is paid now, then Stripe charges each period by itself. */
 export async function createSubscriptionCheckout(env: Env, o: {
   amount: number; label: string; paymentId: string; projectId: string; email: string; successUrl: string; cancelUrl: string;
+  interval: Interval;
 }): Promise<string> {
   const body = new URLSearchParams({
     mode: 'subscription',
     'line_items[0][price_data][currency]': 'eur',
     'line_items[0][price_data][unit_amount]': String(o.amount),
-    'line_items[0][price_data][recurring][interval]': 'month',
+    'line_items[0][price_data][recurring][interval]': o.interval,
     'line_items[0][price_data][product_data][name]': o.label,
     'line_items[0][quantity]': '1',
     customer_email: o.email,
@@ -78,6 +81,34 @@ async function subscriptionRequest(env: Env, subId: string, method: 'POST' | 'DE
   // recent API versions moved the period to the subscription items; cancel_at is set once the end is planned
   const end = data.cancel_at ?? data.current_period_end ?? data.items?.data?.[0]?.current_period_end ?? data.ended_at ?? null;
   return { simulated: false, endsAt: typeof end === 'number' ? end * 1000 : null };
+}
+
+/**
+ * Moves a running subscription to a new price or period (an upgrade, monthly to yearly). Stripe prorates the
+ * difference on the next invoice. Test mode (no key): nothing is sent.
+ */
+export async function updateSubscriptionPrice(env: Env, subId: string, o: { amount: number; interval: Interval; label: string }): Promise<void> {
+  if (!stripeEnabled(env)) return;
+  if (!SUB_ID.test(subId)) throw new Error('Abonnement Stripe introuvable.');
+  const headers = { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' };
+  const cur = await fetch(`https://api.stripe.com/v1/subscriptions/${subId}`, { headers });
+  const sub: any = await cur.json().catch(() => ({}));
+  const itemId = sub?.items?.data?.[0]?.id;
+  if (!cur.ok || !itemId) throw new Error(sub?.error?.message || 'Abonnement Stripe introuvable.');
+  const product = sub.items.data[0].price?.product;
+  const body = new URLSearchParams({
+    'items[0][id]': itemId,
+    'items[0][price_data][currency]': 'eur',
+    'items[0][price_data][unit_amount]': String(o.amount),
+    'items[0][price_data][recurring][interval]': o.interval,
+    proration_behavior: 'create_prorations',
+  });
+  // price_data needs a product: keep the subscription's own one
+  if (typeof product === 'string') body.set('items[0][price_data][product]', product);
+  else throw new Error('Produit Stripe introuvable pour cet abonnement.');
+  const r = await fetch(`https://api.stripe.com/v1/subscriptions/${subId}`, { method: 'POST', headers, body });
+  const data: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data?.error?.message || 'Stripe ne répond pas, réessayez dans un instant.');
 }
 
 /** Stops a subscription at the end of the period already paid: the client keeps the service until then. */

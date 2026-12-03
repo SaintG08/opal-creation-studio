@@ -95,7 +95,7 @@ export const mail = {
     html: layout('Votre site est en ligne !', p(`Il est visible ici : <a href="${esc(url)}">${esc(url)}</a>`) +
       p('Dans votre espace client, vous trouverez vos accès et votre guide : comment demander une modification et garder votre nom de domaine actif (il se renouvelle chaque année, à votre nom).') +
       (tutorial ? p(`Le tutoriel (quelques minutes) vous montre tout pas à pas : <a href="${esc(tutorial)}">le regarder</a>.`) : '') +
-      p('Le site vous appartient. Avec l\'option Tranquillité, nous gérons l\'hébergement, le domaine, les sauvegardes et vos modifications sous 24 h : vous pouvez l\'activer à tout moment depuis votre espace.') +
+      p('Votre abonnement Tranquillité démarre aujourd\'hui : réglez sa première période depuis votre espace. Il garde votre site en ligne, et vous y modifiez vous-même ce que comprend votre formule (horaires, annonce…). Pour le reste, envoyez-nous une demande : nous la traitons sous 48 h ouvrables.') +
       button(`${siteUrl(env)}/dashboard`, 'Ouvrir mon espace et mon guide'), env),
   }),
   paymentReminder: (env: Env, name: string, what: string, amount: string) => ({
