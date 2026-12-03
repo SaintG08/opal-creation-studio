@@ -631,7 +631,7 @@ export async function paymentPaid(env: Env, paymentId: string, ref = '') {
   } else {
     await info(env, p.id, `Paiement reçu : ${euro(pay.amount)} (${pay.kind})`, c.company || c.name);
   }
-  await logEvent(env, p.id, 'paiement', `${pay.kind} payé : ${euro(pay.amount)}`);
+  await logEvent(env, p.id, 'paiement', `${pay.kind === 'upgrade' ? 'changement de formule' : pay.kind} payé : ${euro(pay.amount)}`);
 }
 
 /**

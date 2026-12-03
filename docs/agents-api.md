@@ -167,8 +167,11 @@ aujourd'hui (annonce qui commence ou qui s'est terminée hier, disponibilité pa
 |---|---|---|---|
 | `apercu` | Le client a confirmé son compte, ou demande un ajustement | Lien vers l'aperçu | Le client voit l'aperçu et peut régler l'acompte |
 | `final` | Acompte payé, ou corrections demandées | Lien vers le site complet | Le client vérifie et peut régler le solde |
-| `livraison` | Solde payé | Lien du site en ligne | Le site passe « En ligne » et Tranquillité démarre si elle a été choisie |
-| `modification` | Demande d'un abonné Tranquillité | Lien vers la page modifiée | Le client est prévenu |
+| `livraison` | Solde payé | Lien du site en ligne | Le site passe « En ligne » et l'abonnement Tranquillité de la formule démarre |
+| `modification` | Demande d'un abonné Tranquillité, passage à une formule supérieure (« Passage en Diamant »), transfert de domaine | Lien vers la page modifiée | Le client est prévenu |
+| `publication` | Un client a proposé un changement de contenu qui attend la validation | Rien : elle se relit dans **Modifications** | Validée, refusée ou corrigée là-bas, elle se ferme seule |
+
+Le workflow GitHub `publish-site` utilise le jeton d'un agent nommé « Publication » (créé dans `/admin/agents`, secret `OCS_PUBLISH_TOKEN`).
 
 Une correction demandée depuis **À valider** revient à l'agent qui avait fait le travail.
 

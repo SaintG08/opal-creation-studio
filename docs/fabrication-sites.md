@@ -163,8 +163,37 @@ L'exemple complet est dans `clients/exemple-lumen/site.json` (café, français +
 
 ## Livrer au client
 
-Le site final se publie sur le **compte Cloudflare du client** : son site lui appartient, comme promis.
-1. Le client crée un compte Cloudflare gratuit et t'invite comme membre. Il peut aussi te donner un jeton limité à « Pages ».
-2. Mets `"status": "live"` et `"site_url": "https://son-domaine.be"`, puis relance `build --strict`.
-3. Lance `deploy` connecté à son compte, puis relie son domaine dans Cloudflare Pages (onglet « Domaines personnalisés »).
-4. Ajoute son domaine dans la fiche du projet, sinon le formulaire refusera les messages.
+L'abonnement est compris dans chaque formule : le site final est hébergé sur le **compte Cloudflare du studio** (projet Pages `ocs-<client>`). Le client garde son domaine (à son nom) et peut télécharger le fichier de son site s'il résilie.
+1. Mets `"status": "live"` et `"site_url": "https://son-domaine.be"`, puis relance `build --strict`.
+2. Lance `deploy` (connecté au compte du studio), puis relie son domaine au projet `ocs-<client>` dans Cloudflare Pages (onglet « Domaines personnalisés »). C'est à faire une fois par client.
+3. Ajoute son domaine dans la fiche du projet, sinon le formulaire refusera les messages.
+4. Lance `push <client>` : le contenu passe au studio et le client peut le modifier depuis son espace.
+
+## Publier les modifications
+
+Après la livraison, chaque changement du contenu devient une **publication** : un changement du client que tu as validé dans **Modifications**, un champ rapide (annonce, horaires, disponibilités) publié directement, un bouton **Republier**, **Mettre hors ligne** ou **Remettre en ligne** de la fiche client, ou une date qui tombe (annonce qui commence ou se termine).
+
+- **Avec les secrets GitHub** : le studio lance le workflow `.github/workflows/publish-site.yml`, qui lance `npm run site -- ci <publication>` : `pull`, construction stricte (ou la page « site momentanément indisponible » en mode hors ligne), `deploy` sur le compte du studio, copie téléchargeable envoyée au studio, puis compte rendu. La fiche client montre l'état et le lien vers le journal GitHub. Chaque nuit à 3 h 15 (UTC), le workflow reconstruit les sites dont une date tombe ce jour-là.
+- **Sans les secrets (sur ton ordinateur)** : la publication reste « à lancer depuis le PC ». `npm run site -- publish` les termine toutes, une par une.
+
+Un contenu incomplet bloque la publication : elle passe « en échec » dans **Modifications**, avec un bouton **Relancer**.
+
+### Réglages à faire une fois
+
+Dans le dépôt GitHub (Settings → Secrets and variables → Actions) :
+
+| Nom | Type | Valeur |
+|---|---|---|
+| `OCS_PUBLISH_TOKEN` | secret | Le jeton d'un agent « Publication » créé dans `/admin/agents` |
+| `CLOUDFLARE_API_TOKEN` | secret | Un jeton Cloudflare avec « Cloudflare Pages : Edit » sur le compte du studio |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | L'identifiant du compte Cloudflare du studio |
+| `OCS_STUDIO` | variable | L'adresse du studio (par défaut `https://opalcreationstudio.com`) |
+
+Côté studio (secrets du projet Cloudflare Pages) :
+
+| Nom | Valeur |
+|---|---|
+| `GITHUB_DISPATCH_TOKEN` | Un jeton GitHub à droits limités à ce dépôt (« Contents : read and write ») |
+| `GITHUB_REPO` | `propriétaire/nom` du dépôt |
+
+La liaison Workers AI (`AI`, dans `wrangler.jsonc`) traduit les textes que le client modifie. En local, une traduction factice (`[nl] texte`) permet de tester.

@@ -31,6 +31,23 @@ Puis ouvrir http://localhost:4321
 3. Réglages de build : commande `npm run build`, dossier de sortie `dist`.
 4. Ajouter le domaine `opalcreationstudio.com` dans l'onglet « Domaines personnalisés ».
 
+## Secrets de l'espace studio
+
+À mettre dans les secrets du projet Cloudflare Pages (en local : `.dev.vars`, jamais dans Git). Le détail est dans `docs/espaces.md` et `docs/fabrication-sites.md`.
+
+| Nom | Rôle |
+|---|---|
+| `SITE_URL`, `ADMIN_EMAIL`, `SESSION_SECRET` | Adresse du studio, adresse qui ouvre l'admin, clé des sessions |
+| `AGENT_TOKEN` | Jeton du studio pour l'API des agents |
+| `RESEND_API_KEY`, `RESEND_FROM` | Envoi des e-mails |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiements et abonnements |
+| `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_BCE`, `COMPANY_VAT_NOTE` | Mentions des factures |
+| `GITHUB_DISPATCH_TOKEN`, `GITHUB_REPO` | Lancer la publication des sites clients (workflow `publish-site`) |
+| `PAGESPEED_KEY` | Mesure de performance (facultatif) |
+| `DEV_MODE` | Seulement en local, jamais en production |
+
+Liaisons (`wrangler.jsonc`) : D1 `DB`, R2 `FILES`, Workers AI `AI`. Les secrets du workflow GitHub sont listés dans `docs/fabrication-sites.md`.
+
 ## Structure
 
 ```
