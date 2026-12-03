@@ -1,7 +1,7 @@
 // Helpers of the client space (/dashboard/*): which version of the site to show in the live preview,
 // what the client should do next, money totals and readable labels. Pure: no Astro, no database.
 // The leading "_" keeps this file out of the routes.
-import { deposit, balance, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES } from '../../lib/pricing.ts';
+import { deposit, balance, FREE_CORRECTIONS, FREE_PREVIEW_CHANGES, PLANS, isPlan } from '../../lib/pricing.ts';
 
 const NB = ' ';
 
@@ -74,7 +74,7 @@ export function purchaseTotals(p: any, payments: any[]) {
   const site = Number(p?.site_price) || 0;
   const rows = payments.filter((x) => isOneTime(x) && live(x));
   const paid = rows.filter((x) => x.status === 'paye').reduce((n, x) => n + (Number(x.amount) || 0), 0);
-  const paidSite = rows.filter((x) => x.status === 'paye' && (x.kind === 'acompte' || x.kind === 'solde')).reduce((n, x) => n + (Number(x.amount) || 0), 0);
+  const paidSite = rows.filter((x) => x.status === 'paye' && (x.kind === 'acompte' || x.kind === 'solde' || x.kind === 'upgrade')).reduce((n, x) => n + (Number(x.amount) || 0), 0);
   const due = rows.filter((x) => x.status === 'en_attente').reduce((n, x) => n + (Number(x.amount) || 0), 0);
   return {
     site,
@@ -106,6 +106,11 @@ export function purchaseSchedule(p: any, payments: any[]): ScheduleRow[] {
   rows.filter((x) => x.kind === 'correction').forEach((x, i) => out.push({
     key: x.id, label: `Série de corrections supplémentaire${rows.filter((y) => y.kind === 'correction').length > 1 ? ` n°${NB}${i + 1}` : ''}`,
     when: `Au-delà des ${FREE_CORRECTIONS} séries incluses`, amount: x.amount, state: state(x), pay: x,
+  }));
+  // a move up a plan: the difference of the site prices (spec §10)
+  rows.filter((x) => x.kind === 'upgrade').forEach((x) => out.push({
+    key: x.id, label: `Passage en ${isPlan(x.plan_to) ? PLANS[x.plan_to].name : 'formule supérieure'}`,
+    when: 'Différence de prix du site', amount: x.amount, state: state(x), pay: x,
   }));
   return out;
 }

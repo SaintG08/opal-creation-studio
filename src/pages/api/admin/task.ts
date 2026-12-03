@@ -2,7 +2,9 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '../../../lib/env';
 import { backTo, withMsg } from '../../../lib/back';
-import { getTask, validateTask, correctTask, laterTask, replyTask, autoPreview, closeTicket } from '../../../lib/workflow';
+import { getTask, validateTask, correctTask, laterTask, replyTask, autoPreview, closeTicket, setRequestScope } from '../../../lib/workflow';
+
+const NB = ' ';
 
 export const prerender = false;
 
@@ -28,6 +30,15 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         await replyTask(env, task, text); return go('ok', 'Réponse envoyée au client.');
       case 'traiter':
         await closeTicket(env, task, text); return go('ok', 'Demande marquée comme traitée : le client est prévenu.');
+      case 'nouvelle_page': {
+        const r = await setRequestScope(env, task, 'nouvelle_page');
+        return r.used > r.quota
+          ? go('erreur', `Comptée comme nouvelle page, mais le quota du trimestre est dépassé (${r.used} / ${r.quota})${NB}: celle-ci se fait sur devis.`)
+          : go('ok', `Comptée comme nouvelle page (${r.used} / ${r.quota} ce trimestre).`);
+      }
+      case 'hors_formule':
+        await setRequestScope(env, task, 'hors_formule');
+        return go('ok', `Demande hors formule${NB}: le client est prévenu par e-mail.`);
       case 'auto_apercu':
         await autoPreview(env, task); return go('ok', 'Planche d\'aperçu générée : elle vous attend dans « À valider ».');
     }

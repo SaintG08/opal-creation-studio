@@ -87,6 +87,10 @@ const MIGRATIONS = [
   'CREATE INDEX IF NOT EXISTS idx_publications_project ON publications(project_id, created_at)',
   'CREATE TABLE IF NOT EXISTS content_changes (id TEXT PRIMARY KEY, project_id TEXT, base_version INTEGER, changes TEXT, fast INTEGER, status TEXT, reason TEXT, validated_by TEXT, publication_id TEXT, created_at INTEGER, decided_at INTEGER)',
   'CREATE INDEX IF NOT EXISTS idx_changes_project ON content_changes(project_id, status)',
+  // requests marked by the studio (nouvelle_page, hors_formule), the plan an upgrade payment buys, the first unpaid day
+  'ALTER TABLE tasks ADD COLUMN scope TEXT',
+  'ALTER TABLE payments ADD COLUMN plan_to TEXT',
+  'ALTER TABLE projects ADD COLUMN sub_unpaid_at INTEGER',
 ];
 
 let ready = false;

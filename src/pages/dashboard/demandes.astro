@@ -6,30 +6,38 @@ import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv } from '../../lib/env';
 import { parseList } from '../../lib/db';
 import { loadClient, TICKET_LABEL } from '../../lib/clientData';
-import { SUBSCRIPTION, STUDIO_DELAY, FREE_CORRECTIONS } from '../../lib/pricing';
+import { SUBSCRIPTION, SUBSCRIPTIONS, STUDIO_DELAY, FREE_CORRECTIONS, PLANS, isPlan, type PlanId } from '../../lib/pricing';
+import { pagesUsedThisQuarter, nextPlan } from '../../lib/requests';
 import { expireSubscriptions, subActive } from '../../lib/workflow';
 import { agoFr, dayFr } from './_site';
-import { Send, Clock, CircleCheck, Lock, ShieldCheck, ArrowRight, Hammer } from '@lucide/astro';
+import { Send, Clock, CircleCheck, Lock, ShieldCheck, ArrowRight, Hammer, PencilLine, ArrowUpRight } from '@lucide/astro';
 export const prerender = false;
 
 const NB = ' ';
 const env = getEnv(Astro.locals);
 const session = (Astro.locals as any).session;
 await expireSubscriptions(env).catch(() => 0);
-const { p, tickets } = await loadClient(env, session.client_id);
+const { p, tickets, tasks = [] } = await loadClient(env, session.client_id);
 if (!p) return Astro.redirect('/dashboard');
+const planId: PlanId = isPlan(p.plan) ? p.plan : 'quartz';
+const studio = SUBSCRIPTIONS[planId].studio;
+const pageQuota = SUBSCRIPTIONS[planId].newPagesPerQuarter;
+const pagesUsed = pageQuota ? pagesUsedThisQuarter(tasks, Date.now()) : 0;
+const up = nextPlan(planId);
+/** « textes et photos, nouvelles sections » : the plan's studio work inside a sentence */
+const studioSentence = studio.map((w, i) => (i ? w.charAt(0).toLowerCase() + w.slice(1) : w)).join(', ');
 const delivered = p.status === 'livre';
 const allowed = delivered && subActive(p.sub_status);
 const pages = [...parseList(p.pages), 'Tout le site'];
 const within24 = (t: { created_at: number; updated_at: number }) => t.updated_at - t.created_at <= 86400000;
-const TONE: Record<string, string> = { attente: 'wait', cours: 'progress', verification: 'info', termine: 'ok' };
+const TONE: Record<string, string> = { attente: 'wait', cours: 'progress', verification: 'info', termine: 'ok', hors: 'off' };
 const TYPES = ['Texte', 'Photo', 'Prix', 'Horaires', 'Autre'];
 const EXAMPLES = [
   `Contact${NB}: remplacer «${NB}Ouvert le lundi${NB}» par «${NB}Fermé le lundi${NB}».`,
   `Carte${NB}: ajouter «${NB}Tarte aux poires, 4,50${NB}€${NB}» dans les desserts.`,
   `Accueil${NB}: remplacer la grande photo par celle que je viens d'envoyer.`,
 ];
-const open = tickets.filter((t) => t.state !== 'termine').length;
+const open = tickets.filter((t) => t.state !== 'termine' && t.state !== 'hors').length;
 ---
 <Console
   area="client"
@@ -60,6 +68,15 @@ const open = tickets.filter((t) => t.state !== 'termine').length;
       </div>
     </section>
   ) : (
+    <div class="grid gap-5">
+    <section class="card-muted grid gap-3 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6" aria-labelledby="scope-title">
+      <div class="min-w-0">
+        <h2 id="scope-title" class="text-[14.5px] font-semibold">Avec {PLANS[planId].name}, le studio s'occupe de{NB}: {studioSentence.toLowerCase()}.</h2>
+        <p class="mt-1 text-[13.5px] text-ink-2">Une demande à la fois, sous 48{NB}h ouvrables. Vos horaires, prix et textes, vous les changez vous-même, tout de suite.</p>
+        {pageQuota > 0 && <p class="mt-2 text-[13.5px]"><span class="font-medium">Nouvelle page incluse ce trimestre{NB}:</span> <span class="num">{pagesUsed} / {pageQuota}</span>{pagesUsed >= pageQuota ? <span class="text-muted"> · les suivantes sur devis</span> : null}</p>}
+      </div>
+      <a href="/dashboard/contenu" class="btn btn-secondary w-fit"><PencilLine class="size-4" aria-hidden="true" />Modifier mon contenu</a>
+    </section>
     <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <section class="card min-w-0" aria-labelledby="new-title">
         <div class="card-head"><h2 id="new-title" class="card-title">Nouvelle demande</h2></div>
@@ -108,6 +125,9 @@ const open = tickets.filter((t) => t.state !== 'termine').length;
                     <span class={`badge badge-${TONE[t.state]}`}><span class="badge-dot" aria-hidden="true"></span>{t.state === 'termine' && within24(t) ? `Fait en moins de 24${NB}h` : TICKET_LABEL[t.state]}</span>
                   </div>
                   {t.text && <p class="mt-1 line-clamp-3 text-[13px] leading-relaxed text-ink-2">{t.text}</p>}
+                  {t.state === 'hors' && (up
+                    ? <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"><span>Cette demande relève de la formule {PLANS[up].name}.</span><a class="link inline-flex items-center gap-1" href="/dashboard/factures#formule">Changer de formule<ArrowUpRight class="size-3.5" aria-hidden="true" /></a></p>
+                    : <p class="mt-2 text-[13px]">Cette demande se fait sur devis{NB}: nous revenons vers vous avec un prix.</p>)}
                   <p class="mt-1.5 text-[12px] text-muted">Envoyée {agoFr(t.created_at)}{t.state === 'termine' ? ` · terminée ${agoFr(t.updated_at)}` : ''}</p>
                 </div>
               </li>
@@ -120,6 +140,7 @@ const open = tickets.filter((t) => t.state !== 'termine').length;
           </div>
         )}
       </section>
+    </div>
     </div>
   )}
 </Console>

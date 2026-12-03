@@ -13,6 +13,7 @@ import { STATUS_LABEL, PAY_LABEL, STEPS, stepIndex, subActive, expireSubscriptio
 import { KIND_LABEL, parseKinds, projectProgress, type AgentKind } from '../../../lib/agents';
 import { parseLayout, splitColors } from '../../../lib/order';
 import { productionBrief } from '../../../lib/brief';
+import { unpaidDays, UNPAID_OFFLINE_DAYS } from '../../../lib/requests';
 import { ago, dateFr } from '../../../lib/clientData';
 import { Check, Copy, Download, ExternalLink, Globe, Mail, FileText, Image, ShieldCheck, KeyRound, Bot, Phone, Eye, History, ClipboardList, Wallet } from '@lucide/astro';
 export const prerender = false;
@@ -43,6 +44,7 @@ const PUB: Record<string, [string, string]> = {
   en_ligne: ['Terminée', 'badge-ok'], echec: ['Échec', 'badge-alert'],
 };
 const isOffline = lastPub?.mode === 'offline' && lastPub?.status !== 'echec';
+const unpaid = unpaidDays(p, Date.now());
 const agents = agentRows.map((a) => ({ id: a.id as string, name: a.name as string, role: a.role as string, kinds: parseKinds(a.kinds), active: !!a.active }));
 const activeAgents = agents.filter((a) => a.active);
 const dossierAgent = agents.find((a) => a.id === p.agent_id) || null;
@@ -333,6 +335,11 @@ const SUB_FREE = ['aucun', 'resilie', null, undefined, ''];
           {p.sub_status && p.sub_status !== 'aucun' ? <StatusBadge kind="sub" value={p.sub_status} /> : <span class="badge badge-off">{p.status === 'livre' ? 'Non active' : 'Démarre à la mise en ligne'}</span>}
         </div>
         <div class="card-body">
+          {unpaid !== null && (
+            <p class:list={['note mb-3', { 'bg-pink-soft text-pink-ink': unpaid >= UNPAID_OFFLINE_DAYS }]} role={unpaid >= UNPAID_OFFLINE_DAYS ? 'alert' : undefined}>
+              Impayé depuis {unpaid} jour{unpaid > 1 ? 's' : ''}{unpaid >= UNPAID_OFFLINE_DAYS ? ` : à mettre hors ligne (bouton dans « Publication du site »).` : '. Stripe relance seul.'}
+            </p>
+          )}
           <p class="text-[13.5px] text-ink-2">
             {p.sub_status === 'actif' && `Active depuis le ${dateFr(p.sub_started_at || p.updated_at)}.`}
             {p.sub_status === 'resiliation_prevue' && `Résiliation prévue : le service s'arrête le ${dateFr(p.sub_cancel_at || Date.now())}.`}

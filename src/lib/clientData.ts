@@ -3,8 +3,8 @@
 import type { Env } from './env';
 import { one, all, parseObj } from './db';
 
-export type TicketState = 'attente' | 'cours' | 'verification' | 'termine';
-export const TICKET_LABEL: Record<TicketState, string> = { attente: 'En attente', cours: 'En cours', verification: 'En vérification', termine: 'Terminé' };
+export type TicketState = 'attente' | 'cours' | 'verification' | 'termine' | 'hors';
+export const TICKET_LABEL: Record<TicketState, string> = { attente: 'En attente', cours: 'En cours', verification: 'En vérification', termine: 'Terminé', hors: 'Hors formule' };
 
 export async function loadClient(env: Env, clientId: string) {
   const client = await one<any>(env, 'SELECT * FROM clients WHERE id = ?', clientId);
@@ -26,10 +26,11 @@ export async function loadClient(env: Env, clientId: string) {
     if (t.stage === 'agents') state = t.status === 'en_cours' ? 'cours' : 'attente';
     else if (t.status === 'valide') state = 'termine';
     else if (twin) state = twin.stage === 'validation' ? 'verification' : twin.status === 'valide' ? 'termine' : 'cours';
+    if (t.scope === 'hors_formule') state = 'hors';
     const d = parseObj(t.payload);
-    return { id: t.id, title: t.title, page: d.Page, type: d.Type, text: d.Changement, state, created_at: t.created_at, updated_at: (twin || t).updated_at };
+    return { id: t.id, title: t.title, page: d.Page, type: d.Type, text: d.Changement, state, scope: (t.scope as string | null) ?? null, created_at: t.created_at, updated_at: (twin || t).updated_at };
   });
-  return { client, p, projects, payments, files, events, tickets };
+  return { client, p, projects, payments, files, events, tickets, tasks };
 }
 
 export const firstName = (name?: string) => (name || '').trim().split(/\s+/)[0] || '';

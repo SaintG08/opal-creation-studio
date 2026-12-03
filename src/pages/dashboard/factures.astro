@@ -8,19 +8,21 @@ import PayForm from '../../components/ui/PayForm.astro';
 import StatusBadge from '../../components/ui/StatusBadge.astro';
 import { getEnv, isDev } from '../../lib/env';
 import { loadClient } from '../../lib/clientData';
-import { PLANS, SUBSCRIPTION, SUBSCRIPTIONS, STUDIO_DELAY, selfSentence, euro, isPlan } from '../../lib/pricing';
+import { PLANS, SUBSCRIPTION, SUBSCRIPTIONS, STUDIO_DELAY, selfSentence, euro, isPlan, upgradeQuote, subscriptionPrice, type PlanId } from '../../lib/pricing';
+import { exportOpen, EXPORT_DAYS } from '../../lib/requests';
+import { lastExport } from '../../lib/siteContent';
 import { expireSubscriptions, subscriptionTerms } from '../../lib/workflow';
 import { nextPeriodEnd } from '../../lib/finance';
 import { purchaseTotals, purchaseSchedule, dayFr } from './_site';
 import Receipt from './_Receipt.astro';
-import { Check, ShieldCheck, CreditCard, Clock, TriangleAlert, X, Mail, RotateCcw, Lock } from '@lucide/astro';
+import { Check, ShieldCheck, CreditCard, Clock, TriangleAlert, X, Mail, RotateCcw, Lock, ArrowUpRight, Download, Globe } from '@lucide/astro';
 export const prerender = false;
 
 const NB = ' ';
 const env = getEnv(Astro.locals);
 const session = (Astro.locals as any).session;
 await expireSubscriptions(env).catch(() => 0);
-const { p, payments } = await loadClient(env, session.client_id);
+const { p, payments, tasks = [] } = await loadClient(env, session.client_id);
 if (!p) return Astro.redirect('/dashboard');
 const dev = isDev(env);
 const plan = isPlan(p.plan) ? PLANS[p.plan] : null;
@@ -44,6 +46,21 @@ const view: SubView = !delivered ? 'avant'
   : sub === 'impaye' ? 'impaye'
   : subPending ? 'a_regler'
   : 'activer';
+// moving up a plan (spec §10): each higher plan with the difference of the site prices and its subscription
+const planId: PlanId = isPlan(p.plan) ? p.plan : 'quartz';
+const ups = (Object.keys(PLANS) as PlanId[]).flatMap((to) => {
+  const q = upgradeQuote(planId, to);
+  if (!q) return [];
+  const gains = SUBSCRIPTIONS[to].self.filter((w) => !SUBSCRIPTIONS[planId].self.includes(w));
+  const studio = SUBSCRIPTIONS[to].studio.filter((w) => !SUBSCRIPTIONS[planId].studio.includes(w));
+  return [{ id: to, site: q.site, sub: subscriptionPrice(to, terms.billing), gains, studio }];
+});
+const upPending = payments.find((x: any) => x.kind === 'upgrade' && x.status === 'en_attente');
+// after a cancellation: the client's own site to download (90 days after the end) and their domain
+const exportable = delivered && exportOpen(p, nowMs);
+const zip = exportable ? await lastExport(env, p.id).catch(() => null) : null;
+const exportUntil = p.sub_ended_at ? p.sub_ended_at + EXPORT_DAYS * 86_400_000 : null;
+const transferAsked = tasks.some((t: any) => t.scope === 'domaine' && t.stage !== 'done');
 const STATE = {
   paye: { label: 'Payé', tone: 'ok' },
   en_attente: { label: 'À régler', tone: 'wait' },
@@ -232,6 +249,70 @@ const STATE = {
         </section>
       )}
     </section>
+
+    {exportable && (
+      <section id="fin" class="grid min-w-0 scroll-mt-24 gap-4" aria-labelledby="fin-title">
+        <h2 id="fin-title" class="part-title">Votre site vous appartient</h2>
+        <div class="card min-w-0">
+          <div class="card-body grid gap-4">
+            <p class="text-[14px] leading-relaxed text-ink-2">{sub === 'resilie' && exportUntil
+              ? `${SUBSCRIPTION.name} est arrêtée. Vous pouvez télécharger votre site jusqu'au ${dayFr(exportUntil)} et récupérer votre nom de domaine.`
+              : `Vous pouvez télécharger votre site dès maintenant, et jusqu'à ${EXPORT_DAYS} jours après la fin de ${SUBSCRIPTION.name}. Votre nom de domaine reste à vous.`}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              {zip
+                ? <a class="btn btn-secondary" href={`/api/client/export?project=${encodeURIComponent(p.id)}`} download><Download class="size-4" aria-hidden="true" />Télécharger mon site</a>
+                : <p class="text-[13.5px] text-muted">La copie de votre site est prête après sa prochaine publication. Besoin d'elle tout de suite{NB}? Écrivez-nous.</p>}
+              {p.domain && (transferAsked
+                ? <span class="badge badge-progress"><span class="badge-dot" aria-hidden="true"></span>Transfert du domaine demandé</span>
+                : (
+                  <form method="POST" action="/api/client/action">
+                    <input type="hidden" name="action" value="domain_transfer" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" />
+                    <button class="btn btn-ghost" type="submit"><Globe class="size-4" aria-hidden="true" />Demander le transfert de mon domaine</button>
+                  </form>
+                ))}
+            </div>
+            {zip && <p class="hint">Un fichier .zip (version {zip.version}) avec votre site complet, prêt à être hébergé ailleurs.</p>}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {delivered && ups.length > 0 && !exportable && (
+      <section id="formule" class="grid min-w-0 scroll-mt-24 gap-4" aria-labelledby="formule-title">
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <h2 id="formule-title" class="part-title">Changer de formule</h2>
+          <p class="text-[13px] text-muted">Vous payez la différence du prix du site, puis le nouvel abonnement</p>
+        </div>
+        {upPending && <p class="note">Passage en {isPlan(upPending.plan_to) ? PLANS[upPending.plan_to].name : 'formule supérieure'} à régler{NB}: le paiement vous attend dans «{NB}Achat du site{NB}», plus haut.</p>}
+        <div class="grid gap-4 md:grid-cols-2">
+          {ups.map((u) => (
+            <div class="card min-w-0">
+              <div class="card-head"><p class="card-title">{PLANS[u.id].name}</p><StatusBadge kind="plan" value={u.id} /></div>
+              <div class="card-body grid gap-4">
+                <dl class="dl">
+                  <dt>Différence du site</dt><dd class="num">{euro(u.site)}</dd>
+                  <dt>Nouvel abonnement</dt><dd class="num">{euro(u.sub)} / {terms.billing}</dd>
+                </dl>
+                <ul class="grid gap-1.5 text-[13.5px] text-ink-2">
+                  {u.gains.length > 0 && <li class="flex items-start gap-2"><Check class="mt-0.5 size-3.5 shrink-0 text-leaf" aria-hidden="true" />Vous modifiez aussi{NB}: {u.gains.map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(', ')}</li>}
+                  {u.studio.length > 0 && <li class="flex items-start gap-2"><Check class="mt-0.5 size-3.5 shrink-0 text-leaf" aria-hidden="true" />Le studio fait aussi{NB}: {u.studio.map((w) => w.toLowerCase()).join(', ')}</li>}
+                </ul>
+                <form method="POST" action="/api/client/action" class="grid gap-3">
+                  <input type="hidden" name="action" value="upgrade" /><input type="hidden" name="project" value={p.id} /><input type="hidden" name="back" value="/dashboard/factures" /><input type="hidden" name="to" value={u.id} />
+                  <label class="flex min-h-11 cursor-pointer items-start gap-3 text-[13.5px] leading-snug text-ink-2" for={`cgv-up-${u.id}`}>
+                    <input type="checkbox" id={`cgv-up-${u.id}`} name="cgv" required class="check mt-px" />
+                    <span>J'accepte les <a class="link" href="/conditions" target="_blank" rel="noopener">conditions générales de vente</a>.</span>
+                  </label>
+                  <button class="btn btn-primary btn-wrap w-full sm:w-auto" type="submit"><ArrowUpRight class="size-4" aria-hidden="true" /><span>Passer en {PLANS[u.id].name} · <span class="num">{euro(u.site)}</span></span></button>
+                </form>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p class="text-[12.5px] text-muted">Le nouvel abonnement s'applique au prochain prélèvement, au prorata. Pour une formule inférieure, écrivez-nous.</p>
+        {dev && <p class="text-[12.5px] text-butter-ink">Mode test{NB}: le paiement est simulé.</p>}
+      </section>
+    )}
   </div>
 
   {(view === 'actif' || view === 'impaye') && (

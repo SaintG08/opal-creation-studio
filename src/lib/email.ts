@@ -4,6 +4,8 @@ import type { Env } from './env';
 import { siteUrl } from './env.ts';
 import { run, uid, now } from './db.ts';
 
+const NB = ' ';
+
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -129,6 +131,14 @@ export const mail = {
     html: layout('Votre modification n\'a pas été publiée', p('Nous avons relu votre modification et ne l\'avons pas mise en ligne, pour cette raison :') +
       `<div style="font-size:15px;line-height:1.6;margin:0 0 14px;padding:14px 16px;background:#f4f2f9;border-radius:10px;white-space:pre-wrap">${esc(reason)}</div>` +
       p('Vous pouvez la corriger et la renvoyer depuis votre espace.') + button(`${siteUrl(env)}/dashboard/contenu`, 'Modifier mon contenu'), env),
+  }),
+  /** a request the studio marked « hors formule »: the plan that covers it, or a quote (above Diamant) */
+  requestOutOfScope: (env: Env, title: string, planName: string | null) => ({
+    subject: 'Votre demande sort de votre formule',
+    html: layout('Votre demande sort de votre formule', planName
+      ? p(`« ${esc(title)} » relève de la formule ${esc(planName)}. En changeant de formule, vous l'obtenez avec tout ce qu'elle comprend.`) +
+        button(`${siteUrl(env)}/dashboard/factures#formule`, 'Changer de formule')
+      : p(`« ${esc(title)} » se fait sur devis${NB}: nous revenons vers vous avec un prix.`), env),
   }),
   requestDone: (env: Env, title: string, url?: string) => ({
     subject: `C'est fait : ${title}`,

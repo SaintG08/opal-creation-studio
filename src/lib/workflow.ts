@@ -18,9 +18,13 @@ import type { Env } from './env';
 import { siteUrl } from './env';
 import { one, all, run, uid, now, parseObj } from './db';
 import { mail, sendEmail } from './email';
-import { PLANS, isPlan, isBilling, deposit, balance, euro, EXTRA_CORRECTION, FREE_CORRECTIONS, SUBSCRIPTION, subscriptionPrice, BILLING_SHORT, type Billing, type PlanId } from './pricing';
+import { PLANS, isPlan, isBilling, deposit, balance, euro, EXTRA_CORRECTION, FREE_CORRECTIONS, SUBSCRIPTION, SUBSCRIPTIONS, subscriptionPrice, upgradeQuote, BILLING_SHORT, type Billing, type PlanId } from './pricing';
 import { jobFilter, taskVisibleTo, type AgentIdentity } from './agents';
-import { cancelSubscriptionAtPeriodEnd, cancelSubscriptionNow, resumeSubscription, stripeEnabled } from './stripe';
+import { cancelSubscriptionAtPeriodEnd, cancelSubscriptionNow, resumeSubscription, stripeEnabled, updateSubscriptionPrice } from './stripe';
+import { createPublication } from './publish';
+import { nextPlan, pagesUsedThisQuarter, exportOpen } from './requests';
+
+const NB = ' ';
 import { nextPeriodEnd, STUDIO_TZ } from './finance';
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -192,7 +196,7 @@ export async function remindPayment(env: Env, paymentId: string) {
 }
 
 export const PAY_LABEL: Record<string, string> = {
-  acompte: 'Acompte (50 %)', solde: 'Solde (50 %)', correction: 'Série de corrections supplémentaire', abonnement: 'Tranquillité',
+  acompte: 'Acompte (50 %)', solde: 'Solde (50 %)', correction: 'Série de corrections supplémentaire', abonnement: 'Tranquillité', upgrade: 'Changement de formule',
 };
 
 async function nextReceiptNo(env: Env) {
@@ -209,7 +213,7 @@ export async function subscriptionRenewed(env: Env, projectId: string, amount: n
   await run(env, 'INSERT INTO payments (id, project_id, kind, amount, status, provider_ref, created_at, paid_at, receipt_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     uid('p_'), p.id, 'abonnement', amount, 'paye', ref, now(), now(), await nextReceiptNo(env));
   // a renewal means Stripe kept the subscription running: any planned end is gone
-  await run(env, "UPDATE projects SET sub_status = 'actif', sub_cancel_at = NULL, sub_ended_at = NULL, updated_at = ? WHERE id = ?", now(), p.id);
+  await run(env, "UPDATE projects SET sub_status = 'actif', sub_cancel_at = NULL, sub_ended_at = NULL, sub_unpaid_at = NULL, updated_at = ? WHERE id = ?", now(), p.id);
   await logEvent(env, p.id, 'paiement', `abonnement payé : ${euro(amount)}`);
 }
 
@@ -217,7 +221,8 @@ export async function subscriptionFailed(env: Env, projectId: string) {
   const p = await getProject(env, projectId);
   if (!p) return;
   const c = await clientOf(env, p);
-  await run(env, "UPDATE projects SET sub_status = 'impaye', updated_at = ? WHERE id = ?", now(), p.id);
+  // the first failed day stays until it is paid: the founder sees « impayé depuis N jours »
+  await run(env, "UPDATE projects SET sub_status = 'impaye', sub_unpaid_at = COALESCE(sub_unpaid_at, ?), updated_at = ? WHERE id = ?", now(), now(), p.id);
   await info(env, p.id, `Abonnement impayé — ${c.company || c.name}`, 'Stripe retente le paiement automatiquement. Rappel envoyé au client.');
   const m = mail.paymentReminder(env, c.name, subscriptionTerms(p).label, euro(subscriptionTerms(p).amount));
   await sendEmail(env, c.email, m.subject, m.html);
@@ -228,9 +233,19 @@ export async function subscriptionFailed(env: Env, projectId: string) {
 export async function subscriptionCancelled(env: Env, projectId: string) {
   const p = await getProject(env, projectId);
   if (!p || p.sub_status === 'resilie') return;
-  await run(env, "UPDATE projects SET sub_status = 'resilie', sub_ended_at = ?, sub_cancel_at = NULL, updated_at = ? WHERE id = ?", now(), now(), projectId);
-  await info(env, projectId, 'Abonnement résilié', 'Le site reste en ligne et appartient au client.');
+  await run(env, "UPDATE projects SET sub_status = 'resilie', sub_ended_at = ?, sub_cancel_at = NULL, sub_unpaid_at = NULL, updated_at = ? WHERE id = ?", now(), now(), projectId);
+  const offline = await siteOffline(env, projectId);
+  await info(env, projectId, 'Abonnement résilié', offline
+    ? `Le site passe hors ligne. Le client garde son domaine (transfert sur demande) et le fichier de son site (${90} jours).`
+    : 'Le client garde son domaine (transfert sur demande) et le fichier de son site.');
   await logEvent(env, projectId, 'paiement', 'Abonnement résilié');
+}
+
+/** The end of a subscription takes the site offline (spec §3), when the studio holds its content. */
+async function siteOffline(env: Env, projectId: string): Promise<boolean> {
+  if (!(await one(env, 'SELECT project_id FROM site_content WHERE project_id = ?', projectId))) return false;
+  await createPublication(env, projectId, 'offline');
+  return true;
 }
 
 // ---------- agents ----------
@@ -597,7 +612,7 @@ export async function paymentPaid(env: Env, paymentId: string, ref = '') {
     // a first start, or a restart after an end (which opens a new monthly period)
     await run(env, `UPDATE projects SET sub_status = 'actif', sub_wanted = 1, sub_cancel_at = NULL,
       sub_started_at = CASE WHEN sub_started_at IS NULL OR sub_ended_at IS NOT NULL THEN ? ELSE sub_started_at END,
-      sub_ended_at = NULL, updated_at = ? WHERE id = ?`, now(), now(), p.id);
+      sub_ended_at = NULL, sub_unpaid_at = NULL, updated_at = ? WHERE id = ?`, now(), now(), p.id);
     await info(env, p.id, `Abonnement activé : ${euro(pay.amount)} / mois`, c.company || c.name);
   } else if (pay.kind === 'acompte') {
     await setStatus(env, p.id, 'en_finalisation');
@@ -611,10 +626,97 @@ export async function paymentPaid(env: Env, paymentId: string, ref = '') {
     await info(env, p.id, `Solde reçu : ${euro(pay.amount)}`, c.company || c.name);
     const m = mail.balanceReceived(env, euro(pay.amount));
     await sendEmail(env, c.email, m.subject, m.html);
+  } else if (pay.kind === 'upgrade' && isPlan(pay.plan_to)) {
+    await applyUpgrade(env, p, pay.plan_to, pay.amount);
   } else {
     await info(env, p.id, `Paiement reçu : ${euro(pay.amount)} (${pay.kind})`, c.company || c.name);
   }
   await logEvent(env, p.id, 'paiement', `${pay.kind} payé : ${euro(pay.amount)}`);
+}
+
+/**
+ * The client moves up a plan (spec §10): the pending payment of the difference of the site prices.
+ * One open upgrade at a time; choosing another plan replaces it. Only once the site is online.
+ */
+export async function requestUpgrade(env: Env, p: any, to: string) {
+  if (p.status !== 'livre') throw new Error('Le changement de formule s\'ouvre une fois votre site en ligne.');
+  if (!isPlan(to) || !isPlan(p.plan)) throw new Error('Formule inconnue.');
+  const q = upgradeQuote(p.plan, to);
+  if (!q) throw new Error('Ici, vous passez à une formule supérieure. Pour une autre formule, écrivez-nous.');
+  const open = await one<any>(env, "SELECT * FROM payments WHERE project_id = ? AND kind = 'upgrade' AND status = 'en_attente'", p.id);
+  if (open && open.plan_to === to && open.amount === q.site) return open;
+  if (open) await run(env, "UPDATE payments SET status = 'annule' WHERE id = ?", open.id);
+  const id = uid('p_');
+  await run(env, 'INSERT INTO payments (id, project_id, kind, amount, status, plan_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id, p.id, 'upgrade', q.site, 'en_attente', to, now());
+  await logEvent(env, p.id, 'client', `Passage en ${PLANS[to].name} demandé (${euro(q.site)})`);
+  return one<any>(env, 'SELECT * FROM payments WHERE id = ?', id);
+}
+
+/** The upgrade is paid: new plan and subscription price (Stripe prorates), and the studio applies the new plan. */
+async function applyUpgrade(env: Env, p: any, to: PlanId, amount: number) {
+  const from = isPlan(p.plan) ? PLANS[p.plan].name : p.plan;
+  const terms = subscriptionTerms({ plan: to, billing: p.billing });
+  await run(env, 'UPDATE projects SET plan = ?, monthly_price = ?, site_price = COALESCE(site_price, 0) + ?, updated_at = ? WHERE id = ?',
+    to, SUBSCRIPTIONS[to].monthly, amount, now(), p.id);
+  if (p.stripe_sub && subActive(p.sub_status)) {
+    try {
+      await updateSubscriptionPrice(env, p.stripe_sub, { amount: terms.amount, interval: terms.interval, label: terms.label });
+    } catch (e: any) {
+      await info(env, p.id, 'Abonnement Stripe à mettre à jour à la main', `${terms.label}${NB}: ${e?.message || 'erreur Stripe'}`);
+    }
+  }
+  await agentJob(env, p.id, 'modification', `Passage en ${PLANS[to].name}`, { Type: 'Formule', Page: 'Tout le site', Changement: `Passage de ${from} à ${PLANS[to].name}` },
+    `Le client passe de ${from} à ${PLANS[to].name}${NB}: appliquer le design et les sections de la nouvelle formule.`);
+  await logEvent(env, p.id, 'paiement', `Passage en ${PLANS[to].name}${NB}: nouvel abonnement ${euro(terms.amount)} (${BILLING_SHORT[terms.billing]})`);
+}
+
+/**
+ * The founder marks a request (spec §9): « nouvelle_page » counts in the Diamant quota of the quarter;
+ * « hors_formule » closes it and tells the client which plan covers it (or that it is quoted).
+ */
+export async function setRequestScope(env: Env, task: any, scope: 'nouvelle_page' | 'hors_formule') {
+  if (!task || task.kind !== 'modification') throw new Error('Demande introuvable.');
+  const root = (await one<any>(env, 'SELECT * FROM tasks WHERE id = ?', parseObj(task.payload).source || task.id)) || task;
+  const p = await getProject(env, root.project_id);
+  if (!p) throw new Error('Projet introuvable.');
+  const title = parseObj(root.payload).original_title || root.title;
+  await run(env, 'UPDATE tasks SET scope = ?, updated_at = ? WHERE id = ?', scope, now(), root.id);
+  if (scope === 'nouvelle_page') {
+    const rows = await all<any>(env, "SELECT kind, scope, created_at, title FROM tasks WHERE project_id = ? AND kind = 'modification'", p.id);
+    const plan: PlanId = isPlan(p.plan) ? p.plan : 'quartz';
+    await logEvent(env, p.id, 'toi', `Demande comptée comme nouvelle page${NB}: ${title}`);
+    return { used: pagesUsedThisQuarter(rows, now()), quota: SUBSCRIPTIONS[plan].newPagesPerQuarter };
+  }
+  // closed with its agents' twin; a job at the agents no longer counts for the agent it was given to
+  await run(env, `UPDATE tasks SET stage = 'done', status = 'hors_formule', agent_id = CASE WHEN stage = 'agents' THEN NULL ELSE agent_id END,
+    updated_at = ? WHERE id = ? OR json_extract(payload, '$.source') = ?`, now(), root.id, root.id);
+  const up = nextPlan(p.plan);
+  const c = await clientOf(env, p);
+  const m = mail.requestOutOfScope(env, title, up ? PLANS[up].name : null);
+  await sendEmail(env, c.email, m.subject, m.html);
+  await logEvent(env, p.id, 'toi', `Demande hors formule${NB}: ${title}`);
+  return { used: 0, quota: 0 };
+}
+
+/** After a cancellation the client asks for their domain: a request the founder handles by hand (transfer code). */
+export async function domainTransferRequest(env: Env, p: any) {
+  if (!p.domain) throw new Error('Aucun nom de domaine n\'est enregistré pour votre site.');
+  if (!exportOpen(p, now()) && !subActive(p.sub_status)) throw new Error('Écrivez-nous pour récupérer votre domaine.');
+  const open = await one<any>(env, "SELECT id FROM tasks WHERE project_id = ? AND kind = 'modification' AND scope = 'domaine' AND stage != 'done'", p.id);
+  if (open) throw new Error('Votre demande de transfert est déjà enregistrée.');
+  const c = await clientOf(env, p);
+  const details = { Type: 'Domaine', Page: 'Tout le site', Changement: `Transfert du domaine ${p.domain} : envoyer le code de transfert au client.` };
+  const id = await addTask(env, {
+    project_id: p.id, kind: 'modification', stage: 'validation', status: 'en_attente',
+    title: `Transfert du domaine — ${c.company || c.name}`, summary: details.Changement, payload: details,
+  });
+  await run(env, "UPDATE tasks SET scope = 'domaine' WHERE id = ?", id);
+  await logEvent(env, p.id, 'client', `Transfert du domaine ${p.domain} demandé`);
+  await addMessage(env, {
+    category: 'demande', project_id: p.id, client_id: p.client_id, tier: p.plan, name: c.name, email: c.email,
+    subject: `Transfert du domaine ${p.domain}`, body: details.Changement,
+  });
 }
 
 /** A modification ticket (Tranquillité subscribers only): one at a time, handled within 48 working hours. */

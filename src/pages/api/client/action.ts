@@ -4,10 +4,11 @@ import type { APIRoute } from 'astro';
 import { getEnv, isDev, siteUrl } from '../../../lib/env';
 import { one, run, now } from '../../../lib/db';
 import { createCheckout, createSubscriptionCheckout, stripeEnabled } from '../../../lib/stripe';
-import { euro, SUBSCRIPTION } from '../../../lib/pricing';
+import { euro, SUBSCRIPTION, PLANS, isPlan } from '../../../lib/pricing';
 import {
   approvePreview, requestPreviewChange, approveFinal, requestFinalCorrection, paymentPaid,
   clientRequest, clientUrgent, logEvent, wantSubscription, requestSubscriptionCancel, undoSubscriptionCancel, subscriptionTerms,
+  requestUpgrade, domainTransferRequest,
 } from '../../../lib/workflow';
 
 export const prerender = false;
@@ -42,7 +43,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
           successUrl: `${siteUrl(env)}/dashboard/factures?ok=${encodeURIComponent(`${SUBSCRIPTION.name} est activée, merci${NB}!`)}`, cancelUrl: `${siteUrl(env)}/dashboard/factures`,
         })
         : await createCheckout(env, {
-          amount: pay.amount, label: `Opal Creation Studio — ${pay.kind === 'acompte' ? `Acompte 50${NB}%` : pay.kind === 'solde' ? `Solde 50${NB}%` : 'Corrections'} (${who})`,
+          amount: pay.amount, label: `Opal Creation Studio — ${pay.kind === 'acompte' ? `Acompte 50${NB}%` : pay.kind === 'solde' ? `Solde 50${NB}%` : pay.kind === 'upgrade' ? `Passage en ${isPlan(pay.plan_to) ? PLANS[pay.plan_to].name : 'formule supérieure'}` : 'Corrections'} (${who})`,
           paymentId: pay.id, email: client.email,
           successUrl: `${siteUrl(env)}${page}?ok=${encodeURIComponent(`Paiement reçu, merci${NB}!`)}`, cancelUrl: `${siteUrl(env)}${page}`,
         });
@@ -112,6 +113,15 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
         await logEvent(env, p.id, 'client', d ? `Nom de domaine indiqué${NB}: ${d}` : 'Nom de domaine retiré');
         return done(d ? 'Nom de domaine enregistré.' : 'Nom de domaine retiré.');
       }
+      case 'upgrade': {
+        if (!f.get('cgv')) return fail('Merci d\'accepter les conditions générales de vente.');
+        const pay = await requestUpgrade(env, p, txt(f.get('to'), 20));
+        await logEvent(env, p.id, 'client', 'Conditions générales acceptées');
+        return checkout(pay);
+      }
+      case 'domain_transfer':
+        await domainTransferRequest(env, p);
+        return done(`Demande de transfert envoyée${NB}: nous vous écrivons avec le code de transfert de votre domaine.`);
       case 'urgent': {
         const t = txt(f.get('text'));
         if (!t) return fail('Décrivez le problème.');

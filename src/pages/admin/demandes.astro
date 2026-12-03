@@ -5,14 +5,15 @@ import Console from '../../layouts/Console.astro';
 import './_styles/admin.css';
 import { getEnv } from '../../lib/env';
 import { all, parseObj } from '../../lib/db';
-import { SUBSCRIPTION } from '../../lib/pricing';
+import { SUBSCRIPTION, SUBSCRIPTIONS, PLANS, isPlan } from '../../lib/pricing';
+import { nextPlan } from '../../lib/requests';
 import { parseKinds } from '../../lib/agents';
 import { ago } from '../../lib/clientData';
-import { Check, ExternalLink, Timer, Bot, Inbox } from '@lucide/astro';
+import { Check, ExternalLink, Timer, Bot, Inbox, FilePlus, Ban } from '@lucide/astro';
 export const prerender = false;
 
 const env = getEnv(Astro.locals);
-const q = `SELECT tasks.*, projects.id AS pid, projects.live_url, clients.company, clients.name, agents.name AS agent_name FROM tasks
+const q = `SELECT tasks.*, projects.id AS pid, projects.live_url, projects.plan, clients.company, clients.name, agents.name AS agent_name FROM tasks
   JOIN projects ON projects.id = tasks.project_id JOIN clients ON clients.id = projects.client_id
   LEFT JOIN agents ON agents.id = tasks.agent_id WHERE tasks.kind = 'modification'`;
 const [open, done, agentRows] = await Promise.all([
@@ -53,6 +54,8 @@ const lateBy = (hours: number) => (hours < 48 ? `${hours} h` : `${Math.round(ho
                   <div class="flex flex-wrap items-center gap-2">
                     <span class={`badge ${h < 0 ? 'badge-alert' : h < 6 ? 'badge-wait' : 'badge-neutral'}`}><Timer class="size-3" aria-hidden="true" />{h < 0 ? `En retard de ${lateBy(-h)}` : `Reste ${h} h`}</span>
                     {t.stage === 'validation' && <span class="badge badge-progress">Préparée, à vérifier</span>}
+                    {t.scope === 'nouvelle_page' && <span class="badge badge-lavender">Nouvelle page</span>}
+                    {t.scope === 'domaine' && <span class="badge badge-info">Transfert de domaine</span>}
                     <span class="text-[12px] text-muted">{ago(t.created_at)}</span>
                   </div>
                   <h3 id={`d-${t.id}`} class="mt-2 text-[15px] font-semibold"><a class="hover:underline" href={`/admin/clients/${t.pid}`}>{t.company || t.name}</a> <span class="font-normal text-ink-2">· {d.Type || 'Modification'}, {d.Page || 'tout le site'}</span></h3>
@@ -77,6 +80,15 @@ const lateBy = (hours: number) => (hours < 48 ? `${hours} h` : `${Math.round(ho
                 </form>
               ) : t.agent_name && <p class="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-ink-2"><Bot class="size-3.5" aria-hidden="true" />Préparée par {t.agent_name}</p>}
             </div>
+            {t.scope !== 'domaine' && (
+              <div class="flex flex-wrap items-center gap-2 border-t border-line-2 px-5 py-3 sm:px-6">
+                <span class="text-[12.5px] text-muted">Cadre de la demande{' '}:</span>
+                {isPlan(t.plan) && SUBSCRIPTIONS[t.plan].newPagesPerQuarter > 0 && t.scope !== 'nouvelle_page' && (
+                  <form method="POST" action="/api/admin/task"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="nouvelle_page" /><button class="btn btn-ghost btn-sm" type="submit"><FilePlus class="size-3.5" aria-hidden="true" />Nouvelle page</button></form>
+                )}
+                <form method="POST" action="/api/admin/task" data-confirm={'Marquer cette demande hors formule ?'} data-confirm-text={nextPlan(t.plan) ? `Elle est close et le client reçoit un e-mail : elle relève de la formule ${PLANS[nextPlan(t.plan)!].name}, avec le bouton Changer de formule.` : 'Elle est close et le client reçoit un e-mail : elle se fait sur devis.'} data-confirm-ok="Hors formule"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="hors_formule" /><button class="btn btn-ghost btn-sm" type="submit"><Ban class="size-3.5" aria-hidden="true" />Hors formule</button></form>
+              </div>
+            )}
             <form method="POST" action="/api/admin/task" class="card-foot justify-start">
               <input type="hidden" name="id" value={t.id} /><input type="hidden" name="action" value="traiter" />
               <label class="sr-only" for={`note-${t.id}`}>Note pour le client</label>
