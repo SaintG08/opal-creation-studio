@@ -1,0 +1,66 @@
+# Publishes the client sites (spec 2026-12-03, §8). Two triggers:
+#   - repository_dispatch « publish-site »: the studio asks for one publication (src/lib/publish.ts,
+#     createPublication), its id in client_payload.publication;
+#   - every night at 03:15 UTC: the studio lists the sites whose pages change today because of a date
+#     (notice starting or ended, availability passed) and each one is rebuilt.
+# Each publication runs `npm run site -- ci <id>`: pull the content, build (or the offline page), deploy on
+# Cloudflare Pages, upload the downloadable copy, report to the studio (en_cours, en_ligne or echec).
+#
+# Settings of the repository (Settings → Secrets and variables → Actions):
+#   secrets   OCS_PUBLISH_TOKEN      the studio's agent token (AGENT_TOKEN)
+#             CLOUDFLARE_API_TOKEN   a token with « Cloudflare Pages : Edit » on the studio account
+#             CLOUDFLARE_ACCOUNT_ID  the studio's Cloudflare account id
+#   variable  OCS_STUDIO             the studio's address (default https://opalcreationstudio.com)
+# The studio side needs GITHUB_DISPATCH_TOKEN (fine-grained, « Contents : read and write » on this repository)
+# and GITHUB_REPO (« owner/name »).
+name: Publier les sites clients
+
+on:
+  repository_dispatch:
+    types: [publish-site]
+  schedule:
+    - cron: '15 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.client_payload.publication || 'daily' }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OCS_STUDIO: ${{ vars.OCS_STUDIO || 'https://opalcreationstudio.com' }}
+      AGENT_TOKEN: ${{ secrets.OCS_PUBLISH_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - name: Publication demandée par le studio
+        if: github.event_name == 'repository_dispatch'
+        env:
+          # through the environment, never pasted into the script (no injection from the payload)
+          PUBLICATION: ${{ github.event.client_payload.publication }}
+        run: npm run site -- ci "$PUBLICATION"
+
+      - name: Reconstruction du jour (dates)
+        if: github.event_name == 'schedule'
+        run: |
+          ids=$(curl -fsS -X POST -H "Authorization: Bearer $AGENT_TOKEN" "$OCS_STUDIO/api/agent/publications/due" \
+            | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).ids.join(" ")))')
+          status=0
+          for id in $ids; do
+            npm run site -- ci "$id" || status=1
+          done
+          exit $status

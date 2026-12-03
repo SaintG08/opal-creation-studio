@@ -15,19 +15,25 @@
 //   submit <task-id> <url> [txt] hand the result to the studio (it goes to the founder's validation box)
 //   push <slug>                  send site.json and photos/ to the studio (refused if the client changed it since)
 //   pull <slug> [--project id]   get the studio's content and photos (creates the folder on the first pull)
+//   ci <publication-id>          one publication of the studio queue: pull, build (or the offline page), deploy
+//                                (when CLOUDFLARE_API_TOKEN is set), export copy, report. --mode offline|publish
+//                                forces the mode (local test). Run by .github/workflows/publish-site.yml.
+//   publish                      run « ci » for every publication left « local » (no GitHub: the PC does it)
 import { readFile, writeFile, mkdir, readdir, stat, rm, cp } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname, basename, dirname, relative } from 'node:path';
+import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkSite, deliverable, fichesOf, MAX_PAGES } from './lib/completeness.mjs';
 import { buildDraft, ACCENT } from './content/index.mjs';
+import { writeOffline } from './offline-page.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENTS = join(ROOT, 'clients');
 const DEMOS = ['exemple-lumen', 'exemple-nacre', 'exemple-chene'];
 const [, , cmd, ...rest] = process.argv;
-const VALUE_FLAGS = ['--slug', '--city', '--phone', '--email', '--address', '--name', '--base', '--project'];
+const VALUE_FLAGS = ['--slug', '--city', '--phone', '--email', '--address', '--name', '--base', '--project', '--mode'];
 const flags = new Set(rest.filter((a) => a.startsWith('--')));
 const args = rest.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(rest[i - 1]));
 const flagValue = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
@@ -36,7 +42,19 @@ const flagValue = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest
 const BUDGET = { quartz: { pageKB: 900, jsKB: 60 }, opale: { pageKB: 1200, jsKB: 90 }, diamant: { pageKB: 1800, jsKB: 650 } };
 
 const red = (s) => `\x1b[31m${s}\x1b[0m`, green = (s) => `\x1b[32m${s}\x1b[0m`, yellow = (s) => `\x1b[33m${s}\x1b[0m`, bold = (s) => `\x1b[1m${s}\x1b[0m`, dim = (s) => `\x1b[2m${s}\x1b[0m`;
-const die = (msg) => { console.error(red(`✗ ${msg}`)); process.exit(1); };
+// « ci » runs several steps and reports a failure to the studio instead of quitting: die() throws there, and the
+// output is kept (the last lines go with the failure report)
+let inCi = false;
+const tail = [];
+const keep = (chunk) => {
+  for (const line of String(chunk).replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/)) if (line.trim()) tail.push(line);
+  if (tail.length > 200) tail.splice(0, tail.length - 200);
+};
+const die = (msg) => {
+  if (inCi) throw new Error(msg);
+  console.error(red(`✗ ${msg}`));
+  process.exit(1);
+};
 const dir = (slug) => {
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) die('Indiquez le dossier du client (lettres minuscules, chiffres, tirets).');
   return join(CLIENTS, slug);
@@ -67,10 +85,17 @@ function studio() {
   return { url, token };
 }
 
-const run = (bin, argv, env = {}) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [bin, ...argv], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env } });
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`code ${code}`))));
+/** Runs a program (node scripts by default); in « ci » its output is shown and kept. Resolves with that output. */
+const runProgram = (bin, argv, { env = {}, cwd = ROOT, node = true } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(node ? process.execPath : bin, node ? [bin, ...argv] : argv, { cwd, stdio: inCi ? ['ignore', 'pipe', 'pipe'] : 'inherit', env: { ...process.env, ...env } });
+  let out = '';
+  const take = (stream, to) => stream?.on('data', (d) => { out += d; keep(d); to.write(d); });
+  take(child.stdout, process.stdout);
+  take(child.stderr, process.stderr);
+  child.on('error', reject);
+  child.on('exit', (code) => (code === 0 ? resolve(out) : reject(Object.assign(new Error(`${basename(bin)} : code ${code}`), { output: out }))));
 });
+const run = (bin, argv, env = {}) => runProgram(bin, argv, { env });
 const astro = (slug, what, base) => run(join(ROOT, 'node_modules', 'astro', 'astro.js'), [what, '--root', 'client-kit'], { OCS_CLIENT: slug, OCS_BASE: base || '' });
 
 const slugify = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'client';
@@ -309,10 +334,10 @@ async function push(slug) {
   console.log(green(`✓ Envoyé au studio : version ${out.version}, ${sent} photo(s)`));
 }
 
-async function pull(slug) {
+async function pull(slug, projectId) {
   const base = dir(slug);
   const local = existsSync(join(base, 'site.json')) ? await readSite(slug) : null;
-  const id = String(flagValue('--project') || local?.project_id || '');
+  const id = String(projectId || flagValue('--project') || local?.project_id || '');
   if (!/^pr_[a-z0-9]+$/.test(id)) die(`Indiquez le projet : pull ${slug} --project <id> (l'id est dans la fiche de la commande, /admin/clients).`);
   const { url, token } = studio();
   const auth = { Authorization: `Bearer ${token}` };
@@ -339,6 +364,116 @@ async function pull(slug) {
   }
   await writeFile(versionPath(slug), `${out.version}\n`, 'utf8');
   console.log(green(`✓ Récupéré du studio : version ${out.version}, ${got} photo(s) dans clients/${slug}/`));
+  return { version: Number(out.version), site };
+}
+
+// ---------------------------------------------------------------- ci / publish (the studio's publication queue)
+// A publication: pull the content, build it (or the offline page), put it online, keep a copy, report.
+const PUB_ID = /^pub_[a-z0-9]+$/;
+const ZIP_MAX = 25 * 1024 * 1024; // same limit as the export route (src/lib/siteContent.ts, EXPORT_MAX)
+
+async function deployDist(slug) {
+  const d = join(dir(slug), 'dist');
+  if (!process.env.CLOUDFLARE_API_TOKEN) { console.log(yellow('  déploiement sauté (pas de jeton Cloudflare)')); return; }
+  const wrangler = join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  const name = `ocs-${slug}`.slice(0, 58);
+  try {
+    await runProgram(wrangler, ['pages', 'project', 'create', name, '--production-branch', 'main']);
+  } catch (e) {
+    if (!/already exists/i.test(e.output || '')) throw e;
+  }
+  await runProgram(wrangler, ['pages', 'deploy', d, '--project-name', name, '--branch', 'main', '--commit-dirty=true']);
+}
+
+/** dist → a zip in the temp folder (tar on Windows, zip on Linux). */
+async function zipDist(slug) {
+  const d = join(dir(slug), 'dist');
+  const file = join(tmpdir(), `ocs-${slug}-${Date.now()}.zip`);
+  // Windows' own tar (bsdtar) writes zips; the GNU tar of Git Bash, often first in PATH, cannot
+  const winTar = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  if (process.platform === 'win32') await runProgram(winTar, ['-a', '-cf', file, '-C', d, '.'], { node: false });
+  else await runProgram('zip', ['-qr', file, '.'], { node: false, cwd: d });
+  return file;
+}
+
+async function ci(pubId) {
+  if (!PUB_ID.test(pubId || '')) die('Usage : ci <publication-id> (pub_…)');
+  const { url, token } = studio();
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const report = async (body) => {
+    const r = await fetch(`${url}/api/agent/publications/${pubId}`, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!r.ok) console.error(red(`  compte rendu refusé par le studio (${r.status})`));
+  };
+  let res;
+  try { res = await fetch(`${url}/api/agent/publications/${pubId}`, { headers }); } catch { die(`Studio injoignable (${url}).`); }
+  const pub = await res.json().catch(() => ({}));
+  if (!res.ok) die(pub.error || `publication refusée (${res.status})`);
+  const mode = ['offline', 'publish'].includes(flagValue('--mode')) ? flagValue('--mode') : pub.mode;
+  const { GITHUB_SERVER_URL: gh, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: runId } = process.env;
+  await report({ status: 'en_cours', ...(gh && repo && runId ? { run_url: `${gh}/${repo}/actions/runs/${runId}` } : {}) });
+  console.log(bold(`Publication ${pubId} · ${pub.slug || '?'} · ${mode === 'offline' ? 'mise hors ligne' : 'mise en ligne'}`));
+
+  // from here every failure is reported to the studio with the end of the output
+  inCi = true;
+  tail.length = 0;
+  const log = console.log, err = console.error;
+  console.log = (...a) => { keep(a.join(' ')); log(...a); };
+  console.error = (...a) => { keep(a.join(' ')); err(...a); };
+  try {
+    if (!pub.slug) throw new Error('aucun contenu enregistré au studio pour ce site');
+    const { version, site } = await pull(pub.slug, pub.project_id);
+    if (mode === 'offline') {
+      await writeOffline(join(dir(pub.slug), 'dist'), site);
+      console.log(green('  page « site indisponible » écrite'));
+    } else {
+      const ok = await build(pub.slug);
+      process.exitCode = 0;
+      if (!ok) throw new Error('le contrôle du site construit a échoué');
+    }
+    await deployDist(pub.slug);
+    if (mode !== 'offline') {
+      // the copy the client can download: secondary, a failure is only a warning
+      try {
+        const zip = await zipDist(pub.slug);
+        const body = await readFile(zip);
+        await rm(zip, { force: true });
+        if (body.byteLength > ZIP_MAX) console.log(yellow(`  copie téléchargeable non envoyée : ${Math.round(body.byteLength / 1048576)} Mo (25 maximum)`));
+        else {
+          const r = await fetch(`${url}/api/agent/site/${pub.project_id}/export?version=${version}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/zip' }, body });
+          if (!r.ok) console.log(yellow(`  copie téléchargeable refusée par le studio (${r.status})`));
+          else console.log(green(`  copie téléchargeable envoyée (version ${version})`));
+        }
+      } catch (e) { console.log(yellow(`  copie téléchargeable non faite : ${e.message}`)); }
+    }
+    await report({ status: 'en_ligne' });
+    console.log(green(`✓ ${pub.slug} : ${mode === 'offline' ? 'hors ligne' : 'en ligne'}`));
+    return true;
+  } catch (e) {
+    const lines = [...tail.slice(-39), `✗ ${e.message}`];
+    await report({ status: 'echec', error: lines.join('\n') }).catch(() => {});
+    err(red(`✗ ${pub.slug || pubId} : ${e.message}`));
+    process.exitCode = 1;
+    return false;
+  } finally {
+    inCi = false;
+    console.log = log;
+    console.error = err;
+  }
+}
+
+/** Every publication left « local » (no GitHub secrets): built and published from this PC. */
+async function publishLocal() {
+  const { url, token } = studio();
+  let res;
+  try { res = await fetch(`${url}/api/agent/publications?status=local`, { headers: { Authorization: `Bearer ${token}` } }); } catch { die(`Studio injoignable (${url}).`); }
+  const list = await res.json().catch(() => ({}));
+  if (!res.ok) die(list.error || `refusé (${res.status})`);
+  const pubs = list.publications || [];
+  if (!pubs.length) { console.log(green('✓ Aucune publication en attente.')); return; }
+  let failed = 0;
+  for (const p of pubs) if (!(await ci(p.id))) failed++;
+  console.log(failed ? red(`\n${failed} publication(s) en échec sur ${pubs.length}.`) : green(`\n✓ ${pubs.length} publication(s) faite(s).`));
+  if (failed) process.exitCode = 1;
 }
 
 // ---------------------------------------------------------------- commands
@@ -380,6 +515,8 @@ switch (cmd) {
   }
   case 'push': await push(slug); break;
   case 'pull': await pull(slug); break;
+  case 'ci': await ci(args[0]); break;
+  case 'publish': await publishLocal(); break;
   case 'submit': {
     const [task, link, ...summary] = args;
     if (!task || !/^https:\/\//.test(link || '')) die('Usage : submit <task-id> <https://…> [résumé]');
@@ -391,5 +528,5 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Commandes : init <projet> · photos <slug> · check <slug> [--strict] · dev <slug> · build <slug> [--draft] · demos · deploy <slug> · submit <tâche> <url> · push <slug> · pull <slug> [--project id]');
+    console.log('Commandes : init <projet> · photos <slug> · check <slug> [--strict] · dev <slug> · build <slug> [--draft] · demos · deploy <slug> · submit <tâche> <url> · push <slug> · pull <slug> [--project id] · ci <publication> [--mode offline] · publish');
 }
